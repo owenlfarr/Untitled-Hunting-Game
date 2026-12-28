@@ -206,7 +206,7 @@ namespace Ridge
                         kinds.Add(a.kind);
                 s.animals.Clear();
             }
-            Expect(kinds.Count >= 4, "varied encounters during first night");
+            Expect(kinds.SetEquals(new[] { K.Watcher, K.Hollow }), "first night restricted to the two local threats");
             c.yaw = h.yaw = 0;
             var pane = new Piece { kind = B.Window, p = h.p + Vector3.UnitZ, hp = 100 };
             s.structures.Add(pane);

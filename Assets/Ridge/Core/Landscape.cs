@@ -297,21 +297,27 @@ namespace Ridge
                     continue;
                 bool door = b.kind == B.Door, chest = b.kind == B.Chest;
                 float yaw = b.rot * PI / 2;
-                Put(part(b.kind, door || chest || b.kind == B.Gate), b.p, yaw);
-                if (b.kind == B.Gate)
+                Put(part(b.kind, b.Door || chest), b.p, yaw);
+                if (b.kind == B.Gate || b.kind == B.Wicket)
                 {
                     var gate = Get("gateLeaf", () => Art.GateLeaf());
-                    Draw(gate,TR(V(-1.35f,0,0),-1.58f*Ease(b.hinge))*TR(b.p,yaw));
+                    float width = b.kind == B.Wicket ? .46f : 1;
+                    Draw(gate,Matrix4x4.CreateScale(width,1,1)*TR(V(-1.35f*width,0,0),-1.58f*Ease(b.hinge))*TR(b.p,yaw));
                 }
                 if (b.kind == B.Lantern && !b.open)
                     Blob(b.p+Up*.32f,0xffc46a,.104f,.154f,.104f,5);
-                if (b.kind == B.Garden && b.fuel > 0)
+                if (Catalog.Bed(b.kind) && b.fuel > 0)
                 {
                     float size = .14f + .64f*Sat(b.fuel/180);
                     for (int j=-1;j<=1;j++)
                         Put(Get("sprout",()=>Art.Plant(Node.Fiber,1,false,0)), b.p+Dir(yaw+PI/2)*(.5f*j)+Up*.22f,j,size);
                     if (b.fuel >= 180)
-                        for(int j=0;j<9;j++) Blob(b.p+Dir(j*2.4f)*.42f+Up*.54f,0xb43055,.066f,.069f,.067f);
+                        for(int j=0;j<6;j++)
+                        {
+                            bool squash=b.kind==B.SquashBed, beans=b.kind==B.BeanBed;
+                            var fruit=b.p+Dir(j*2.4f)*.4f+Up*(squash ? .37f:.69f);
+                            Blob(fruit,squash?0xe5882c:beans?0x91c255:0xfcd164,squash ? .29f:beans ? .044f:.087f,.22f,squash ? .25f:.074f);
+                        }
                 }
                 if (door || chest)
                 {
@@ -322,7 +328,7 @@ namespace Ridge
                 if (Catalog.Deck(b.kind))
                     for (int leg = 0; leg < 4; leg++)
                     {
-                        var post = b.p + V(leg % 2 == 0 ? -1.33f : 1.33f, .05f, leg < 2 ? -1.33f : 1.33f);
+                        var post = b.p + V((leg % 2 == 0 ? -1 : 1)*(b.XExtent-.17f), .05f, (leg < 2 ? -1 : 1)*(b.ZExtent-.17f));
                         var soil = land.Ground(post);
                         if (post.Y - soil.Y > .11f)
                             Rod(soil - Up * .2f, post, .142f, Art.Bark);
@@ -351,6 +357,7 @@ namespace Ridge
                     Blob(p, t.blood ? 0x7a1e12 : 0x443c28, .057f, .022f, .09f);
                     Blob(p + Dir(t.yaw + 1) * .144f, t.blood ? 0x8f1716 : 0x443c28, .044f, .021f, .091f);
                 }
+            if (state.traveller != null && D(state.traveller.p,eye)<95) TravellerModel(state.traveller);
             foreach (var a in state.animals)
                 if (D(a.p, eye) < 95)
                     Creature(a);

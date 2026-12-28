@@ -1,6 +1,6 @@
-# Hush Ridge 4.0 for Quest and Windows
+# Hush Ridge 4.1 for Quest and Windows
 
-Use version 4 on every device in a party. The Windows x64 game runs as a standalone .NET desktop client. The Android build uses Unity OpenXR. Both share the world, game rules and lobby protocol. Back up existing saves before upgrading. This version reads 3.1 expeditions and writes the expanded inventory to the same save file.
+Use version 4.1 on every device in a party. The Windows x64 game runs as a standalone .NET desktop client. The Android build uses Unity OpenXR. Both share the world, game rules and lobby protocol. Back up existing saves before upgrading. Version 4.1 upgrades old inventories in place. Hammers and machetes become scrap. On Windows back up `%LOCALAPPDATA%\NorthFork\HushRidge` first.
 
 This folder is the Unity project. You can recognize the root by the three folders named Assets, Packages and ProjectSettings. The game generates the forest, camera, interface and visible characters in Play mode. An empty-looking Scene view before pressing Play is expected.
 
@@ -11,7 +11,7 @@ This folder is the Unity project. You can recognize the root by the three folder
 3. Open Assets/Scenes/HushRidge.unity. Use Hush Ridge > Check project for import checks. Press Play and click New solo run.
 4. Use Hush Ridge > Inspect models in a new scene for a separate model gallery. Return with Hush Ridge > Open expedition. The gallery is a disposable scene.
 
-The Quest candidate was built with Unity 6000.0.32f1 in an isolated copy. The project still targets 6000.0.40f1. The APK uses an Android debug signature for sideloading. Check TESTING.md for hardware checks before distribution.
+Rebuild the Quest app with the 4.1 lobby worker before joining Windows 4.1. The previous 4.0 Quest candidate was built with Unity 6000.0.32f1 in an isolated copy. The project still targets 6000.0.40f1. The APK uses an Android debug signature for sideloading. Check TESTING.md for hardware checks before distribution.
 
 ## Try the first night
 
@@ -29,21 +29,25 @@ If somebody goes down, stand beside them and press E before they bleed out. Spec
 
 ## Fieldcraft and exploration
 
-At a workbench choose **C → More** for the claw hammer, fishing rod, iron axe and steel axe. Aim a hammer at a built piece and left-click to salvage it. Empty storage first. Look down for closer placement of deployables. Use E to operate gates and lanterns, plant a blackberry, water the bed with creek water and harvest. Cast near open water and click again at the bite. Trout yields two portions for the campfire.
+Open **B** to build half floors (3 × 1.5 m), quarter floors (1.5 × 1.5 m), short fences and short gates. Aim up to extend a balcony from an upper floor. Rotate with R. Aim down to position railings on the 1.5 m grid, including the middle of a full floor. Press E to swing gates. With a hatchet, iron axe or steel axe, aim and left-click once to dismantle a piece. Each material refunds half its cost rounded down. Empty caches and collect smelted iron first.
+
+Choose a corn, bean or squash bed, then press E to plant. Press E again with creek water to speed growth or wait for rain. Harvest the ripe crop with E. Beans restore extra stamina and squash restores water. Blackberries still grow wild. Hunt farther from camp for meat and pelts. Select **C → More** near a workbench for fishing and upgraded tools. Cast near open water and click at the bite.
+
+Travellers with lanterns approach hunters and make offers. Face one and press E to exchange timber, stone, scrap, pelts or cloth for bars, ammunition, trauma kits, stew or a steel axe. One hunter can accept the deal. A traveller may be a disguised Wechuge in any region, even in daylight.
 
 Explore a mill, spring, apiary, kiln, infirmary, fishery and shrine. Enter the cave at E 39 / N -31 from the south. Follow either side of the underground loop to reach the deep cairn. Watch for movement behind the support posts.
 
-On nights 2, 4, 6 and 10 watch for four returning threats. El Silbon throws his voice, Mothman dives from above, the Wendigo follows noise and the Wechuge throws ice. Later encounters vary. Back away from a moose, give brown bears space and watch the mountain lion's leap.
+### Monster territories
 
-### Surviving later nights
+Press **M → Regions** and select a region for its illustrated monster entries. **Esc → Monster book** starts with the three creatures native to your location. A Hollow only changes while at least one active hunter has a clear view and is looking directly at it. Scoping in quickens its change. Looking away stalls it until someone looks back.
 
-| First night | Threat | Counterplay |
+| Region | Location | Local monsters and earliest night |
 | --- | --- | --- |
-| 3 | Raker | Dodge sideways after the hiss and before its leap. |
-| 5 | Bellwether | Break sight to avoid a scream that drains stamina and draws other monsters. |
-| 7 | Widow | Move during the windup. Cut webs with a knife, sickle or machete. |
-| 9 | Warden | Watch the walls. Reinforce likely entry points and use spikes. |
-| 12 | Tempest | Leave the marked strike area or get under a roof. Lightning damages the roof. |
+| Laurel Hollow | Within 240 m of the origin | Watcher (1), Hollow (1), Mimic (2) |
+| Frostcap | North | Longman (1), Wendigo (6), Wechuge (10) |
+| Coal Run | East | Burrower (1), Raker (3), Warden (9) |
+| The Lowlands | South | Whistler (1), Mothman (4), Widow (7) |
+| Chapel Ridge | West | El Silbon (1), Bellwether (5), Tempest (12) |
 
 Monsters gain health with the night count and party size. A floor overhead shields you from hail and hurricane gusts. Crouch in strong winds. Leave caves during quakes.
 
@@ -64,7 +68,7 @@ Monsters gain health with the night count and party size. A floor overhead shiel
 | Tab, C, B, M | Pack, craft, build, map |
 | R or right click, left click, Esc | Rotate, place, cancel building |
 | G, T, H | Eat, drink, use bandage |
-| J, U, Delete | Repair, reinforce, dismantle targeted piece |
+| J, U, Delete | Repair, reinforce, dismantle targeted piece with axe |
 | Q in the pack | Drop one selected item |
 | V | Push to talk when enabled |
 | Esc | Back or pause. A multiplayer session continues in menus. |
@@ -103,14 +107,14 @@ The output is `Builds/Quest/HushRidge.apk`. Use the project's own release key fo
 - Face a resource, chest or door, close the main grip and pull about 10 cm. Hold the grip by a downed friend to revive them. Use the main grip near a ladder to attach. Grip and pull either controller down in repeated strokes to lift yourself. Pull up to descend. Click the right stick to let go.
 - Raise and swing the axe for each strike. Thrust with the knife or spear. Bring the other hand to the bow, grip, pull away and release. To reload, grip near the gun and slide the support hand away. Hold the fore-end with your other hand to steady the barrel. Use the trigger to fire.
 - Bring the other hand near your mouth and squeeze its grip to drink. Hold the other trigger as you grip to eat. When voice is enabled, the off-hand trigger is also push-to-talk.
-- Open the pause menu for the map. With a claw hammer, press the trigger to dismantle. Hold the main grip while triggering to repair or both grips to reinforce.
+- Open the pause menu for the map. Swing an axe at a built piece to dismantle. With the axe aimed at the piece, hold the main grip and press the trigger to repair, or hold both grips and press the trigger to reinforce.
 - The physical controls require headset verification. Start in an unobstructed play area.
 
 ## Included files
 
 - Assets/Ridge/Core contains the shared rules, controls, UI, models, world and network code.
 - Assets/Ridge/Client contains the Unity renderer, XR controller, camera and audio bridge.
-- Assets/Art/Models contains 85 Unity model definitions. The scripted importer builds native meshes from the same recipes used by the game. The generated model gallery is for inspection. Editing it does not change the underlying runtime geometry.
+- Assets/Art/Models contains 88 Unity model definitions. The scripted importer builds native meshes from the same recipes used by the game. The generated model gallery is for inspection. Editing it does not change the underlying runtime geometry.
 - ArtSource/Models includes 86 Wavefront OBJ files with matching material libraries for editing outside Unity. See ARCHITECTURE.md for runtime art changes.
 - Desktop contains a second .NET 8 rendering host for PCs. Its Windows package can run without installing Unity. It compiles the C# gameplay files in Assets/Ridge/Core directly.
 - Tests contains the automated checks and a test report. The original design brief is in GAME_DESIGN.md.

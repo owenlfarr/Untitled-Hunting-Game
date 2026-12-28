@@ -178,6 +178,7 @@ namespace Ridge
                     !Position(h.hand) || !Position(h.eye) || !Position(h.off) ||
                     !(Math.Abs(h.yaw) < 100000 && Math.Abs(h.pitch) < 2)) return false;
             }
+            if (run.traveller != null && (!run.traveller.Valid || !Position(run.traveller.p))) return false;
             return run.animals != null && run.animals.Count <= 1024 &&
                 run.animals.All(a => a != null && a.kind >= K.Buck && a.kind <= K.Tempest && Position(a.p)) &&
                 run.structures != null && run.structures.Count <= 16384 &&
@@ -334,7 +335,7 @@ namespace Ridge
                     if (hostKey != null)
                         using (var mac = new System.Security.Cryptography.HMACSHA256(Encoding.UTF8.GetBytes(Identity)))
                             token = BitConverter.ToString(mac.ComputeHash(Encoding.ASCII.GetBytes(hostKey)), 0, 16).Replace("-", "");
-                    client.Write(Pack(new Request { protocol = 4, who = Clean(name), key = token, code = pin }));
+                    client.Write(Pack(new Request { protocol = 5, who = Clean(name), key = token, code = pin }));
                 }
                 catch (Exception) { error = "Cannot reach that host"; }
             })
@@ -433,9 +434,9 @@ namespace Ridge
                     continue;
                 if (slot == 0)
                 {
-                    if (req.protocol != 4)
+                    if (req.protocol != 5)
                     {
-                        link.Write(Pack(new Frame { fail = "Everyone needs Hush Ridge 4" }));
+                        link.Write(Pack(new Frame { fail = "Everyone needs Hush Ridge 4.1" }));
                         members[link] = -1;
                         continue;
                     }

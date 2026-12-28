@@ -1,5 +1,11 @@
 # Verification
 
+## Version 4.1
+
+The shared desktop simulation passed 343 automated checks on Linux. Coverage includes balcony heights and footprints, middle rails, gate collision, axe salvage, older inventories, edible crops, habitat restrictions, portrait generation, the regional map, trader payment and betrayal, and looking away during a Hollow reveal. The desktop LAN suite and the mobile lobby JavaScript test ran locally. Staged scenes were rendered with the desktop client to inspect the map, book, optics, building menu, balcony, trader and transformation.
+
+Before release, run the Windows x64 package on real PCs and rebuild the Unity Quest player. Check voice, Internet co-op, VR comfort, frame rates and axe gestures on target hardware. Back up a 4.0 save and verify the upgrade on a copy.
+
 ## Version 4.0
 
 The extracted Windows x64 package passed 279 checks. The new scenarios cover older inventory saves, map pins, VR pose and clothing replication, smelting, food, all five new attack patterns and weather damage. The separate lobby suites exercise a host and two clients via LAN and the live HyperDHT network using a random test group. They check public join, night arrival, daybreak, reserved seats, reconnect, private resume, wrong-code rejection and host shutdown. The game instances run on one Windows PC. The networking checks use real TCP connections on one Windows machine. They cover a host with two guests crossing dusk and dawn, a night arrival, guest movement beneath a raised deck, a four-person party, a rejected extra guest, ownership, reconnect, synthetic voice and pose data, revival and a wipe.

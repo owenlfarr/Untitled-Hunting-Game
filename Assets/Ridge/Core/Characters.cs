@@ -84,6 +84,7 @@ namespace Ridge
             if (k == K.Wendigo || k == K.Wechuge)
             {
                 bool ice = k == K.Wechuge;
+                if (ice) StagSkull(h);
                 pale = ice ? 0x8facb5 : 0x928471;
                 if (ice) g.Ball(V(0,1.54f,-.12f),.47f,.49f,.29f,c,8,5,.3f);
                 for (int j=-1;j<=1;j+=2)
@@ -255,29 +256,6 @@ namespace Ridge
                     g.Tube(V(0, 0, .89f + n * .019f), V(0, 0, .906f + n * .019f), .024f, .024f, n % 2 == 0 ? Cloth : Bark);
                 g.Tube(V(0, 0, 1.03f), V(0, 0, 1.16f), .02f, .062f, Iron, 4);
                 g.Tube(V(0, 0, 1.16f), V(0, 0, 1.48f), .062f, 0, 0xd3d6cd, 4);
-            }
-            else if (item == I.Maul)
-            {
-                g.Tube(V(0, -.235f, 0), V(0, .55f, 0), .032f, .041f, Bark, 9);
-                g.Box(V(0, .47f, 0), .172f, .172f, .339f, 0x64666a);
-                for (int d = -1; d <= 1; d += 2)
-                    g.Box(V(0, .47f, d * .164f), .196f, .188f, .042f, Iron);
-                for (int n = 0; n < 4; n++)
-                    g.Tube(Up * (.24f + n * .035f), Up * (.26f + n * .035f), .044f, .047f, Honey);
-            }
-            else if (item == I.Saber)
-            {
-                g.Box(V(0, 0, 0), .041f, .167f, .05f, Bark);
-                g.Box(V(0, .074f, 0), .07f, .023f, .104f, Brass);
-                g.Tube(V(0, .068f, 0), V(0, .48f, .046f), .031f, .057f, 0x929a9b, 4);
-                g.Tube(V(0, .48f, .046f), V(0, .581f, .013f), .057f, 0, 0xbccac3, 4);
-            }
-            else if (item == I.Hammer)
-            {
-                g.Tube(-Up*.16f,Up*.37f,.032f,.023f,Bark,9);
-                g.Box(Up*.355f,.09f,.087f,.22f,Iron);
-                g.Tube(V(0,.355f,.1f),V(0,.355f,.15f),.042f,.062f,0xa7a498);
-                for (int j=-1;j<=1;j+=2) g.Tube(V(.018f*j,.37f,-.08f),V(.032f*j,.33f,-.214f),.03f,.009f,Iron);
             }
             else if (item == I.Rod)
             {

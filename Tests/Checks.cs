@@ -24,6 +24,7 @@ namespace Ridge
                 ReleaseScenarios();
                 FieldChecks();
                 ExpeditionChecks(root);
+                RidgeUpdateChecks(root);
                 Expect(!new Frame { run = new Run { players = null } }.Valid(), "reject invalid public lobby roster");
                 Expect(!new Frame { voice = new Speech { clip = new byte[48001] } }.Valid(), "reject oversized inbound voice");
                 Expect(Lobby.Normalize(" abcd-efgh-2345 ") == "ABCDEFGH2345", "normalize invite input");
@@ -152,7 +153,7 @@ namespace Ridge
                     g.Self.bag.Give(I.Bow);
                     g.Self.bag.Give(I.Arrow, 3);
                     g.Self.held = I.Bow;
-                    var a1 = g.S.animals.First();
+                    var a1 = g.session.sim.AddAnimal(K.Buck, g.session.Land.Point(0, 4));
                     a1.p = g.session.Land.Point(0, 4);
                     g.Self.pitch = -.19f;
                     g.session.sim.Do(g.Self, new Controls { action = Act.Attack, draw = 1 });

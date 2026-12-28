@@ -34,11 +34,11 @@ namespace Ridge
     }
     public enum I
     {
-        None, Axe, Bow, Knife, Rifle, Shotgun, Glass, Torch, Arrow, Round, Shell, Wood, Rock, Stick, Fiber, Berry, Hide, Scrap, Cloth, Meat, Steak, Water, Dirty, Wrap, Coat, Battery, Lamp, Trap, Canteen, Spear, Maul, Saber, Jerky, Tonic, Vest, Splint, Hammer, Rod, IronAxe, SteelAxe, Pickaxe, Sickle, Ore, Sulfur, Iron, Fish, Fillet, Poultry, RoastBird, Venison, Haunch, Stew, Count
+        None, Axe, Bow, Knife, Rifle, Shotgun, Glass, Torch, Arrow, Round, Shell, Wood, Rock, Stick, Fiber, Berry, Hide, Scrap, Cloth, Meat, Steak, Water, Dirty, Wrap, Coat, Battery, Lamp, Trap, Canteen, Spear, Maul, Saber, Jerky, Tonic, Vest, Splint, Hammer, Rod, IronAxe, SteelAxe, Pickaxe, Sickle, Ore, Sulfur, Iron, Fish, Fillet, Poultry, RoastBird, Venison, Haunch, Stew, Corn, Bean, Squash, Count
     }
     public enum B
     {
-        Fire, Floor, Wall, Window, Door, Roof, Ramp, Fence, Chest, Bench, Catcher, Spikes, Stand, Snare, Footing, Frame, Gate, Lantern, Garden, Furnace
+        Fire, Floor, Wall, Window, Door, Roof, Ramp, Fence, Chest, Bench, Catcher, Spikes, Stand, Snare, Footing, Frame, Gate, Lantern, Garden, Furnace, HalfFloor, QuarterFloor, Rail, Wicket, BeanBed, SquashBed
     }
     public enum K
     {
@@ -84,7 +84,7 @@ namespace Ridge
     }
     public static class Catalog
     {
-        static readonly string[] items = { "Empty", "Hatchet", "Longbow", "Field knife", "Rifle", "Shotgun", "Binoculars", "Pitch torch", "Arrow", "Cartridge", "Shell", "Timber", "Stone", "Stick", "Fiber", "Blackberry", "Pelt", "Scrap", "Cloth", "Raw meat", "Roast", "Drinking water", "Creek water", "Bandage", "Hide coat", "Battery", "Flashlight", "Jaw trap", "Canteen", "Hunting spear", "War hammer", "Machete", "Dried venison", "Berry cordial", "Plate vest", "Trauma kit", "Claw hammer", "Fishing rod", "Iron axe", "Steel axe", "Pickaxe", "Sickle", "Iron ore", "Sulfur", "Iron bar", "Trout", "Grilled trout", "Raw fowl", "Roast fowl", "Venison", "Seared venison", "Hunter stew" };
+        static readonly string[] items = { "Empty", "Hatchet", "Longbow", "Field knife", "Rifle", "Shotgun", "Binoculars", "Pitch torch", "Arrow", "Cartridge", "Shell", "Timber", "Stone", "Stick", "Fiber", "Blackberry", "Pelt", "Scrap", "Cloth", "Raw meat", "Roast", "Drinking water", "Creek water", "Bandage", "Hide coat", "Battery", "Flashlight", "Jaw trap", "Canteen", "Hunting spear", "War hammer", "Machete", "Dried venison", "Berry cordial", "Plate vest", "Trauma kit", "Claw hammer", "Fishing rod", "Iron axe", "Steel axe", "Pickaxe", "Sickle", "Iron ore", "Sulfur", "Iron bar", "Trout", "Grilled trout", "Raw fowl", "Roast fowl", "Venison", "Seared venison", "Hunter stew", "Sweet corn", "Snap beans", "Squash" };
         public static string Name(I i) => items[(int)i];
         public static string Cost(int[] c)
         {
@@ -101,13 +101,13 @@ namespace Ridge
         new Recipe(I.Axe,1,true,t,2,r,2,f,1),new Recipe(I.Knife,1,true,t,1,r,1),
         new Recipe(I.Trap,1,true,m,2,w,1),new Recipe(I.Coat,1,true,h,2,c,2),
         new Recipe(I.Canteen,1,true,m,2,h,1),new Recipe(I.Glass,1,true,m,4,c,1),
-        new Recipe(I.Spear,1,true,w,2,t,2,r,2,f,2),new Recipe(I.Maul,1,true,w,3,r,5,m,2),
-        new Recipe(I.Saber,1,true,m,4,w,1,h,1),new Recipe(I.Vest,1,true,h,3,c,3,m,6),
+        new Recipe(I.Spear,1,true,w,2,t,2,r,2,f,2),
+        new Recipe(I.Vest,1,true,h,3,c,3,m,6),
         new Recipe(I.Jerky,2,true,(int)I.Steak,1,(int)I.Berry,2),
         new Recipe(I.Tonic,1,true,(int)I.Berry,4,(int)I.Water,1),new Recipe(I.Splint,1,true,(int)I.Wrap,2,t,2,c,1),
         new Recipe(I.Lamp,1,true,m,3,(int)I.Battery,1),new Recipe(I.Round,4,true,(int)I.Iron,1,(int)I.Sulfur,2),new Recipe(I.Shell,3,true,m,3,(int)I.Sulfur,2),
         new Recipe(I.Rifle,1,true,m,16,(int)I.Iron,7,(int)I.Glass,1,h,3),new Recipe(I.Shotgun,1,true,m,12,w,8,h,2,(int)I.Iron,5),
-        new Recipe(I.Hammer,1,true,w,1,r,2),new Recipe(I.Rod,1,true,t,3,f,4),
+        new Recipe(I.Rod,1,true,t,3,f,4),
         new Recipe(I.IronAxe,1,true,w,4,(int)I.Iron,3),new Recipe(I.SteelAxe,1,true,(int)I.IronAxe,1,m,7,h,2,(int)I.Iron,5),
         new Recipe(I.Pickaxe,1,true,w,3,r,6,f,3),new Recipe(I.Sickle,1,true,(int)I.Iron,1,t,3,f,2),
         new Recipe(I.Stew,2,true,(int)I.Haunch,1,(int)I.Water,1,(int)I.Berry,3)
@@ -120,7 +120,10 @@ namespace Ridge
         new Blueprint("Stakes",120,w,2,t,3),new Blueprint("Hunting stand",180,w,14,f,2),
         new Blueprint("Jaw trap",50,(int)I.Trap,1),new Blueprint("Foundation",240,r,11,w,8),
         new Blueprint("Doorframe",145,w,2), new Blueprint("Fence gate",100,w,4,t,1),
-        new Blueprint("Oil lantern",50,m,1,f,2), new Blueprint("Berry bed",80,w,3,f,2),new Blueprint("Furnace",220,r,16,m,5,w,6)
+        new Blueprint("Oil lantern",50,m,1,f,2), new Blueprint("Corn bed",80,w,3,f,2),new Blueprint("Furnace",220,r,16,m,5,w,6),
+        new Blueprint("Half floor",115,w,5),new Blueprint("Quarter floor",80,w,3),
+        new Blueprint("Short fence",65,w,2),new Blueprint("Short gate",85,w,3,t,1),
+        new Blueprint("Bean bed",80,w,3,f,2),new Blueprint("Squash bed",80,w,4,f,2)
     };
         public static string[] Notes ={
         "WARDEN LOG    /    06 OCT\n\nThree deer on the salt lick. Four reflections in the creek.\nI broke camp before the sun went down.",
@@ -137,14 +140,18 @@ namespace Ridge
         public static int HP(K k) => Health[(int)k];
         public static float Size(K k) => Sizes[(int)k];
         public static bool Axe(I i) => i == I.Axe || i == I.IronAxe || i == I.SteelAxe;
-        public static bool Melee(I i) => Axe(i) || i == I.Pickaxe || i == I.Sickle || i == I.Knife || i >= I.Spear && i <= I.Saber;
-        public static bool Tool(I i) => i > I.None && i <= I.Torch || i == I.Lamp || i == I.Hammer || i == I.Rod || Melee(i);
-        public static bool Food(I i) => i == I.Berry || i == I.Water || i == I.Steak || i == I.Jerky || i == I.Tonic || i == I.Fillet || i == I.RoastBird || i == I.Haunch || i == I.Stew;
+        public static bool Melee(I i) => Axe(i) || i == I.Pickaxe || i == I.Sickle || i == I.Knife || i == I.Spear;
+        public static bool Tool(I i) => i > I.None && i <= I.Torch || i == I.Lamp || i == I.Rod || Melee(i);
+        public static bool Food(I i) => Produce(i) || i == I.Berry || i == I.Water || i == I.Steak || i == I.Jerky || i == I.Tonic || i == I.Fillet || i == I.RoastBird || i == I.Haunch || i == I.Stew;
         public static I Raw(Bag b) => b[I.Fish]>0 ? I.Fish : b[I.Poultry]>0 ? I.Poultry : b[I.Venison]>0 ? I.Venison : b[I.Meat]>0 ? I.Meat : I.None;
         public static bool Gun(I i) => i == I.Rifle || i == I.Shotgun;
-        public static bool Edge(B b) => b == B.Gate || b == B.Door || b == B.Frame || b == B.Fence || b == B.Window || b == B.Wall || b == B.Spikes;
+        public static bool Produce(I i) => i == I.Corn || i == I.Bean || i == I.Squash;
+        public static bool Bed(B b) => b == B.Garden || b == B.BeanBed || b == B.SquashBed;
+        public static I Crop(B b) => b == B.BeanBed ? I.Bean : b == B.SquashBed ? I.Squash : I.Corn;
+        public static bool SmallEdge(B b) => b == B.Rail || b == B.Wicket;
+        public static bool Edge(B b) => SmallEdge(b) || b == B.Gate || b == B.Door || b == B.Frame || b == B.Fence || b == B.Window || b == B.Wall || b == B.Spikes;
         public static bool Loose(B b) => !Edge(b) && !Deck(b) && b != B.Stand && b != B.Ramp && b != B.Roof;
-        public static bool Deck(B b) => b == B.Floor || b == B.Footing;
+        public static bool Deck(B b) => b == B.HalfFloor || b == B.QuarterFloor || b == B.Floor || b == B.Footing;
     }
     public class Bag
     {
@@ -152,7 +159,15 @@ namespace Ridge
         [System.Runtime.Serialization.OnDeserialized]
         void Upgrade(System.Runtime.Serialization.StreamingContext _)
         {
-            if (qty != null && qty.Length == 40) Array.Resize(ref qty,(int)I.Count);
+            if (qty == null) return;
+            if (qty.Length == 40 || qty.Length == (int)I.Corn) Array.Resize(ref qty,(int)I.Count);
+            if (qty.Length != (int)I.Count) return;
+            int retired = this[I.Maul] + this[I.Hammer] + this[I.Saber];
+            if (retired > 0)
+            {
+                this[I.Maul] = this[I.Hammer] = this[I.Saber] = 0;
+                this[I.Scrap] = Math.Min(99, this[I.Scrap] + retired * 3);
+            }
         }
         public int this[I i] { get => qty[(int)i]; set => qty[(int)i] = value; }
         public int Slots

@@ -75,6 +75,9 @@ namespace Ridge
             }
             backdrop = new Simulation(7524);
             backdrop.Join("Ranger");
+            backdrop.s.animals.Clear();
+            backdrop.AddAnimal(K.Hollow,Vector3.Zero);
+            backdrop.AddAnimal(K.Elk,Vector3.Zero);
             var a = backdrop.s.animals[0];
             a.p = backdrop.land.Point(.64f, 4.73f);
             a.yaw = -1.78f;
@@ -207,6 +210,7 @@ namespace Ridge
                     Leave();
                 else if (page == Page.Guide || page == Page.Records || page == Page.Options)
                 {
+                    if (page == Page.Guide) leaf=-1;
                     Codec.Save(config, settings);
                     page = backPage;
                 }
@@ -235,6 +239,7 @@ namespace Ridge
                 cmd.support = k.supportCurl | ((int)Round(k.auxSqueeze*4)<<4);
                 cmd.climb = k.climb;
             }
+            cmd.menu = page != Page.Play;
             cmd.aiming = zoom || k.right || pull > .38f;
             cmd.yaw = yaw;
             cmd.pitch = pitch;
@@ -264,7 +269,7 @@ namespace Ridge
                 }
             }
         }
-        public static I[] Quick = { I.Axe, I.Knife, I.Bow, I.Rifle, I.Shotgun, I.Glass, I.Lamp, I.Torch, I.Spear, I.Maul, I.Saber, I.Hammer, I.Rod, I.IronAxe, I.SteelAxe, I.Pickaxe, I.Sickle };
+        public static I[] Quick = { I.Axe, I.Knife, I.Bow, I.Rifle, I.Shotgun, I.Glass, I.Lamp, I.Torch, I.Spear, I.Rod, I.IronAxe, I.SteelAxe, I.Pickaxe, I.Sickle };
         void Play(float dt)
         {
             var h = Self;
@@ -291,7 +296,7 @@ namespace Ridge
             if (k.heal)
                 Send(Act.Equip, (int)I.Wrap);
             if (k.useFood)
-                Send(Act.Equip, (int)(h.bag[I.Stew]>0 ? I.Stew : h.bag[I.Haunch]>0 ? I.Haunch : h.bag[I.Fillet]>0 ? I.Fillet : h.bag[I.RoastBird]>0 ? I.RoastBird : h.bag[I.Steak] > 0 ? I.Steak : h.bag[I.Jerky] > 0 ? I.Jerky : I.Berry));
+                Send(Act.Equip, (int)(h.bag[I.Stew]>0 ? I.Stew : h.bag[I.Haunch]>0 ? I.Haunch : h.bag[I.Fillet]>0 ? I.Fillet : h.bag[I.RoastBird]>0 ? I.RoastBird : h.bag[I.Steak] > 0 ? I.Steak : h.bag[I.Jerky] > 0 ? I.Jerky : h.bag[I.Corn]>0 ? I.Corn : h.bag[I.Bean]>0 ? I.Bean : h.bag[I.Squash]>0 ? I.Squash : I.Berry));
             if (k.light)
                 Send(Act.Light);
             if (k.repair)
@@ -324,7 +329,8 @@ namespace Ridge
             if (k.interact)
             {
                 var t = S.Look(h, session.Land);
-                if (t.piece?.kind == B.Chest)
+                if (S.FacingTrader(h)) Send(Act.Use);
+                else if (t.piece?.kind == B.Chest)
                 {
                     Send(Act.Use);
                     page = Page.Cache;
@@ -356,7 +362,7 @@ namespace Ridge
             else
             {
                 pull = 0;
-                if (k.click || k.held && !vr && Catalog.Melee(h.held))
+                if (k.click || k.held && !vr && Catalog.Melee(h.held) && !(Catalog.Axe(h.held) && S.Target(h) != null))
                     Send(Act.Attack);
             }
         }

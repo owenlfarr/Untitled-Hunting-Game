@@ -7,25 +7,6 @@ namespace Ridge
 {
     public partial class Simulation
     {
-        // New species have a guaranteed introduction and then enter the random pool.
-        static K ExtraEncounter(int day, bool first, float roll, K fallback)
-        {
-            if (first)
-            {
-                if (day == 3) return K.Raker;
-                if (day == 5) return K.Bellwether;
-                if (day == 7) return K.Widow;
-                if (day == 9) return K.Warden;
-                if (day == 12) return K.Tempest;
-                if (day <= 12) return fallback;
-            }
-            if (day >= 12 && roll < .12f) return K.Tempest;
-            if (day >= 9 && roll >= .12f && roll < .25f) return K.Warden;
-            if (day >= 7 && roll >= .25f && roll < .36f) return K.Widow;
-            if (day >= 5 && roll >= .36f && roll < .46f) return K.Bellwether;
-            if (day >= 3 && roll >= .46f && roll < .59f) return K.Raker;
-            return fallback;
-        }
         bool Cover(Vector3 p)
         {
             if (land.Below(p)) return true;
@@ -59,7 +40,7 @@ namespace Ridge
                 {
                     if (b.site != 0 || b.kind==B.Footing || b.kind==B.Chest) continue;
                     if (quake && (b.Solid || b.Slab)) b.hp -= b.level > 0 ? 2 : 7;
-                    else if (!quake && (b.kind==B.Fence || b.kind==B.Gate || b.kind==B.Wall)) b.hp-=4;
+                    else if (!quake && (b.kind==B.Fence || b.kind==B.Gate || Catalog.SmallEdge(b.kind) || b.kind==B.Wall)) b.hp-=4;
                 }
         }
 
@@ -94,7 +75,7 @@ namespace Ridge
                         {
                             a.recovery=7.4f; s.Sound(Sfx.scream,a.p);
                             foreach(var h in s.players)
-                                if(h.online && h.Alive && D(a.p,h.p)<17 && Visible(a.p+Up*1.5f,h.Eye))
+                                if(h.online && h.Alive && (a.territory==0 || Almanac.Region(h.p)==a.territory-1) && D(a.p,h.p)<17 && Visible(a.p+Up*1.5f,h.Eye))
                                 {
                                     h.energy=Max(0,h.energy-50); h.noise=8;
                                     h.Hurt(13,"Bellwether",false); h.Say("Ringing ears / Break line of sight");

@@ -77,16 +77,16 @@ namespace Ridge
             Expect(error == "" && Abs(flush.p.Z - 2.48f) < .02f, "wall alignment uses chest depth");
             wall.p.Z = 3.16f;
             s.structures.Add(box);
-            h.held = I.Hammer;
+            h.held = I.Axe;
             h.pitch = -.45f;
             box.box.Give(I.Wood);
             Swing();
-            Expect(s.structures.Contains(box), "hammer protects stored gear");
+            Expect(s.structures.Contains(box), "axe protects stored gear");
             box.box[I.Wood] = 0;
             Swing();
-            Expect(!s.structures.Contains(box) && s.structures.Contains(wall), "hammer selects near cache");
+            Expect(!s.structures.Contains(box) && s.structures.Contains(wall), "axe selects near cache");
             h.cool = 0; h.pitch = 0; Swing();
-            Expect(!s.structures.Contains(wall), "hammer removes wall");
+            Expect(!s.structures.Contains(wall), "axe removes wall");
             var wolf = sim.AddAnimal(K.Wolf, deck.p + Up * .19f);
             wolf.think = 100;
             Step();
@@ -96,7 +96,7 @@ namespace Ridge
             Expect(wolf.p.Y < deck.p.Y - 2, "wolf stays below deck");
             s.animals.Clear();
             h.pitch = .48f; h.cool = 0; Swing();
-            Expect(!s.structures.Contains(deck), "hammer reaches overhead deck");
+            Expect(!s.structures.Contains(deck), "axe reaches overhead deck");
             h.energy = 0;
             sim.Do(h, new Controls { action = Act.Jump });
             Expect(h.fall > 0 && h.energy == 0, "jump at zero energy");
@@ -122,9 +122,9 @@ namespace Ridge
             var garden = new Piece { kind = B.Garden, p = w.Point(0, 1.4f), hp = 80 };
             s.structures.Add(garden); h.bag[I.Berry] = 1;
             Use();
-            Expect(garden.fuel > 0 && h.bag[I.Berry] == 0, "plant a berry");
+            Expect(garden.fuel > 0 && h.bag[I.Berry] == 1, "sow corn without berries");
             garden.fuel = 179.99f; Step(); Use();
-            Expect(h.bag[I.Berry] == 10 && garden.fuel == 0, "harvest and reset");
+            Expect(h.bag[I.Corn] == 4 && garden.fuel == 0, "harvest and reset");
             s.structures.Clear();
             var gate = new Piece { kind = B.Gate, p = w.Point(0, 1.4f), hp = 100 };
             s.structures.Add(gate); Use(); Step(19);
@@ -156,11 +156,11 @@ namespace Ridge
             }
             foreach (var k in Enum.GetValues<B>()) Expect(Art.Building(k).Count > 0, "model " + k);
             h.p = w.Point(0, 0);
-            foreach (var pair in new[] { (2, K.Silbon), (4, K.Mothman), (6, K.Wendigo), (10, K.Wechuge), (3, K.Raker), (5, K.Bellwether), (7, K.Widow), (9, K.Warden), (12, K.Tempest) })
+            foreach (var entry in Almanac.Book)
             {
-                s.animals.Clear(); s.day = pair.Item1; s.clock = 550; s.encounters = 0; s.nextEvent = 0;
-                Step();
-                Expect(s.animals.Any(a => a.kind == pair.Item2), "first encounter night " + pair.Item1);
+                bool found = false;
+                for(int n=0;n<3;n++) found |= Almanac.Choose(entry.region,entry.night,n,.65f) == entry.kind;
+                Expect(found, "regional encounter " + entry.kind);
             }
             s.animals.Clear();
             foreach (var k in new[] { K.BlackBear, K.BrownBear, K.Moose, K.MountainLion })

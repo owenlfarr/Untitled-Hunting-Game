@@ -32,7 +32,7 @@ namespace Ridge.Editor
                 Check(obj != null && obj.GetComponentsInChildren<MeshFilter>().Length > 0, "Model import failed: " + file);
                 models++;
             }
-            Check(models == 85, "Expected 85 study models");
+            Check(models == 88, "Expected 88 study models");
             var sim = new Simulation(7524);
             var host = sim.Join("Maple");
             var guest = sim.Join("Birch");

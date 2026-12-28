@@ -11,15 +11,21 @@ namespace Ridge
         {
             var a = new Beast { id = s.serial++, kind = kind, p = p, home = p, yaw = yaw, hp = Catalog.HP(kind), think = 3 + R() * 7, urge = 12 + R() * 18 };
             if (kind==K.Mothman || kind==K.Tempest) a.air=4.5f;
-            if (a.Monster) a.hp *= 1 + .054f*(s.day-1) + .15f*Max(0,s.players.Count(h=>h.online)-1);
+            if (a.Monster) a.hp *= 1.22f + .054f*(s.day-1) + .15f*Max(0,s.players.Count(h=>h.online)-1);
             s.animals.Add(a);
             return a;
+        }
+        void Den(Vector3 nest, float yaw = 0)
+        {
+            int region = Almanac.Region(nest);
+            if (region != 2 || s.animals.Count(a => a.Monster && D(a.p,nest)<100) >= 3) return;
+            AddAnimal(K.Burrower, nest, yaw).territory = region + 1;
         }
         void Wild(Vector3 center)
         {
             float r = R();
-            var p = land.Ground(center + Dir(R() * Turn) * (18 + R() * 49));
-            if (p.Y < .28f || !Clear(p))
+            var p = land.Ground(center + Dir(R() * Turn) * (34 + R() * 57));
+            if (p.Y < .28f || !Clear(p) || s.players.Any(h=>h.online && D(h.p,p)<31))
                 return;
             var kind = r < .22f ? K.Buck : r < .31f ? K.Elk : r < .41f ? K.Turkey : r < .54f ? K.Rabbit :
                 r < .61f ? K.Squirrel : r < .68f ? K.Fox : r < .74f ? K.Coyote : r < .79f ? K.Boar :
@@ -33,18 +39,17 @@ namespace Ridge
         {
             if ((s.spawn -= dt) <= 0)
             {
-                s.spawn = 9;
+                s.spawn = 29 + R()*17;
                 s.animals.RemoveAll(a => !s.players.Any(m => m.online && D(m.p, a.p) < 115));
                 foreach (var m in s.players)
                     if (m.Alive && m.online)
                     {
-                        if (s.animals.Count(a => !a.Monster && D(a.p, m.p) < 70) < 14)
-                            for (int j = 0; j < 3; j++)
-                                Wild(m.p);
-                        if (s.day > 4 && s.Night && s.clock > 510 && !s.animals.Any(x => x.Monster))
+                        if (s.animals.Count(a => !a.Monster && D(a.p, m.p) < 100) < 4 && !land.Below(m.p))
+                            Wild(m.p);
+                        if (Almanac.Region(m.p)==2 && s.day > 4 && s.Night && s.clock > 510 && !s.animals.Any(x => x.Monster))
                             foreach (var a in land.Near(m.p, 16))
                                 if (a.kind == Node.Cave && !s.animals.Any(b => b.kind == K.Burrower && D(a.pos, b.p) < 42) && R() < .38f)
-                                    AddAnimal(K.Burrower, land.Chamber(a,0,11));
+                                    Den(land.Chamber(a,0,11));
                     }
             }
             if (s.Night && (s.omen -= dt) <= 0)
@@ -91,30 +96,19 @@ namespace Ridge
             }
             int cap = Math.Min(7,1+(s.day-1)/3+(party.Length-1)/2);
             s.nextEvent = (74 + R() * 33) * Max(.38f, 1 - 1.6f * level);
-            if (s.animals.Count(a => a.Monster) >= cap) return;
+            int region = Almanac.Region(h.p);
+            if (s.animals.Count(a => a.Monster) >= cap || s.animals.Count(a => a.Monster && D(a.p,h.p)<100) >= 3 ||
+                s.animals.Any(a => a.Monster && a.territory == region+1 && D(a.p,h.p)<45 && a.age<42))
+                return;
             float r = R();
-            K k = first ? K.Watcher : s.encounters == 1 ? K.Hollow : s.encounters == 2 ? K.Whistler :
-                s.encounters == 3 ? K.Mimic : r < .25f ? K.Hollow : r < .5f ? K.Longman : r < .8f ? K.Mimic : K.Burrower;
-            // Introduce one new threat at each milestone. Later waves can mix them.
-            if (s.day > 1)
-            {
-                if (first && s.day >= 10 && (s.day == 10 || r < .4f)) k = K.Wechuge;
-                else if (first && s.day >= 6 && (s.day == 6 || r < .61f)) k = K.Wendigo;
-                else if (first && s.day >= 4 && (s.day == 4 || r < .82f)) k = K.Mothman;
-                else if (first || r < .18f) k = K.Silbon;
-                else if (s.day >= 10 && r > .87f) k = K.Wechuge;
-                else if (s.day >= 6 && r > .69f) k = K.Wendigo;
-                else if (s.day >= 4 && r > .5f) k = K.Mothman;
-                else if (r < .31f && s.day >= 3) k = K.Longman;
-                else if (r < .41f) k = K.Burrower;
-            }
-            k = ExtraEncounter(s.day,first,r,k);
+            K k = Almanac.Choose(region,s.day,s.encounters,r);
             for (int attempt = 0; attempt < 32; attempt++)
             {
                 var p = land.Ground(h.p + Dir(h.yaw + (R() - .5f) * (attempt < 12 ? 1.4f : Turn)) *
                     ((first ? 35 : 25) + R() * 9));
-                if (p.Y < .08f || !Clear(p) || party.Any(m => D(m.p, p) < (first ? 34 : 24))) continue;
+                if (Almanac.Region(p) != region || p.Y < .08f || !Clear(p) || party.Any(m => D(m.p, p) < (first ? 34 : 24))) continue;
                 var a = AddAnimal(k, p, Angle(h.p - p) + (k == K.Hollow ? 1.28f : 0));
+                a.territory = region + 1;
                 s.encounters++;
                 s.Sound(k == K.Silbon ? Sfx.call : k == K.Mothman ? Sfx.wings : k == K.Wendigo ? Sfx.mimic : k == K.Wechuge ? Sfx.fracture : k == K.Mimic ? Sfx.mimic : k == K.Whistler ? Sfx.whistle : k == K.Longman ? Sfx.chime : Sfx.rustle, p);
                 s.visitors++;
@@ -169,6 +163,7 @@ namespace Ridge
                 if (h.Alive && h.online)
                 {
                     if (Abs(a.p.Y-h.p.Y)>3 && land.Below(a.p)!=land.Below(h.p)) continue;
+                    if (a.territory > 0 && Almanac.Region(h.p) != a.territory-1) continue;
                     float r = D(a.p, h.p);
                     if (r < d)
                     {
@@ -176,7 +171,7 @@ namespace Ridge
                         target = h;
                     }
                     float dot = Vector3.Dot(Dir(h.yaw), Safe(V(a.p.X - h.p.X, 0, a.p.Z - h.p.Z)));
-                    if (a.kind == K.Hollow && a.raise == 0 && r < 79)
+                    if (!h.menu && a.kind == K.Hollow && a.raise < 1 && r < 79)
                     {
                         var look = Safe(a.p + Up * 1.13f - h.Eye);
                         float align = Vector3.Dot(Dir(h.yaw, h.pitch), look);
@@ -192,7 +187,10 @@ namespace Ridge
                         lit = true;
                 }
             if (target == null || d > 95)
+            {
+                a.charging = false;
                 return;
+            }
             Vector3 diff = target.p - a.p;
             float face = Angle(diff), goal = a.yaw;
             float velocity = 0;
@@ -298,7 +296,7 @@ namespace Ridge
                             goal = face + 1.28f;
                             rage = false;
                             a.gaze = Max(0, a.gaze + dt * (scoped ? 3.2f : focused ? 1 : -1.2f));
-                            if (a.gaze >= 2.05f || a.alert > 0 || d < 3.8f)
+                            if (focused && a.gaze >= 2.05f)
                             {
                                 a.reveal = .001f;
                                 s.Sound(Sfx.fracture, a.p);
@@ -312,6 +310,11 @@ namespace Ridge
                         }
                         else
                         {
+                            if (!focused && a.raise < 1)
+                            {
+                                rage = false;
+                                break;
+                            }
                             float prior = a.reveal;
                             a.reveal += dt;
                             if (prior < .58f && a.reveal >= .58f)
@@ -462,6 +465,7 @@ namespace Ridge
             bool Blocked(Vector3 p)
             {
                 var feet=p+Up*a.Lift;
+                if (a.territory > 0 && Almanac.Region(p) != a.territory - 1) return true;
                 if (p.Y>a.p.Y+.62f || !a.Monster && p.Y<.1f || !Clear(feet)) return true;
                 foreach(var b in s.structures)
                 {

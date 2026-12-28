@@ -215,6 +215,7 @@ namespace Ridge
             {
                 g.Start(false, false, 7524);
                 g.S.clock = 128;
+                if (g.S.animals.Count == 0) g.session.sim.AddAnimal(K.Buck,g.session.Land.Point(0,6));
                 g.S.animals[0].p = g.session.Land.Point(.54f, 5.55f);
                 g.S.animals[0].yaw = -1.71f;
             }
@@ -317,7 +318,7 @@ namespace Ridge
                 if (frame == 20)
                 {
                     g.Self.p = g.session.Land.Point(0, 0);
-                    g.Self.held = I.Maul;
+                    g.Self.held = I.Spear;
                     g.S.structures.Add(new Piece { kind = B.Door, p = g.session.Land.Point(0, 3), open = true, hinge = 1, hp = 120 });
                 }
                 if (frame >= 22)
@@ -329,7 +330,7 @@ namespace Ridge
                     g.Self.light = false;
                     g.Self.held = I.Axe;
                     g.Self.notice = g.Self.actionTime = g.Self.cool = 0;
-                    g.Self.bag[I.Hammer] = g.Self.bag[I.Rod] = g.Self.bag[I.SteelAxe] = 1;
+                    g.Self.bag[I.Axe] = g.Self.bag[I.Rod] = g.Self.bag[I.SteelAxe] = 1;
                     if (frame == 22) { g.page = Page.Craft; g.select = 24; }
                     if (frame == 23) { g.page = Page.Build; g.select = (int)B.Garden; }
                     if (frame == 24) { g.Self.p = w.Point(39,-38); g.Self.light = true; }

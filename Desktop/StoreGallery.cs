@@ -140,7 +140,7 @@ namespace Ridge
             spider.windup=.5f;spider.aim=h.p;
             Shot("web-spinner");
 
-            Scene(0,0,0,-.141f,I.Hammer,329,61);
+            Scene(0,0,0,-.141f,I.Axe,329,61);
             PieceAt(B.Furnace,-1.32f,3.58f,0,12,true);PieceAt(B.Bench,1.55f,4.3f);
             PieceAt(B.Lantern,1.52f,3.32f);PieceAt(B.Chest,-2.5f,4.97f);
             Ally(.05f,3.52f,-2.15f,I.Pickaxe,true,true);
@@ -200,7 +200,7 @@ namespace Ridge
             Shot("tempest");
 
             Scene(0,0,0,-.28f,I.Sickle,214,63);
-            PieceAt(B.Garden,-1.17f,3.2f,0,180);PieceAt(B.Garden,1.04f,3.44f,0,134);
+            PieceAt(B.Garden,-1.17f,3.2f,0,180);PieceAt(B.SquashBed,1.04f,3.44f,0,134);
             PieceAt(B.Gate,0,5.2f);PieceAt(B.Fence,-3,5.2f);PieceAt(B.Fence,3,5.2f);
             Ally(-2.5f,4.33f,2.25f,I.Sickle,false);
             Shot("homestead");

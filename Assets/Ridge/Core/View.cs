@@ -140,6 +140,9 @@ namespace Ridge
                     fire = b.p + Up * .72f;
                     firePower = .42f + .026f * Sin(now * 13);
                 }
+            if (run.traveller != null && run.traveller.change < .65f &&
+                Vector3.Distance(run.traveller.p,eye) < Vector3.Distance(lantern,eye))
+                lantern = run.traveller.p + Up*1.02f + Dir(run.traveller.yaw+.74f)*.55f;
             flash = !menu && h.light ? 1 : 0;
             beam = dir;
             beamOrigin = eye;
@@ -181,14 +184,14 @@ namespace Ridge
             float recoil = Sat(h.flash / .12f);
             pos.Y += Sin(h.walk * 3.3f) * .008f + .004f * Sin(time * 2.1f) - load * .127f;
             pos.X += Cos(h.walk * 1.65f) * .008f;
-            float arc = (Catalog.Melee(h.held) || h.held == I.Hammer) ? Sin(hit * PI) : 0;
+            float arc = (Catalog.Melee(h.held)) ? Sin(hit * PI) : 0;
             if (spear)
                 pos.Z += .39f * arc;
             else
                 pos.X -= arc * .214f;
             if (gun)
                 pos.Z -= recoil * .086f;
-            float pitch = gun ? -recoil * .119f : bow ? 0 : spear ? -.08f : Catalog.Melee(h.held) || h.held == I.Hammer || h.held == I.Torch ? .31f + arc * .94f : 0;
+            float pitch = gun ? -recoil * .119f : bow ? 0 : spear ? -.08f : Catalog.Melee(h.held) || h.held == I.Torch ? .31f + arc * .94f : 0;
             var mat = TR(pos, gun || spear ? -.126f : bow ? .074f : -.25f, pitch, bow ? -.17f : -.045f - load * .94f + .2f * arc) * head;
             if (!h.vr && (Catalog.Axe(h.held) || h.held==I.Pickaxe || h.held==I.Sickle) && hit > 0)
             {

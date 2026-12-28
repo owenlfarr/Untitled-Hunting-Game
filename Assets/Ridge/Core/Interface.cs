@@ -56,6 +56,7 @@ namespace Ridge
             Rect(212, 138, 854, 2, 0x556057);
             if (Button("BACK", 947, 80, 118, 42, false, 21))
             {
+                if(page==Page.Guide) leaf=-1;
                 if (page == Page.Guide || page == Page.Options || page == Page.Records)
                 {
                     page = backPage;
@@ -217,6 +218,7 @@ namespace Ridge
             var h = Self;
             if (zoom && !vr && h.held == I.Rifle)
                 Scope();
+            if (h.held == I.Glass && (zoom || vr && h.aiming)) BinocularMask();
             float seconds = (S.Night ? Run.Dawn : 360) - S.clock;
             string phase = S.Night ? "NIGHT " : "DAY ";
             var sky = S.Weather.ToString().ToUpperInvariant();
@@ -240,6 +242,8 @@ namespace Ridge
             }
             Rect(28, 24, 228, 76, Dark, 181);
             Rect(28, 24, 4, 76, S.Night ? Sea : Amber);
+            int region=Almanac.Region(h.p);
+            Text(Almanac.Names[region].ToUpperInvariant(),46,91,16,Almanac.Ink[region]);
             Text(phase + S.day.ToString("00"), 46, 32, 27);
             Text(((int)seconds / 60).ToString("00") + ":" + ((int)seconds % 60).ToString("00"), 158, 35, 21, Amber);
             Text(new[] { "Summer", "Autumn", "Winter", "Spring" }[S.Season] + " / " + sky, 46, 67, 17, Ghost);
@@ -336,7 +340,7 @@ namespace Ridge
                 string hint = zoom ? null : S.Hint(h, session.Land);
                 if (hint != null)
                 {
-                    var t = (h.held == I.Rod || h.held == I.Hammer ? (vr ? "TRIGGER   " : "[LMB]   ") : h.climbing || hint.StartsWith("Swing") ? "" : vr ? "GRIP   " : "[E]   ") + hint;
+                    var t = (h.held == I.Rod && !S.FacingTrader(h) ? (vr ? "TRIGGER   " : "[LMB]   ") : h.climbing || hint.StartsWith("Swing") ? "" : vr ? "GRIP   " : "[E]   ") + hint;
                     float w = t.Length * 10.9f + 40;
                     Rect(640 - w * .5f, 492, w, 44, Dark, 215);
                     Text(t, 640, 503, 22, Paper, 255, true);
@@ -353,7 +357,7 @@ namespace Ridge
                 var ghost = S.Preview(h, session.Land, (B)plan, rot, out string err);
                 Rect(310, 167, 660, 105, Dark, 221);
                 Text(Catalog.Plans[plan].name + "   /   " + Catalog.Cost(S.BuildCost((B)plan, ghost.p)), 640, 179, 22, Amber, 255, true);
-                Text(err != "" ? err : plan == (int)B.Floor ? (h.pitch > .22f ? "Upper floor  /  Aim level to lower" : "Floor  /  Aim up for next story") : "Ready to place", 640, 209, 19, err != "" ? Red : Sea, 255, true);
+                Text(err != "" ? err : Catalog.Deck((B)plan) ? (h.pitch > .22f ? "Upper floor  /  Aim level to lower" : "Floor  /  Aim up for next story") : "Ready to place", 640, 209, 19, err != "" ? Red : Sea, 255, true);
                 Text(vr ? "Grip + lower hand    A  Rotate    B  Exit" : "LMB  Place    R  Rotate    Esc  Exit", 640, 239, 19, Paper, 255, true);
             }
             if (h.notice > 0)
@@ -402,6 +406,11 @@ namespace Ridge
             Text("Wind   " + ((int)(S.wind * 180 / PI)) + " deg", 679, 252, 20);
             if (session.Serving || session.Remote)
                 Text(session.code == Lobby.Public ? "Public lobby" : "Invite   " + RoomLabel, 679, 303, 24, Sea);
+            if (Button("Monster book", 679, 485, 330))
+            {
+                leaf = Almanac.Region(Self.p)*3;
+                Open(Page.Guide);
+            }
             Text("Dawns survived   " + (S.day - 1), 679, 386, 22);
         }
         void Edit(string name, ref string value, int idx, float y, int max)
@@ -495,8 +504,11 @@ namespace Ridge
         }
         void Guide()
         {
+            if (leaf >= 0) { Bestiary(); return; }
             Panel("Field guide");
-            string[] pc = { "WASD  Move    Shift  Run    Ctrl  Crouch    Space  Jump", "E  Interact / revive    LMB  Attack    RMB  Aim    R  Reload", "1-8 / Wheel  Equipment    F  Light    V  Talk    Esc  Pause", "Tab  Pack    C  Craft    B  Build    R  Rotate    LMB  Place", "H  Heal   G  Eat   T  Drink   J  Repair   U  Upgrade   Delete  Dismantle   M  Map" };
+            if (Button("Open illustrated bestiary", 211, 599, 370))
+                leaf = Live ? 3*Almanac.Region(Self.p) : 0;
+            string[] pc = { "WASD  Move    Shift  Run    Ctrl  Crouch    Space  Jump", "E  Interact / revive    LMB  Attack    RMB  Aim    R  Reload", "1-8 / Wheel  Equipment    F  Light    V  Talk    Esc  Pause", "Tab  Pack    C  Craft    B  Build    R  Rotate    LMB  Place", "H  Heal   G  Eat   T  Drink   J  Repair   U  Upgrade   Axe  Dismantle   M  Map" };
             string[] xr = { "Left stick moves. Right stick turns. Menu pauses or exits.", "Grip and pull to grab. Raise and swing the axe to chop.", "B  Pack    X  Build    Y  Craft    A  Light / rotate", "Use your main hand to point and press trigger to select.", "Draw with other grip. Grip by gun, slide to reload." };
             int i = 0;
             foreach (var line in vr ? xr : pc)

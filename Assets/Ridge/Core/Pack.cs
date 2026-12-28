@@ -10,7 +10,7 @@ namespace Ridge
             else if(id>=40)
             {
                 Rect(x+6,y+7,size-12,size-14,0x35413a);
-                string[] glyphs={"PX","SK","Fe","S","BAR","TR","G.T","F","R.F","V","S.V","ST"};
+                string[] glyphs={"PX","SK","Fe","S","BAR","TR","G.T","F","R.F","V","S.V","ST","CORN","BEAN","SQ"};
                 Text(glyphs[id-40],x+size*.5f,y+size*.31f,size*.35f,id==43?Amber:Paper,alpha,true);
                 return;
             }
@@ -44,6 +44,17 @@ namespace Ridge
                     for(int j=0;j<16;j++) Block(4+j,16-j/2,2,2,edge);
                     Block(18,10,4,3,steel);
                 }
+                else if (id == 60 || id == 61)
+                {
+                    int width=id==60?20:11;
+                    for (int row=0;row<4;row++) Block(2,6+row*3,width,3-1,row%2==0?wood:edge);
+                }
+                else if (id == 62 || id == 63)
+                {
+                    Block(5,5,2,15,wood); Block(17,5,2,15,wood);
+                    Block(6,8,12,2,edge); Block(6,15,12,2,edge);
+                    if(id==63) for (int n=0;n<9;n++) Block(7+n,16-n,2,2,Amber);
+                }
                 else if(id==59)
                 {
                     Block(4,9,16,12,steel);Block(7,6,10,4,steel);Block(10,2,4,5,wood);
@@ -62,7 +73,7 @@ namespace Ridge
                     {
                         Block(6+5*j,6,2,6,0x89be68);
                         Block(4+5*j,4,3,4,0x62984c);
-                        Block(7+5*j,7,3,3,0xce4962);
+                        Block(7+5*j,7,3,3,id==64?0x91c255:id==65?0xe5882c:Amber);
                     }
                 }
                 return;
@@ -78,21 +89,19 @@ namespace Ridge
                 case I.Arrow:
                     return "Ammunition for your longbow.";
                 case I.Axe:
-                    return "Six strikes to fell a tree.";
+                    return "Chop trees or swing at a build\nto dismantle it.";
                 case I.Pickaxe: return "Strike rock for ore and sulfur.";
                 case I.Sickle: return "Reap more berries and fiber.";
                 case I.IronAxe: return "Fells a tree in three strikes.";
                 case I.SteelAxe: return "Fells a tree in two strikes.";
-                case I.Hammer: return vr ? "Trigger to dismantle.\nGrip + trigger to repair.\nBoth grips + trigger to reinforce." : "Aim and click to dismantle.";
+                case I.Corn: return "Restores 20 hunger.";
+                case I.Bean: return "Restores hunger and energy.";
+                case I.Squash: return "Restores hunger and thirst.";
                 case I.Rod: return "Click to cast by water.\nClick on a bite to reel in.";
                 case I.Knife:
                     return "Quick close-range strikes.";
                 case I.Spear:
                     return "Keep teeth at a distance.";
-                case I.Maul:
-                    return "Slow swing, heavy impact.";
-                case I.Saber:
-                    return "Fast cuts through thick hide.";
                 case I.Glass:
                     return "Study movement at long range.";
                 case I.Rifle:
@@ -150,7 +159,7 @@ namespace Ridge
         static int PlanId(int slot) => slot >= (int)B.Roof ? slot + 1 : slot;
         static string[] plansInfo ={
     "Cook, boil and keep warm.","Aim up to build a ceiling.","Blocks attacks.","Shoot through the opening.","Open and close with interact.","Shelter over a fire heals you.",
-    "Leave the ramp top open.","A low barrier.","Store extra supplies.","Unlocks every recipe nearby.","Collect clean water.","Hurts attackers.","A raised lookout with a ladder.","Triggers once on contact.","Reinforced stone base.","Leave a passage open.","A hinged fence section.","Interact to toggle the light.","Plant berries. Rain speeds growth.","Smelt iron ore using timber."};
+    "Leave the ramp top open.","A low barrier.","Store extra supplies.","Unlocks every recipe nearby.","Collect clean water.","Hurts attackers.","A raised lookout with a ladder.","Triggers once on contact.","Reinforced stone base.","Leave a passage open.","A hinged fence section.","Interact to toggle the light.","Sow corn. Rain speeds growth.","Smelt iron ore using timber.","3 x 1.5 m / Rotate to turn.","1.5 x 1.5 m balcony tile.","Fits half a floor edge.","1.5 m hinged gate.","Sow beans for stamina.","Grow squash for hydration."};
 
         void Inventory()
         {
@@ -190,32 +199,34 @@ namespace Ridge
             else
                 select = 0;
             Text(build ? "SELECT A BLUEPRINT" : craft ? "SELECT A RECIPE" : cache ? "CACHE CONTENTS" : bag.Slots + " / 24 SLOTS", 212, 213, 17, Paper);
-            Text(total > 24 ? "" : build || craft ? "Green = ready" : "Numbers show quantity", 516, 213, 16, Ghost);
-            int start = select / 24 * 24;
-            if (total > 24 && Button(start == 0 ? "MORE >" : "< BACK", 580, 205, 90, 31, false, 16))
+            int perPage = build ? 25 : 24;
+            Text(total > perPage ? "" : build || craft ? "Green = ready" : "Numbers show quantity", 516, 213, 16, Ghost);
+            int start = select / perPage * perPage;
+            if (total > perPage && Button(start == 0 ? "MORE >" : "< BACK", 580, 205, 90, 31, false, 16))
             {
-                select = start == 0 ? 24 : 0;
+                select = start == 0 ? perPage : 0;
                 return;
             }
-            int cols = 6;
-            for (int i = start; i < start + 24; i++)
+            int cols = build ? 5 : 6;
+            int cell = build ? 58 : 73;
+            for (int i = start; i < start + perPage; i++)
             {
-                int x = 212 + i % cols * 78, y = 243 + (i - start) / cols * 78;
-                bool hover = Hover(x, y, 73, 73) && i < total;
+                int x = 212 + i % cols * (build ? 92 : 78), y = 243 + (i - start) / cols * (cell + 5);
+                bool hover = Hover(x, y, build ? 87 : 73, cell) && i < total;
                 if (hover && k.click)
                     select = i;
                 bool active = select == i && i < total;
-                Rect(x, y, 73, 73, active ? Amber : hover ? Sea : 0x42544a);
-                Rect(x + 2, y + 2, 69, 69, active ? 0x553f29 : hover ? 0x35483c : 0x1c2a25);
+                Rect(x, y, build ? 87 : 73, cell, active ? Amber : hover ? Sea : 0x42544a);
+                Rect(x + 2, y + 2, build ? 83 : 69, cell-4, active ? 0x553f29 : hover ? 0x35483c : 0x1c2a25);
                 if (i >= total)
                     continue;
                 var it = craft ? Catalog.Recipes[i].item : build ? I.None : src.At(i);
-                Icon(build ? 100 + PlanId(i) : (int)it, x + 9, y + 6, 54);
+                Icon(build ? 100 + PlanId(i) : (int)it, x + (build ? 21 : 9), y + 4, build ? 45 : 54);
                 if (build || craft)
                 {
                     var cost = build ? S.BuildCost((B)PlanId(i), h.p) : Catalog.Recipes[i].cost;
                     if ((build || bench) && bag.Pay(cost, false))
-                        Rect(x + 8, y + 65, 57, 3, 0xaad37e);
+                        Rect(x + 8, y + cell - 8, build ? 71 : 57, 3, 0xaad37e);
                 }
                 else
                 {
@@ -269,7 +280,7 @@ namespace Ridge
                 else
                 {
                     Text(ready ? (build ? (vr ? "Grip and lower to place. A rotates." : "Left click places. R rotates.") : "Crafted items go to your backpack.") : "Collect the missing materials in red.", 212, 570, 19, ready ? Sea : Red);
-                    Text(build ? "Start with a fire and a workbench." : "Open Backpack to equip your gear.", 212, 601, 18, Ghost);
+                    Text(build ? "Aim down for precise railing placement." : "Open Backpack to equip your gear.", 212, 601, 18, Ghost);
                     if ((Button(ready ? build ? "PLACE " + name.ToUpperInvariant() : "CRAFT " + name.ToUpperInvariant() : "NEED MATERIALS", 699, 564, 365, 55, ready, 20) || k.accept) && ready)
                     {
                         if (craft)

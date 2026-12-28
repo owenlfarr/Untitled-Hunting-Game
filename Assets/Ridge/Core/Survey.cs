@@ -7,6 +7,7 @@ namespace Ridge
 {
     public partial class Game
     {
+        bool regionalMap;
         void MapScreen()
         {
             if (!Live)
@@ -14,11 +15,13 @@ namespace Ridge
                 page = Page.Title;
                 return;
             }
-            Panel("Ridge survey   /   North up");
-            var origin = Self.p;
+            Panel(Almanac.Names[Almanac.Region(Self.p)] + "   /   North up");
+            if (Button(regionalMap ? "LOCAL MAP" : "REGIONS",761,80,166,42,regionalMap,20))
+                regionalMap = !regionalMap;
+            var origin = regionalMap ? Vector3.Zero : Self.p;
             var w = session.Land;
             const int u = 523, v = 396;
-            const float scale = 1.54f;
+            float scale = regionalMap ? .40f : 1.54f;
             int X(Vector3 p) => (int)(u + (p.X - origin.X) * scale);
             int Y(Vector3 p) => (int)(v - (p.Z - origin.Z) * scale);
             int Level(float x, float z) => (int)(w.Y(x, z) * .22f);
@@ -31,12 +34,45 @@ namespace Ridge
                     int level = (int)(elev * .22f);
                     bool contour = Level(x + 5, z) != level || Level(x, z + 5) != level;
                     int c = elev < .15f ? 0x4c7981 : Abs(w.Road(z) - x) < 2.7f ? 0xbba889 : contour ? 0x85825d : Geo.Blend(0x414d36, 0x94875c, Sat(.1f + elev / 61));
+                    int region = Almanac.Region(V(x,0,z));
+                    bool border = region != Almanac.Region(V(x+8/scale,0,z)) || region != Almanac.Region(V(x,0,z+8/scale));
+                    c = border ? Paper : Geo.Blend(c,Almanac.Ink[region],regionalMap ? .54f : .24f);
                     Rect(u + i * 8 - 4, v + j * 8 - 4, 8, 8, c);
                 }
             for (int j = -3; j <= 3; j++)
                 Rect(u - 308, v + j * 72, 616, 1, Paper, 43);
             for (int j = -4; j <= 4; j++)
                 Rect(u + j * 72, v - 228, 1, 456, Paper, 43);
+            if (regionalMap)
+            {
+                int local = Almanac.Region(Self.p);
+                for (int i=0;i<5;i++)
+                {
+                    var pt = i==0 ? Vector3.Zero : Dir((i-1)*PI/2) * (i%2==1 ? 411 : 517);
+                    if (Button(Almanac.Names[i],X(pt)-83,Y(pt)-29,166,34,i==local,18))
+                    {
+                        leaf = i*3;
+                        Open(Page.Guide);
+                    }
+                }
+                int px=(int)Clip(X(Self.p),223,818), py=(int)Clip(Y(Self.p),180,610);
+                Rect(px-6,py-6,12,12,Dark);
+                Rect(px-4,py-4,8,8,Amber);
+                Text("YOUR REGION",855,182,19,Amber);
+                Text(Almanac.Names[local],855,211,21,Almanac.Ink[local]);
+                Text("NIGHT VISITORS",855,279,18,Amber);
+                for(int n=0;n<3;n++)
+                {
+                    var entry=Almanac.Book[local*3+n];
+                    Text(entry.Name,855,311+n*43,20);
+                    Text("Night "+entry.night+"+",855,331+n*43,16,Ghost);
+                }
+                Text("Select a region\nto open the\nmonster book.",855,485,19,Paper);
+                Text(px==X(Self.p) && py==Y(Self.p) ? "Orange dot  /  Your position" : "Orange dot  /  Your direction beyond the map",211,635,17,Amber);
+                Rect(243,597,100,3,Paper);
+                Text("250 m",350,584,19);
+                return;
+            }
             void Marker(Vector3 p, string ch, int c)
             {
                 int x = X(p), y = Y(p);
@@ -87,8 +123,10 @@ namespace Ridge
             Text("FIELD KEY", 859, 181, 21, Amber);
             Text("+  Landmark\n\nC  Campsite\n\nT  Lookout\n\n?  Cave\n\nF  Your fire\n\no  Teammate\n\n!  Downed", 859, 207, 16);
             Text("E " + (int)origin.X + " / N " + (int)origin.Z, 859, 538, 18, Sea);
-            Rect(855, 598, 77, 3, Paper);
-            Text("50 m", 955, 587, 19);
+            int area = Almanac.Region(origin);
+            for(int n=0;n<3;n++) Text(Almanac.Book[area*3+n].Name,859,562+21*n,16,Almanac.Ink[area]);
+            Rect(244, 595, 77, 3, Paper);
+            Text("50 m", 327, 584, 19);
         }
     }
 }

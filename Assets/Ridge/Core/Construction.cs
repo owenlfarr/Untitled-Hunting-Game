@@ -21,14 +21,14 @@ namespace Ridge
         {
             get
             {
-                Vector3 v = Solid ? V(1.5f, kind == B.Gate || kind == B.Spikes || kind == B.Fence ? .58f : 1.28f, .09f) :
+                Vector3 v = Solid ? V(Width, Low ? .58f : 1.28f, .09f) :
                     kind == B.Chest || kind == B.Bench ? V(.76f, .5f, .42f) :
                     kind == B.Lantern ? V(.16f, .31f, .16f) :
                     kind == B.Furnace ? V(.65f,.84f,.65f) :
-                    kind == B.Garden ? V(.84f, .24f, .57f) :
+                    Catalog.Bed(kind) ? V(.84f, .24f, .57f) :
                     kind == B.Fire ? V(.66f, .4f, .66f) :
                     kind == B.Snare ? V(.32f, .13f, .36f) :
-                    kind == B.Catcher ? V(.48f, .52f, .48f) : V(1.5f, 1.28f, 1.5f);
+                    kind == B.Catcher ? V(.48f, .52f, .48f) : V(Width, 1.28f, Depth);
                 return rot % 2 == 0 ? v : V(v.Z, v.Y, v.X);
             }
         }
@@ -90,7 +90,7 @@ namespace Ridge
                 var normal = Dir(b.rot * PI / 2);
                 var along = Dir((b.rot + 1) * PI / 2);
                 float depth = kind == B.Lantern ? .16f : kind == B.Chest || kind == B.Bench ? (rot % 2 == b.rot % 2 ? .42f : .76f) : 0;
-                if (depth == 0 || Abs(Vector3.Dot(v - b.p, along)) > 1.5f) continue;
+                if (depth == 0 || Abs(Vector3.Dot(v - b.p, along)) > b.Width) continue;
                 float side = System.Math.Sign(Vector3.Dot(h.p - b.p, normal));
                 float gap = Vector3.Dot(v - b.p, normal) * side;
                 if (gap >= -.15f && gap < depth + .1f)

@@ -10,7 +10,7 @@ namespace Ridge
     public class Controls
     {
         public float yaw, pitch, side, forward, aimY, aimP, draw;
-        public bool sprint, crouch, vr, left, aiming;
+        public bool sprint, crouch, vr, left, aiming, menu;
         public int seq; public float climb; public int fingers, support;
         public Vector3 hand, off, eye;
         public Act action;
@@ -25,7 +25,7 @@ namespace Ridge
     public class Hunter
     {
         public string name; public int id;
-        public bool online = true, light, dead, vr, left, moving, aiming, climbing, sheltered;
+        public bool online = true, light, dead, vr, left, moving, aiming, menu, climbing, sheltered;
         public Vector3 ladder, landing;
         public float aimYaw, aimPitch; public int ack; public float climbBase, damageYaw; public int fingers, support;
         public Vector3 p, hand, off, eye;
@@ -59,6 +59,7 @@ namespace Ridge
     }
     public class Beast
     {
+        public int territory;
         public bool startled;
         public float leap, recovery, air, windup;
         public Vector3 aim;
@@ -73,13 +74,18 @@ namespace Ridge
     {
         public Vector3 p; public B kind; public int rot, hp, level; public float fuel;
         public bool open; public Bag box; public float hinge; public int site;
-        public bool Door => kind == B.Door || kind == B.Gate;
+        public bool Low => Catalog.SmallEdge(kind) || kind == B.Fence || kind == B.Gate || kind == B.Spikes;
+        public float Width => Catalog.SmallEdge(kind) || kind == B.QuarterFloor ? .75f : 1.5f;
+        public float Depth => Solid ? 0 : kind == B.QuarterFloor || kind == B.HalfFloor ? .75f : 1.5f;
+        public float XExtent => rot % 2 == 0 ? Width : Depth;
+        public float ZExtent => rot % 2 == 0 ? Depth : Width;
+        public bool Door => kind == B.Wicket || kind == B.Door || kind == B.Gate;
         // Legacy roof IDs stay readable in existing saves and network snapshots.
         public const float Story = 2.4f;
         public bool Slab => Catalog.Deck(kind) || kind == B.Roof;
         public float Datum => p.Y + (kind == B.Roof ? Story : 0);
         public bool Covers(Vector3 q, float margin = 0) =>
-            Abs(p.X - q.X) <= 1.5f + margin && Abs(p.Z - q.Z) <= 1.5f + margin;
+            Abs(p.X - q.X) <= XExtent + margin && Abs(p.Z - q.Z) <= ZExtent + margin;
         public float Support(Vector3 q, float feet, float ground)
         {
             if (!Covers(q, .075f)) return ground;
@@ -94,12 +100,12 @@ namespace Ridge
         public bool Solid => Catalog.Edge(kind);
         public bool Blocks(Vector3 v, float extra = .22f, bool closed = false)
         {
-            if (!Solid || v.Y > p.Y + (kind == B.Gate || kind == B.Fence || kind == B.Spikes ? 1.02f : 2.54f) || v.Y < p.Y - 1.0f)
+            if (!Solid || v.Y > p.Y + (Low ? 1.15f : 2.54f) || v.Y < p.Y - 1.0f)
                 return false;
             float x = Abs(p.X - v.X), z = Abs(p.Z - v.Z);
-            if ((kind == B.Frame || Door && !closed && open && hinge > .57f) && (rot % 2 == 0 ? x : z) < (kind == B.Gate ? 1.33f : .75f) - extra && v.Y < p.Y + 2.3f)
+            if ((kind == B.Frame || Door && !closed && open && hinge > .57f) && (rot % 2 == 0 ? x : z) < (kind == B.Wicket ? .62f : kind == B.Gate ? 1.33f : .75f) - extra && v.Y < p.Y + 2.3f)
                 return false;
-            return (rot % 2 == 0 ? x < 1.52f + extra && z < .09f + extra : x < .09f + extra && z < 1.52f + extra);
+            return (rot % 2 == 0 ? x < Width + .02f + extra && z < .09f + extra : x < .09f + extra && z < Width + .02f + extra);
         }
         public int MaxHP => Catalog.Plans[(int)kind].life * (1 + level);
     }
@@ -161,10 +167,12 @@ namespace Ridge
         }
         public string Hint(Hunter h, Wilderness w)
         {
-            if (h.held == I.Hammer)
+            if (FacingTrader(h)) return traveller.Offer;
+            if (Catalog.Axe(h.held))
             {
                 var part = Target(h);
-                return part == null ? "Aim at a built piece" : "Dismantle " + Catalog.Plans[(int)part.kind].name;
+                if (part != null && !part.Door && !Catalog.Loose(part.kind) && part.kind != B.Stand)
+                    return (h.vr ? "Swing axe" : "Swing axe [LMB]") + " to dismantle " + Catalog.Plans[(int)part.kind].name;
             }
             if (h.held == I.Rod)
                 return h.bite == 0 ? "Cast into water" : elapsed < h.bite ? "Wait for a bite" : "BITE! Reel in";
@@ -247,9 +255,9 @@ namespace Ridge
                 {
                     best = q;
                     string t = part == B.Furnace ? (b.fuel > 0 ? "Smelting  /  " + (int)Ceiling(b.fuel) + "s" : b.open ? "Collect iron bar" : "Smelt 2 ore + 2 timber") :
-                        part == B.Garden ? b.fuel == 0 ? "Plant a blackberry" : b.fuel >= 180 ? "Harvest berries" : "Water bed / " + (int)(b.fuel / 1.8f) + "%" :
+                        Catalog.Bed(part) ? b.fuel == 0 ? "Sow " + Catalog.Name(Catalog.Crop(part)) : b.fuel >= 180 ? "Harvest " + Catalog.Name(Catalog.Crop(part)) : "Water bed / " + (int)(b.fuel / 1.8f) + "%" :
                   part == B.Lantern ? (b.open ? "Light lantern" : "Extinguish lantern") :
-                  part == B.Gate ? b.open ? "Close gate" : "Open gate" :
+                  part == B.Wicket || part == B.Gate ? b.open ? "Close gate" : "Open gate" :
                   b.Door ? b.open ? "Close door" : "Open door" :
                   part == B.Fire ? Catalog.Raw(h.bag) != I.None && b.fuel > 0 ? "Roast meat" : h.bag[I.Dirty] > 0 && b.fuel > 0 ? "Boil water" : "Feed fire  /  " + (int)b.fuel + "s" :
                   part == B.Catcher ? "Draw water" : part == B.Stand ? "Climb stand" : part == B.Chest ? "Open cache" : part == B.Bench ? "Use workbench" : Catalog.Plans[(int)part].name + "  " + b.hp + " HP";
@@ -297,8 +305,13 @@ namespace Ridge
         public Piece Preview(Hunter h, Wilderness w, B b, int r, out string error)
         {
             if (Catalog.Loose(b)) return FreePlace(h, w, b, r, out error);
-            bool upper = b == B.Floor && h.pitch > .22f;
-            var v = h.p + Dir(h.yaw) * (Catalog.Edge(b) ? 1.65f : upper && h.pitch > .85f ? 0 : 2.62f);
+            bool upper = Catalog.Deck(b) && b != B.Footing && h.pitch > .22f;
+            var shape = new Piece { kind = b, rot = r };
+            bool fine = b == B.QuarterFloor || b == B.HalfFloor || Catalog.SmallEdge(b);
+            float reach = upper && h.pitch > .85f ? 0 : Catalog.Edge(b) ? 1.65f : fine ? 2.24f : 2.62f;
+            if ((fine || b == B.Fence || b == B.Gate) && h.pitch < -.42f) reach = Clip(1.55f / Tan(-h.pitch), .05f, 3.85f);
+            var v = h.p + Dir(h.yaw) * reach;
+            var aim = v;
             Vector3 axis = Dir(r * PI / 2);
             if (Catalog.Edge(b))
                 v -= axis * 1.5f;
@@ -307,6 +320,14 @@ namespace Ridge
                 v += axis * 1.5f;
             v.X = Round(v.X * 2) / 2;
             v.Z = Round(v.Z * 2) / 2;
+            // Small panels occupy a 1.5 m grid. Edges lie on the grid lines.
+            float Snap(float value, float extent)
+            {
+                float offset = extent == .75f ? .75f : 0;
+                return Round((value - offset) / 1.5f) * 1.5f + offset;
+            }
+            if (fine || b == B.Fence || b == B.Gate)
+                v = V(Snap(aim.X, shape.XExtent), 0, Snap(aim.Z, shape.ZExtent));
             v = w.Ground(v);
             float ground = v.Y;
             bool edge = Catalog.Edge(b), deck = Catalog.Deck(b), anchored = false, mismatch = false;
@@ -327,14 +348,21 @@ namespace Ridge
                     mismatch = false;
                 }
             }
+            bool Touches(Piece a)
+            {
+                float dx = Abs(a.p.X - v.X) - shape.XExtent - a.XExtent;
+                float dz = Abs(a.p.Z - v.Z) - shape.ZExtent - a.ZExtent;
+                return dx <= .001f && dz <= .001f && (dx < -.001f || dz < -.001f);
+            }
             foreach (var a in structures)
             {
                 bool rim = a.Solid;
                 if (!rim && !a.Slab && a.kind != B.Stand && a.kind != B.Ramp) continue;
                 float x = Abs(a.p.X - v.X), z = Abs(a.p.Z - v.Z);
-                if (x + z > 3.01f) continue;
+                if (!(rim && edge) && !Touches(a)) continue;
+                if (rim && edge && x + z > 3.01f) continue;
                 if (!edge && !rim && x + z > 0 && !deck && b != B.Ramp) continue;
-                if (rim != edge && x + z != 1.5f) continue;
+                if (rim && edge && (Catalog.SmallEdge(b) || Catalog.SmallEdge(a.kind)) && x + z > 1.5f) continue;
                 if (edge && rim && r % 2 == a.rot % 2 && (r % 2 == 0 ? z : x) != 0) continue;
                 Consider(a.Datum);
                 if (deck && (a.kind == B.Wall || a.kind == B.Window || a.kind == B.Frame ||
@@ -344,13 +372,12 @@ namespace Ridge
             }
             foreach (var a in structures)
                 if (anchored && a.Slab && (deck || edge) && Abs(a.Datum - height) > .001f &&
-                    Abs(a.Datum - height) < 1.19f && a.Covers(v, edge ? .001f : 1.501f) &&
-                    (edge || Abs(a.p.X - v.X) + Abs(a.p.Z - v.Z) <= 3.01f))
+                    Abs(a.Datum - height) < 1.19f && Touches(a))
                     mismatch = true;
             if (!anchored && deck)
                 for (int dx = -1; dx <= 1; dx++)
                     for (int dz = -1; dz <= 1; dz++)
-                        height = Max(height, w.Y(v.X + dx * 1.5f, v.Z + dz * 1.5f));
+                        height = Max(height, w.Y(v.X + dx * shape.XExtent, v.Z + dz * shape.ZExtent));
             if (!anchored && deck)
                 height += .136f;
             v.Y = height;
@@ -371,7 +398,11 @@ namespace Ridge
             foreach (var a in structures)
             {
                 if (Catalog.Loose(a.kind) && a.Overlaps(p)) error = "Space occupied";
-                if (D(a.p, v) > .5f) continue;
+                if (deck && a.Slab && Abs(a.Datum - v.Y) < .6f &&
+                    Abs(a.p.X-v.X) < a.XExtent+shape.XExtent-.001f && Abs(a.p.Z-v.Z) < a.ZExtent+shape.ZExtent-.001f)
+                    error = "Space occupied";
+                if (edge && a.Solid && Abs(a.p.Y-v.Y)<.6f && a.rot%2==r%2 && Touches(a)) error = "Fence or wall in the way";
+                if (D(a.p, v) > .5f && !(Touches(a) && (b == B.Ramp || a.kind == B.Ramp))) continue;
                 if ((deck && a.kind == B.Ramp && Abs(v.Y - a.p.Y - Piece.Story) < .1f) ||
                     (b == B.Ramp && a.Slab && Abs(a.Datum - v.Y - Piece.Story) < .1f))
                     error = "Leave the ramp opening clear";
@@ -382,7 +413,7 @@ namespace Ridge
             }
             foreach (var m in players)
                 if (m.online && (p.Blocks(m.p, .46f) || p.Blocks(m.p + Up * 1.45f, .46f) ||
-                    (deck || b == B.Ramp) && Abs(m.p.X - v.X) < 1.51f && Abs(m.p.Z - v.Z) < 1.51f &&
+                    (deck || b == B.Ramp) && p.Covers(m.p, .01f) &&
                     v.Y < m.p.Y + 1.8f && v.Y + (deck ? .19f : 2.55f) > m.p.Y + .6f))
                     error = "Move clear";
             var cost = BuildCost(b, v);

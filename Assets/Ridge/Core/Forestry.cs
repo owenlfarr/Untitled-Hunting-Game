@@ -134,7 +134,20 @@ namespace Ridge
         {
             var g = new Geo();
             void Box(float x, float y, float z, float w, float h, float d, int c) => g.Box(V(x, y, z), w, h, d, c);
-            if (b == B.Furnace)
+            if (b == B.HalfFloor || b == B.QuarterFloor)
+            {
+                float width = b == B.QuarterFloor ? 1.5f : 3;
+                for (int j = 0; j < 8; j++)
+                    Box(0,.11f,(j-3.5f)*.1875f,width,.15f,.181f,Tint(Honey,.69f+Rand(46,3,j)*.34f));
+            }
+            else if (b == B.Rail || b == B.Wicket)
+            {
+                for (int side = -1; side <= 1; side += 2) Box(.69f*side,.66f,0,.12f,1.31f,.14f,Bark);
+                if (b == B.Rail)
+                    for (int j=0;j<2;j++) Box(0,.53f+j*.58f,0,1.4f,.13f,.12f,Honey);
+                else if (!open) g.Join(GateLeaf(),Matrix4x4.CreateScale(.46f,1,1)*TR(V(-.62f,0,0)));
+            }
+            else if (b == B.Furnace)
             {
                 for(int row=0;row<6;row++)
                 {
@@ -157,7 +170,7 @@ namespace Ridge
                 g.Tube(Up*.48f,Up*.56f,.16f,.066f,Brass,10);
                 g.Ball(Up*.3f,.088f,.14f,.088f,Glass);
             }
-            else if (b == B.Garden)
+            else if (Catalog.Bed(b))
             {
                 Box(0,.1f,0,1.58f,.21f,1.05f,0x44332c);
                 for(int j=-1;j<=1;j+=2)
