@@ -57,6 +57,7 @@ namespace Ridge
     }
     public class Beast
     {
+        public bool startled;
         public int id; public K kind; public Vector3 p, home;
         public float yaw, hp, think, speed, urge, cool, gait, raise, alert, age, hurt, gaze, reveal;
         public bool charging, grazing;
@@ -68,12 +69,12 @@ namespace Ridge
         public Vector3 p; public B kind; public int rot, hp, level; public float fuel;
         public bool open; public Bag box; public float hinge; public int site;
         public bool Solid => Catalog.Edge(kind);
-        public bool Blocks(Vector3 v, float extra = .22f)
+        public bool Blocks(Vector3 v, float extra = .22f, bool closed = false)
         {
             if (!Solid || v.Y > p.Y + (kind == B.Fence || kind == B.Spikes ? 1.02f : 2.54f) || v.Y < p.Y - 1.0f)
                 return false;
             float x = Abs(p.X - v.X), z = Abs(p.Z - v.Z);
-            if ((kind == B.Frame || kind == B.Door && open && hinge > .57f) && (rot % 2 == 0 ? x : z) < .75f - extra && v.Y < p.Y + 2.3f)
+            if ((kind == B.Frame || kind == B.Door && !closed && open && hinge > .57f) && (rot % 2 == 0 ? x : z) < .75f - extra && v.Y < p.Y + 2.3f)
                 return false;
             return (rot % 2 == 0 ? x < 1.52f + extra && z < .09f + extra : x < .09f + extra && z < 1.52f + extra);
         }
@@ -310,7 +311,9 @@ namespace Ridge
                     error = "Space occupied";
             }
             foreach (var m in players)
-                if (m.online && p.Blocks(m.p, .46f))
+                if (m.online && (p.Blocks(m.p, .46f) || p.Blocks(m.p + Up * 1.45f, .46f) ||
+                    (deck || b == B.Ramp) && Abs(m.p.X - v.X) < 1.51f && Abs(m.p.Z - v.Z) < 1.51f &&
+                    v.Y < m.p.Y + 1.8f && v.Y + (deck ? .19f : 2.55f) > m.p.Y + .6f))
                     error = "Move clear";
             var cost = BuildCost(b, v);
             if (!h.bag.Pay(cost, false))

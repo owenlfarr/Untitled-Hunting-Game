@@ -72,6 +72,13 @@ namespace Ridge
             Expect(door.open && door.hinge > 0 && door.hinge < 1, "door swings through intermediate angles");
             Advance(20);
             Expect(!door.Blocks(door.p) && door.Blocks(door.p + Vector3.UnitX), "doorway clears but frame remains solid");
+            var saved = h.p;
+            h.p = door.p + Vector3.UnitX;
+            sim.Locomotion(h, new Controls(), .025f, true, out _);
+            Expect(!door.Blocks(h.p), "recover from embedded frame");
+            h.p = door.p; door.open = false; Advance(1);
+            Expect(door.open, "door reverses on occupied threshold");
+            h.p = saved;
             foreach (var b in Catalog.Recipes)
                 Expect(b.bench && b.cost.Length % 2 == 0 && b.cost.Length > 0, "bench recipe " + b.Label);
             foreach (var item in Game.Quick)
@@ -142,6 +149,7 @@ namespace Ridge
             Expect(h.hp < 100 && s.sounds.Any(q => q.sound == Sfx.impact), "close attack damage and impact cue");
             s.animals.Clear();
             s.encounters = 0;
+            s.clock = 550;
             h.hp = 100;
             s.ended = false;
             var kinds = new HashSet<K>();
@@ -155,6 +163,19 @@ namespace Ridge
                 s.animals.Clear();
             }
             Expect(kinds.Count >= 4, "varied encounters during first night");
+            c.yaw = h.yaw = 0;
+            var pane = new Piece { kind = B.Window, p = h.p + Vector3.UnitZ, hp = 100 };
+            s.structures.Add(pane);
+            var watcher = sim.AddAnimal(K.Watcher, pane.p + Vector3.UnitZ * .56f);
+            watcher.age = 40;
+            Advance(1);
+            Expect(watcher.startled && !watcher.charging && s.sounds.Any(x => x.sound == Sfx.scream && x.p == pane.p), "window scare before attack");
+            watcher.age = 98;
+            float paneHP = h.hp;
+            Advance(1);
+            Expect(h.hp == paneHP, "window blocks melee");
+            s.structures.Clear();
+            s.animals.Clear();
             c.vr = true;
             c.eye = V(0, 1.66f, 0);
             c.hand = V(.32f, 1.29f, .51f);

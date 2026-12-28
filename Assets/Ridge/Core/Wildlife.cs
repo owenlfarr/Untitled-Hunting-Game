@@ -36,7 +36,7 @@ namespace Ridge
                         if (s.animals.Count(a => !a.Monster && D(a.p, m.p) < 70) < 14)
                             for (int j = 0; j < 3; j++)
                                 Wild(m.p);
-                        if (s.day > 2)
+                        if (s.day > 4 && s.Night && s.clock > 510 && !s.animals.Any(x => x.Monster))
                             foreach (var a in land.Near(m.p, 16))
                                 if (a.kind == Node.Cave && !s.animals.Any(b => b.kind == K.Burrower && D(a.pos, b.p) < 42) && R() < .38f)
                                     AddAnimal(K.Burrower, a.pos);
@@ -77,57 +77,24 @@ namespace Ridge
             }
             float level = Sat((s.day - 1) / 38f);
             bool first = s.encounters == 0;
-            s.nextEvent = (first ? 34 : 49 + R() * 31) * (1 - .55f * level) * (s.Weather == Sky.Storm || s.Weather == Sky.Mist ? .75f : 1);
-            var p = land.Ground(h.p + Dir(h.yaw + (first ? .19f : (R() - .5f) * 5.8f)) * (first ? 12 : 14 + R() * 13));
-            if (first)
+            // One shared budget for the whole party. Early sounds have no physical attacker.
+            float grace = Max(65, 155 - 12 * (s.day - 1));
+            if (s.clock < 360 + grace)
             {
-                // Prefer an open forest lane so the first transformation is visible.
-                for (int j = 0; j < 18; j++)
-                {
-                    float offset = (j % 2 == 0 ? 1 : -1) * (j / 2) * .089f;
-                    var forward = Dir(h.yaw + offset);
-                    var test = land.Ground(h.p + forward * (16 - j * .39f));
-                    if (test.Y < .3f || !Clear(test) || Abs(test.Y - h.p.Y) > 2.3f)
-                        continue;
-                    bool open = true;
-                    for (float t = .75f; t < D(test, h.p); t += .43f)
-                    {
-                        var sample = land.Ground(h.p + forward * t);
-                        if (!Clear(sample))
-                        {
-                            open = false;
-                            break;
-                        }
-                    }
-                    if (open)
-                    {
-                        p = test;
-                        break;
-                    }
-                }
-            }
-            s.silence = 6 + R() * 5;
-            if (p.Y < 0)
-                p = land.Ground(h.p - Dir(h.yaw) * 14);
-            s.Sound(R() < .55f ? Sfx.whistle : Sfx.twig, p);
-            int cap = 3 + Math.Min(5, s.day / 5) + (party.Length - 1) / 2;
-            if (s.animals.Count(a => a.Monster) >= cap || (s.encounters >= 4 && R() > .69f + level * .27f))
+                s.nextEvent = 360 + grace - s.clock + R() * 24;
                 return;
-            int count = s.day > 25 && R() < .4f ? 2 : 1;
-            for (int j = 0; j < count; j++)
+            }
+            int cap = s.day <= 4 ? 1 : s.day <= 12 ? 2 : 3;
+            s.nextEvent = (130 + R() * 55) * (1 - .5f * level);
+            if (s.animals.Count(a => a.Monster) >= cap) return;
+            float r = R();
+            K k = first ? K.Watcher : s.encounters == 1 ? K.Hollow : s.encounters == 2 ? K.Whistler :
+                s.encounters == 3 ? K.Mimic : r < .25f ? K.Hollow : r < .5f ? K.Longman : r < .8f ? K.Mimic : K.Burrower;
+            for (int attempt = 0; attempt < 32; attempt++)
             {
-                float r = R();
-                K k = first ? K.Hollow : s.encounters == 1 ? K.Whistler : s.encounters == 2 ? K.Watcher : s.encounters == 3 ? K.Mimic : s.encounters == 4 ? K.Longman :
-                    r < .25f ? K.Hollow : r < .4f ? K.Watcher : r < .55f ? K.Longman : r < .7f ? K.Burrower : r < .83f ? K.Mimic : K.Whistler;
-                if (j > 0)
-                    p = land.Ground(h.p - Dir(Angle(p - h.p)) * 18);
-                for (int attempt = 0; attempt < 14 && (p.Y < .08f || !Clear(p)); attempt++)
-                    p = land.Ground(h.p + Dir(h.yaw + (R() - .5f) * 4.6f) * (10 + R() * 10));
-                if (!Clear(p) || p.Y < .08f)
-                {
-                    s.nextEvent = 5;
-                    continue;
-                }
+                var p = land.Ground(h.p + Dir(h.yaw + (R() - .5f) * (attempt < 12 ? 1.4f : Turn)) *
+                    ((first ? 35 : 25) + R() * 9));
+                if (p.Y < .08f || !Clear(p) || party.Any(m => D(m.p, p) < (first ? 34 : 24))) continue;
                 var a = AddAnimal(k, p, Angle(h.p - p) + (k == K.Hollow ? 1.28f : 0));
                 s.encounters++;
                 s.Sound(k == K.Mimic ? Sfx.mimic : k == K.Whistler ? Sfx.whistle : k == K.Longman ? Sfx.chime : Sfx.rustle, p);
@@ -137,6 +104,7 @@ namespace Ridge
                     a.urge = 8;
                     a.think = 12;
                 }
+                return;
             }
         }
         bool Visible(Vector3 origin, Vector3 target)
@@ -314,8 +282,29 @@ namespace Ridge
                         velocity = rage ? (a.age % 6 < 2.4f ? 7.74f : pace) : d > 11 ? 1.7f : 0;
                         break;
                     case K.Watcher:
-                        velocity = seen && d > 1.5f ? 0 : pace * 1.96f;
-                        rage = !seen || d < 1.5f;
+                        rage = a.alert > 0 || a.age > Max(46, 100 - s.day * 5);
+                        velocity = rage ? pace * 1.82f : seen || d < 4 ? 0 : Min(.86f, a.age * .012f);
+                        if (!rage && !a.startled && a.age > 38)
+                            foreach (var window in s.structures)
+                            {
+                                if (window.kind != B.Window || D(window.p, target.p) > 4) continue;
+                                var normal = Dir(window.rot * PI / 2);
+                                if (Vector3.Dot(target.p - window.p, normal) > 0) normal = -normal;
+                                if (Vector3.Dot(a.p - window.p, normal) <= 0) continue;
+                                var outside = window.p + normal * .56f;
+                                goal = Angle(outside - a.p);
+                                float gap = D(outside, a.p);
+                                velocity = gap < .32f ? 0 : gap < 3 ? 5 : seen ? 0 : 1.25f;
+                                if (gap < .35f && seen && Abs(a.p.Y - window.p.Y) < 1.1f)
+                                {
+                                    a.startled = true;
+                                    s.Sound(Sfx.scream, window.p);
+                                    s.Sound(Sfx.impact, window.p);
+                                    s.silence = 5;
+                                }
+                                break;
+                            }
+                        if (a.startled && !rage) velocity = -2;
                         break;
                     case K.Mimic:
                         bool alone = !s.players.Any(h => h != target && h.Alive && h.online && D(h.p, target.p) < 9);
@@ -342,21 +331,21 @@ namespace Ridge
                         rage = !lit;
                         break;
                 }
-                a.charging = a.kind == K.Hollow ? rage : rage || d < 2.3f;
+                a.charging = a.kind == K.Hollow ? rage : rage || a.kind != K.Watcher && d < 2.3f;
                 if (a.age > 110 && s.day < 4 && a.alert <= 0 && !(a.kind == K.Hollow && a.raise == 0))
                 {
                     goal += PI;
                     velocity = 4;
                     a.charging = false;
                 }
-                if (d < 6 && a.alert <= 0 && (target.sheltered || s.day < 3 && s.structures.Any(b => b.kind == B.Fire && b.fuel > 0 && D(target.p, b.p) < 3.6f)))
+                if ((a.kind != K.Watcher || rage) && d < 6 && a.alert <= 0 && (target.sheltered || s.day < 3 && s.structures.Any(b => b.kind == B.Fire && b.fuel > 0 && D(target.p, b.p) < 3.6f)))
                 {
                     velocity = -1.2f;
                     a.charging = false;
                 }
             }
             a.yaw += Delta(a.yaw, goal) * Min(1, dt * 6.8f);
-            if (d < 1.72f && Abs(diff.Y) < 2.25f && a.charging && a.cool <= 0 && Visible(a.p + Up * .95f, target.p + Up * .97f))
+            if (d < 1.72f && Abs(diff.Y) < 2.25f && a.charging && a.cool <= 0 && !s.structures.Any(b => b.Blocks((a.p + target.p) * .5f, d * .5f) && b.kind == B.Window) && Visible(a.p + Up * .95f, target.p + Up * .97f))
             {
                 a.cool = 2.2f;
                 target.damageYaw = Angle(a.p - target.p);

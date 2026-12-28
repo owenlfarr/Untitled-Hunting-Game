@@ -104,6 +104,9 @@ namespace Ridge
             }
             foreach (var b in s.structures)
             {
+                if (b.kind == B.Door && !b.open && b.hinge > .57f &&
+                    s.players.Any(m => m.online && b.Blocks(m.p, .25f, true)))
+                    b.open = true;
                 if (b.kind == B.Door || b.kind == B.Chest)
                     b.hinge = Clip(b.hinge + (b.open ? 1 : -1) * dt * 2.7f, 0, 1);
                 if (b.kind == B.Fire)
@@ -124,7 +127,7 @@ namespace Ridge
             Director(dt);
             foreach (var a in s.animals)
                 Think(a, dt);
-            s.animals.RemoveAll(a => a.hp <= 0 || a.age > 250 && a.Monster && !a.charging);
+            s.animals.RemoveAll(a => a.hp <= 0 || a.age > (a.kind == K.Watcher ? 125 : 250) && a.Monster && !a.charging);
             s.structures.RemoveAll(b => b.hp <= 0);
             s.drops.RemoveAll(d => (d.time -= dt) <= 0);
             s.tracks.RemoveAll(t => (t.life -= dt) <= 0);
@@ -197,12 +200,13 @@ namespace Ridge
             run = c.sprint && h.energy > 1 && v.LengthSquared() > .1f && !c.crouch;
             float speed = (run ? 6.4f : c.crouch ? 1.67f : 3.76f) * (h.p.Y < 0 ? .58f : 1);
             v *= dt * speed;
-            var dest = h.p + V(v.X, 0, 0);
-            if (Clear(dest) && Ground(dest) < h.p.Y + .62f)
-                h.p.X = dest.X;
-            dest = h.p + V(0, 0, v.Z);
-            if (Clear(dest) && Ground(dest) < h.p.Y + .62f)
-                h.p.Z = dest.Z;
+            // Slide along each axis in steps smaller than a wall, even after a frame hitch.
+            int steps = Math.Max(1, (int)Ceiling(v.Length() / .14f));
+            for (int i = 0; i < steps; i++)
+            {
+                Step(h, V(v.X / steps, 0, 0));
+                Step(h, V(0, 0, v.Z / steps));
+            }
             float y = h.climbing ? h.p.Y : Ground(h.p);
             h.fall -= dt * 18;
             h.p.Y += h.fall * dt;
@@ -213,7 +217,31 @@ namespace Ridge
                 h.p.Y = y;
                 h.fall = 0;
             }
+            // A fall, respawn or network correction can start inside solid geometry.
+            if (!h.climbing && !Clear(h.p))
+            {
+                for (int ring = 1; ring <= 24; ring++)
+                    for (int k = 0; k < 16; k++)
+                    {
+                        var q = h.p + Dir(k * Turn / 16) * (.125f * ring);
+                        float floor = Ground(q);
+                        if (floor > h.p.Y + .62f) continue;
+                        q.Y = Max(q.Y, floor);
+                        if (!Clear(q)) continue;
+                        h.p = q;
+                        return 0;
+                    }
+            }
             return v.Length();
+        }
+        void Step(Hunter h, Vector3 offset)
+        {
+            if (offset == Vector3.Zero) return;
+            var q = h.p + offset;
+            float floor = Ground(q);
+            if (floor >= h.p.Y + .62f) return;
+            q.Y = Max(q.Y, floor);
+            if (Clear(q)) h.p = q;
         }
         void Move(Hunter h, Controls c, float dt)
         {
@@ -548,7 +576,7 @@ namespace Ridge
             {
                 if (o.kind == B.Door)
                 {
-                    if (o.open && s.players.Any(m => m.online && D(m.p, o.p) < .73f))
+                    if (o.open && s.players.Any(m => m.online && o.Blocks(m.p, .3f, true)))
                     {
                         h.Say("Clear the doorway");
                         return;
