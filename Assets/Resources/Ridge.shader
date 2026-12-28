@@ -50,8 +50,12 @@ float3 shade(float3 w,float3 N,float3 base,float3 localPos){
     float f=uParams.x,t=uParams.y,reach=uParams.z,heavy=uParams.w;
     float sunset=clamp(1.0-abs(f-.52)*2.24,0.0,1.0);
     float3 horizon=uMist;
-    float disc=distance(v,uSun);
+    // Keep grain attached to the mesh. Fade frequencies smaller than a pixel.
+    float3 qMat=uMode==2 ? w : localPos;
+    float footprint=length(fwidth(qMat));
+    float3 result=base;
     if(uMode==1){
+        float disc=distance(v,uSun);
         float3 bg=lerp(horizon,uSky,smoothstep(.015,.84,v.y));
         float night=1.-smoothstep(.02,.53,f);
         float band=abs(dot(v,normalize(float3(.55,.64,-.38)))+.045*sin(v.x*23.));
@@ -71,45 +75,44 @@ float3 shade(float3 w,float3 N,float3 base,float3 localPos){
         float c=sin(q.x*3.6+t*.027)+sin(q.z*6.+t*.039+sin(q.x*6.))+sin(q.z*9.7-q.x*4.+t*.042)*.48+.15*grain;
         float veil=(smoothstep(.45,1.51,c)*.55+step(1.43,c)*.26)*smoothstep(.02,.21,v.y);
         float3 cloud=lerp(float3(.045,.058,.098),lerp(float3(1.,.96,.85),float3(1.,.56,.31),sunset),f);
-        return lerp(bg,cloud,veil);
+        result=lerp(bg,cloud,veil);
     }
-    if(uMode==3)return lerp(base*float3(.46,.61,.77)*(.12+.89*f),horizon,clamp((d-122.)/189.,.14,.93));
-    if(uMode==4&&base.r<.32)return float3(.027,.023,.019);
-    if(uMode==5)return base;
-    if(uMode==6)return float3(.28,.94,.7);
-    if(uMode==7)return float3(1.,.21,.13);
-    N=normalize(N+float3(.00001,.00001,.00001));
-    if(dot(N,v)>0.)N=-N;
-    // Keep grain attached to the mesh. Fade frequencies smaller than a pixel.
-    float3 qMat=uMode==2 ? w : localPos;
-    float footprint=length(fwidth(qMat));
-    float fine=1.-smoothstep(.012,.05,footprint);
-    float broad=1.-smoothstep(.05,.19,footprint);
-    float grainA=grainNoise(qMat*13.);
-    float grainB=grainNoise(qMat*3.25);
-    float tex=1.+.165*fine*grainA+.114*broad*grainB;
-    float3 key=normalize(float3(.56,.79,.34));
-    float diffuse=max(0.,dot(N,key));
-    float shadeTree=smoothstep(-.74,.64,sin(w.x*1.12+w.z*.34)+sin(w.z*.87-w.x*.71)+.42*sin(w.z*4.2+w.x*7.1));
-    float3 skyLight=lerp(float3(.042,.061,.104),float3(.56,.63,.68),f);
-    float3 beam=lerp(float3(.05,.068,.112),float3(.82,.73,.49),f);
-    float3 light=skyLight*(.84+.16*N.y)+beam*(.3+.7*shadeTree)*diffuse;
-    light+=sunset*float3(.29,.095,.004)*(.4+diffuse);
-    if(uMode==2){
-        float rip=sin(w.z*12.+t*1.36+sin(w.x*.73+t*.55))+.13*grainB*broad;
-        base=lerp(base,horizon,.16+.21*smoothstep(.79,1.04,rip)*broad);
+    else if(uMode==3)result=lerp(base*float3(.46,.61,.77)*(.12+.89*f),horizon,clamp((d-122.)/189.,.14,.93));
+    else if(uMode==4&&base.r<.32)result=float3(.027,.023,.019);
+    else if(uMode==6)result=float3(.28,.94,.7);
+    else if(uMode==7)result=float3(1.,.21,.13);
+    else if(uMode!=5){
+        N=normalize(N+float3(.00001,.00001,.00001));
+        if(dot(N,v)>0.)N=-N;
+        float fine=1.-smoothstep(.012,.05,footprint);
+        float broad=1.-smoothstep(.05,.19,footprint);
+        float grainA=grainNoise(qMat*13.);
+        float grainB=grainNoise(qMat*3.25);
+        float tex=1.+.165*fine*grainA+.114*broad*grainB;
+        float3 key=normalize(float3(.56,.79,.34));
+        float diffuse=max(0.,dot(N,key));
+        float shadeTree=smoothstep(-.74,.64,sin(w.x*1.12+w.z*.34)+sin(w.z*.87-w.x*.71)+.42*sin(w.z*4.2+w.x*7.1));
+        float3 skyLight=lerp(float3(.042,.061,.104),float3(.56,.63,.68),f);
+        float3 beam=lerp(float3(.05,.068,.112),float3(.82,.73,.49),f);
+        float3 light=skyLight*(.84+.16*N.y)+beam*(.3+.7*shadeTree)*diffuse;
+        light+=sunset*float3(.29,.095,.004)*(.4+diffuse);
+        if(uMode==2){
+            float rip=sin(w.z*12.+t*1.36+sin(w.x*.73+t*.55))+.13*grainB*broad;
+            base=lerp(base,horizon,.16+.21*smoothstep(.79,1.04,rip)*broad);
+        }
+        float r=length(w-uFire.xyz);
+        light+=float3(2.36,.91,.28)*uFire.w*clamp(1.-r/8.,0.,1.)/(1.+r*.2);
+        float lamp=length(w-uLantern);
+        light+=float3(.74,.5,.21)*clamp(1.-lamp/6.,0.,1.)/(1.+lamp*.24);
+        float spot=smoothstep(.867,.959,dot(normalize(w-uOrigin),uBeam));
+        light+=float3(1.58,1.42,1.09)*spot*heavy/(1.+d*d*.007);
+        float a=clamp(d/reach,0.,1.);
+        float3 c=base*tex*light;
+        if(uMode==8)c+=float3(.52,.07,.05);
+        c=lerp(c,horizon,(.22*a+.78*a*a)*.965);
+        result=max(c,float3(0.,0.,0.));
     }
-    float r=length(w-uFire.xyz);
-    light+=float3(2.36,.91,.28)*uFire.w*clamp(1.-r/8.,0.,1.)/(1.+r*.2);
-    float lamp=length(w-uLantern);
-    light+=float3(.74,.5,.21)*clamp(1.-lamp/6.,0.,1.)/(1.+lamp*.24);
-    float spot=smoothstep(.867,.959,dot(normalize(w-uOrigin),uBeam));
-    light+=float3(1.58,1.42,1.09)*spot*heavy/(1.+d*d*.007);
-    float a=clamp(d/reach,0.,1.);
-    float3 c=base*tex*light;
-    if(uMode==8)c+=float3(.52,.07,.05);
-    c=lerp(c,horizon,(.22*a+.78*a*a)*.965);
-    return max(c,float3(0.,0.,0.));
+    return result;
 }
     fixed4 frag(Vary i):SV_Target{
         UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(i);
