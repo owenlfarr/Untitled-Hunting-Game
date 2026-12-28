@@ -219,6 +219,8 @@ namespace Ridge.UnityClient
         bool trigger, grip, aux, a, b, x, y, cancel, thumb, reset, ready;
         bool latched, cycle, menuActive;
         Vector3 panelCenter;
+        float panelScale = 1;
+        bool journal;
         Quaternion panelRotation;
         public Matrix4x4? Display(Game g)
         {
@@ -231,7 +233,7 @@ namespace Ridge.UnityClient
                 return Matrix4x4.TRS(rigBase + watchCenter, face, new Vector3(.15f,.084375f,1));
             }
             if (!menuActive || g.watchDrawn) return null;
-            return Matrix4x4.TRS(rigBase + panelCenter, panelRotation, new Vector3(1.8488889f,1.04f,1));
+            return Matrix4x4.TRS(rigBase + panelCenter, panelRotation, new Vector3(1.8488889f,1.04f,1)*panelScale);
         }
         float lastSwing;
         Vector3 origin; float height;
@@ -380,10 +382,13 @@ namespace Ridge.UnityClient
             }
             if (!g.Captured)
             {
-                if (!menuActive)
+                if (!menuActive || journal!=g.Live)
                 {
-                    panelRotation = Quaternion.Euler(0, headPose.eulerAngles.y, 0);
-                    panelCenter = headPos + panelRotation * Vector3.forward * 1.39f - Vector3.up * .08f;
+                    journal = g.Live;
+                    panelScale = journal ? .56f : 1;
+                    var horizontal = Quaternion.Euler(0,headPose.eulerAngles.y,0);
+                    panelRotation = horizontal * Quaternion.Euler(journal ? 14 : 0,0,0);
+                    panelCenter = headPos + horizontal * Vector3.forward * (journal ? .8f : 1.39f) - Vector3.up * (journal ? .2f : .08f);
                     menuActive = ready;
                 }
                 var inv = Quaternion.Inverse(panelRotation);
@@ -391,13 +396,15 @@ namespace Ridge.UnityClient
                 var ray = inv * handPose * Vector3.forward;
                 float depth = -o.z / Mathf.Max(.01f, ray.z);
                 var point = o + ray * depth;
-                k.mx = 640 + point.x / 1.8488889f * 1280;
-                k.my = 360 - point.y / 1.04f * 720;
+                k.mx = 640 + point.x / (panelScale * 1.8488889f) * 1280;
+                k.my = 360 - point.y / (panelScale * 1.04f) * 720;
                 if (!Tracked(main) || ray.z < .06f || depth < 0 || depth > 4)
                 {
                     k.mx = -100;
                     k.click = false;
                 }
+                if (k.click && k.mx>=0 && k.mx<1280 && k.my>=0 && k.my<720)
+                    main.SendHapticImpulse(0,.16f,.036f);
                 if (g.page != Page.Pack && g.page != Page.Play && k.tab)
                 {
                     k.back = true;
@@ -569,7 +576,7 @@ namespace Ridge.UnityClient
                         loading = false;
                     if (holding || k.interact)
                         k.click = false;
-                    k.right = (Catalog.Gun(tool) || tool == I.Glass) && Vector3.Dot(forward, handPose * Vector3.forward) > .956f && face.z < .57f && Mathf.Abs(face.x) < .25f;
+                    k.right = (Catalog.Gun(tool) || tool == I.Glass) && Vector3.Dot(forward, handPose * Vector3.forward) > .956f && face.z > .05f && face.z < .57f && Mathf.Abs(face.x) < .25f;
                     if (Vector3.Distance(other, headPos) < .217f && auxDown && !nocked)
                     {
                         k.openPack = false;

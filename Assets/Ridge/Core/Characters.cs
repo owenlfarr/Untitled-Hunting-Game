@@ -353,9 +353,10 @@ namespace Ridge
                 for (int i = item == I.Glass ? -1 : 0; i <= 1; i += 2)
                 {
                     float x = i * .072f;
-                    g.Tube(V(x, 0, -.074f), V(x, 0, .163f), .036f, .064f, Iron, 12);
+                    float eyepiece=x*.5f;
+                    g.Tube(V(eyepiece, 0, -.074f), V(x, 0, .163f), .036f, .064f, Iron, 12);
                     g.Tube(V(x, 0, .165f), V(x, 0, .184f), .06f, .06f, item == I.Lamp ? Bone : Glass, 12);
-                    g.Tube(V(x, 0, -.086f), V(x, 0, -.074f), .029f, .029f, Glass, 12);
+                    g.Tube(V(eyepiece, 0, -.086f), V(eyepiece, 0, -.074f), .029f, .029f, Glass, 12);
                 }
                 if (item == I.Glass)
                     g.Box(Vector3.Zero, .11f, .046f, .096f, Ink);

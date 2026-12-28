@@ -11,7 +11,7 @@ This folder is the Unity project. You can recognize the root by the three folder
 3. Open Assets/Scenes/HushRidge.unity. Use Hush Ridge > Check project for import checks. Press Play and click New solo run.
 4. Use Hush Ridge > Inspect models in a new scene for a separate model gallery. Return with Hush Ridge > Open expedition. The gallery is a disposable scene.
 
-Rebuild the Quest app with the 4.1 lobby worker before joining Windows 4.1. The previous 4.0 Quest candidate was built with Unity 6000.0.32f1 in an isolated copy. The project still targets 6000.0.40f1. The APK uses an Android debug signature for sideloading. Check TESTING.md for hardware checks before distribution.
+Quest 4.1 build 8 includes the multiplayer worker in a private Android service. It was built with Unity 6000.0.32f1 in an isolated copy. The project still targets 6000.0.40f1. The APK uses an Android debug signature for sideloading. Check TESTING.md for hardware checks before distribution.
 
 ## Try the first night
 
@@ -79,7 +79,7 @@ Open **Multiplayer** and choose a call sign. Choose **Private** or **Public**, t
 
 The Windows package bundles a Node.js helper for HyperDHT discovery, NAT traversal and encrypted peer connections. Same-network discovery works without internet access. Public listings require a live response from the host. Private rooms use a separate lookup and verify the code over each encrypted connection. Peers can see each other's network addresses. Display names are unverified. Restrictive NAT or firewalls can prevent direct connections. There is no hosted fallback relay. Solo and hosted scores stay local. For a dedicated server run `HushRidge.exe --server PUBLIC` or omit PUBLIC for a private invite.
 
-From source, install .NET 8 and Node.js 24, then run `npm ci --prefix Lobby --ignore-scripts` before launching the desktop client. On Quest the lobby worker runs inside the Android app. Select the call sign or invite field to open a controller keyboard. The Windows and Quest clients use the same public list and private invite format.
+From source, install .NET 8 and Node.js 24, then run `npm ci --prefix Lobby --ignore-scripts` before launching the desktop client. On Quest the lobby worker runs in a separate process within the installed package. Select the call sign or invite field to open a controller keyboard. The Windows and Quest clients use the same public list and private invite format.
 
 Options contains separate switches for push-to-talk, incoming voice mute and mimic replay. Mic and replay are opt-in. The host relays nearby speech. With replay enabled, the host keeps up to three recent packets from that speaker in session memory. Turning replay off clears the host buffer for that player. Disconnect also clears it. Other participants can hear and potentially capture transmitted speech.
 
@@ -98,11 +98,13 @@ The sideload package is `Builds/Quest/HushRidge-Quest-4.1.0.apk`. The build log 
 ### Touch controller gestures
 
 - Point the dominant hand at a menu, then press the trigger. Move with the left stick and turn with the right. Flick the right stick vertically to cycle gear. Both stick clicks together recenter the view. Use Options for left-handed, seated, smooth-turn and comfort settings.
-- B opens the pack. You can also reach behind your shoulder and grip with your other hand. X opens construction, Y opens recipes and A toggles the light. To build, aim the preview, tap A to rotate, then grip with your dominant hand and lower it by about 11 cm. B exits placement.
+- Raise your off-hand wrist, look at the watch and press A to cycle between vitals, compass with active map pin, and equipment with party status. Away from the watch, A toggles the flashlight. Adjust hand pitch in Options.
+- B opens the pack. You can also reach behind your shoulder and grip with your other hand. X opens construction, Y opens recipes. To build, aim the preview, tap A to rotate, then grip with your dominant hand and lower it by about 11 cm. B exits placement.
 - Face a resource, chest or door, close the main grip and pull about 10 cm. Hold the grip by a downed friend to revive them. Use the main grip near a ladder to attach. Grip and pull either controller down in repeated strokes to lift yourself. Pull up to descend. Click the right stick to let go.
 - Raise and swing the axe for each strike. Thrust with the knife or spear. Bring the other hand to the bow, grip, pull away and release. To reload, grip near the gun and slide the support hand away. Hold the fore-end with your other hand to steady the barrel. Use the trigger to fire.
 - Bring the other hand near your mouth and squeeze its grip to drink. Hold the other trigger as you grip to eat. When voice is enabled, the off-hand trigger is also push-to-talk.
-- Open the pause menu for the map. Swing an axe at a built piece to dismantle. With the axe aimed at the piece, hold the main grip and press the trigger to repair, or hold both grips and press the trigger to reinforce.
+- Open the pause menu for the map. Aim your axe at a built piece and hold the trigger without gripping for 0.85 seconds to dismantle. With the axe aimed at the piece, hold the main grip and press the trigger to repair, or hold both grips and press the trigger to reinforce.
+- Raise the binoculars or rifle to your eye and align the tool with your view for lens magnification.
 - The physical controls require headset verification. Start in an unobstructed play area.
 
 ## Included files

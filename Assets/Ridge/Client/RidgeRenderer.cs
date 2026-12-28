@@ -20,6 +20,15 @@ namespace Ridge.UnityClient
         readonly Material letters;
         readonly Mesh hud;
         float comfort;
+        readonly Optics optics = new Optics();
+        bool shareWorld;
+        void EndWorld()
+        {
+            if (!shareWorld) return;
+            // Submit distant scenery to both cameras, then restrict arms and UI to the headset.
+            foreach (var batch in batches.Values) Flush(batch);
+            shareWorld = false;
+        }
         readonly List<Vector3> vertices = new List<Vector3>();
         readonly List<Vector2> coords = new List<Vector2>();
         readonly List<Color32> colors = new List<Color32>();
@@ -54,6 +63,7 @@ namespace Ridge.UnityClient
             hud = new Mesh { name = "Ranger HUD" };
             hud.MarkDynamic();
             app.view.draw = Queue;
+            app.view.worldComplete = EndWorld;
             app.view.release = Free;
         }
         public static Mesh Bake(Geo g)
@@ -116,7 +126,7 @@ namespace Ridge.UnityClient
                 Graphics.DrawMeshInstanced(b.mesh, 0, b.mat, b.data, b.count, null, ShadowCastingMode.Off, false, 0, camera, LightProbeUsage.Off);
             else
                 for (int i = 0; i < b.count; i++)
-                    Graphics.DrawMesh(b.mesh, b.data[i], b.mat, 0, camera, 0, null, ShadowCastingMode.Off, false, null, LightProbeUsage.Off);
+                    Graphics.DrawMesh(b.mesh, b.data[i], b.mat, 0, shareWorld ? null : camera, 0, null, ShadowCastingMode.Off, false, null, LightProbeUsage.Off);
             b.count = 0;
         }
         public void Frame(Matrix4x4? panel = null)
@@ -137,13 +147,27 @@ namespace Ridge.UnityClient
                 m.SetVector("uLantern", U(v.lantern));
                 m.SetVector("uFire", new Vector4(v.fire.X, v.fire.Y, v.fire.Z, v.firePower));
             }
+            optics.Begin(game,camera);
+            shareWorld = optics.Active;
             game.Paint();
+            optics.Draw(camera);
             if (game.vr && panel.HasValue)
             {
                 var pose = panel.Value;
                 var rotation = pose.rotation;
                 var pos = pose.MultiplyPoint3x4(Vector3.zero);
-                v.Furniture(Mat.CreateFromQuaternion(new System.Numerics.Quaternion(rotation.x,rotation.y,rotation.z,rotation.w))*Mat.CreateTranslation(N(pos)),
+                if (game.watchDrawn && game.Self.Alive)
+                {
+                    int wrist = game.settings.left ? 8 : 2;
+                    var hand = U(v.joints[wrist]);
+                    var forearm = Vector3.MoveTowards(hand,U(v.joints[wrist-1]),.123f);
+                    pos = forearm + (camera.transform.position-forearm).normalized*.104f;
+                    var look=pos-camera.transform.position;
+                    if(look.sqrMagnitude>.001f) rotation=Quaternion.LookRotation(look,camera.transform.up);
+                    panel=Matrix4x4.TRS(pos,rotation,new Vector3(.15f,.084375f,1));
+                }
+                float scale = game.watchDrawn ? 1 : pose.lossyScale.y/1.04f;
+                v.Furniture(Mat.CreateScale(scale)*Mat.CreateFromQuaternion(new System.Numerics.Quaternion(rotation.x,rotation.y,rotation.z,rotation.w))*Mat.CreateTranslation(N(pos)),
                     game.watchDrawn, game.page==Page.Title);
             }
             foreach (var b in batches.Values)
@@ -201,6 +225,8 @@ namespace Ridge.UnityClient
         }
         public void Dispose()
         {
+            optics.Dispose();
+            game.view.worldComplete = null;
             foreach (var mesh in meshes.Values)
                 UnityEngine.Object.Destroy(mesh);
             foreach (var m in mats)

@@ -4,7 +4,11 @@
 
 The shared desktop simulation passed 343 automated checks on Linux. Coverage includes balcony heights and footprints, middle rails, gate collision, axe salvage, older inventories, edible crops, habitat restrictions, portrait generation, the regional map, trader payment and betrayal, and looking away during a Hollow reveal. The desktop LAN suite and the mobile lobby JavaScript test ran locally. Staged scenes were rendered with the desktop client to inspect the map, book, optics, building menu, balcony, trader and transformation.
 
-Before release, run the Windows x64 package on real PCs and rebuild the Unity Quest player. Check voice, Internet co-op, VR comfort, frame rates and axe gestures on target hardware. Back up a 4.0 save and verify the upgrade on a copy.
+Quest build 8 passed 363 shared gameplay and rendering checks on Windows. The tests compare nearby resource submissions between the two render paths, cover each construction blueprint, and check that floors survive walking out of range, returning and resuming. They also exercise the camp board, wrist pages, tracked hand updates between simulation ticks, explicit axe salvage and separation of the scene from the held optics.
+
+The LAN and HyperDHT suites passed on one PC. The mobile JavaScript worker exchanged gameplay data with the desktop client and reopened a private room. Android runs that worker in the private `:ridge_lobby` process. The nine package tests cover the four Meta manifest issues, native libraries, version and worker packaging. The compiled APK was checked with aapt, apksigner and zipalign.
+
+Before release, test the Windows package and the APK together on separate devices. Confirm that the camp sign stays in the clearing when turning, the watch follows either off-hand wrist, the journal controls line up with the ray, and raising the optics only magnifies the view through the lenses. Open and close multiplayer, host and join from each platform, then reconnect after a save. Check voice, Internet co-op, VR comfort, frame rates and axe gestures on target hardware. Back up a 4.0 save and verify the upgrade on a copy.
 
 ## Version 4.0
 

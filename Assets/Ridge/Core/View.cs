@@ -84,6 +84,7 @@ namespace Ridge
             soles[id].Y = Max(soles[id].Y, land.Surface(soles[id]) + .062f);
             return soles[id];
         }
+        public Action worldComplete;
         public bool leftHand, blur; Matrix4x4 lastPose; I prior;
         public float squeeze, auxSqueeze;
         public Matrix4x4? supportPose;
@@ -170,6 +171,7 @@ namespace Ridge
             foreach (var m in state.players)
                 if (m.online && m.id != h.id && !m.dead)
                     Body(m);
+            worldComplete?.Invoke();
             if (title)
                 return;
             if (state.Wet || state.Weather == Sky.Snow)

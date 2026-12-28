@@ -5,7 +5,7 @@ const fs = require('node:fs')
 const path = require('node:path')
 const { checkPackage, libs } = require('../Tools/Quest.cjs')
 const manifest = [
-  "package: name='com.northfork.hushridge' versionCode='7' versionName='4.1.0'",
+  "package: name='com.northfork.hushridge' versionCode='8' versionName='4.1.0'",
   "targetSdkVersion:'34'",
   "uses-permission: name='android.permission.INTERNET'",
   "launchable-activity: name='com.unity3d.player.UnityPlayerActivity'"
@@ -27,7 +27,7 @@ const xml = [
 const contents = ['classes.dex','assets/ridge-worker.zip','AndroidManifest.xml',...libs.map(x=>'lib/arm64-v8a/'+x)].join('\r\n')
 test('expected player layout',()=>checkPackage(manifest,contents,xml))
 test('reject older versions and a missing permission',()=>{
-  for (const invalid of [manifest.replace('4.1.0','4.0.0'),manifest.replace("'7'","'5'"),manifest.replace('INTERNET','')])
+  for (const invalid of [manifest.replace('4.1.0','4.0.0'),manifest.replace("'8'","'5'"),manifest.replace('INTERNET','')])
     assert.throws(()=>checkPackage(invalid,contents,xml))
 })
 test('reject a missing ARM64 component',()=>{
@@ -56,7 +56,7 @@ test('Unity uses the same version in project and batch settings',()=>{
   const player = read('ProjectSettings/ProjectSettings.asset')
   const editor = read('Assets/Editor/RidgeBuild.cs')
   assert.match(player,/bundleVersion: 4\.1\.0\s/)
-  assert.match(player,/AndroidBundleVersionCode: 7\s/)
+  assert.match(player,/AndroidBundleVersionCode: 8\s/)
   assert.match(editor,/bundleVersion = "4\.1\.0";/)
-  assert.match(editor,/bundleVersionCode = 7;/)
+  assert.match(editor,/bundleVersionCode = 8;/)
 })
