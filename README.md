@@ -33,7 +33,7 @@ Open **B** to build half floors (3 × 1.5 m), quarter floors (1.5 × 1.5 m), sho
 
 Choose a corn, bean or squash bed, then press E to plant. Press E again with creek water to speed growth or wait for rain. Harvest the ripe crop with E. Beans restore extra stamina and squash restores water. Blackberries still grow wild. Hunt farther from camp for meat and pelts. Select **C → More** near a workbench for fishing and upgraded tools. Cast near open water and click at the bite.
 
-Travellers with lanterns approach hunters and make offers. Face one and press E to exchange timber, stone, scrap, pelts or cloth for bars, ammunition, trauma kits, stew or a steel axe. One hunter can accept the deal. A traveller may be a disguised Wechuge in any region, even in daylight.
+Travellers with lanterns approach hunters and make offers. Face one and press E to exchange timber, stone, scrap, pelts or cloth for bars, ammunition, trauma kits, stew or a steel axe. One hunter can accept the deal.
 
 Explore a mill, spring, apiary, kiln, infirmary, fishery and shrine. Enter the cave at E 39 / N -31 from the south. Follow either side of the underground loop to reach the deep cairn. Watch for movement behind the support posts.
 
@@ -89,16 +89,11 @@ Use the Unity Hub Android Build Support module with SDK, NDK, and OpenJDK for Qu
 
 ### Building the Quest APK on Windows
 
-Use a separate copy of the Unity project for Android. From its root, set `$editor` to the path of your Unity Editor folder with Android support installed. The build helper stages the ARM64 libraries and a zipped lobby module in Assets. Regenerate them when the lobby changes.
+Install the Android Build Support, SDK & NDK Tools and OpenJDK modules for Unity 6000.0.40f1 in Hub. Use a licensed editor, Git and Node.js 24. For a custom installation set the UNITY_EDITOR environment variable to the full path to Unity.exe.
 
-```powershell
-npm ci --prefix Lobby --ignore-scripts
-npm install --prefix Builds/tooling --ignore-scripts --legacy-peer-deps --no-audit nodejs-mobile-react-native@18.20.4
-& ./Tools/QuestLobby.ps1 -EditorData "$editor/Data" -Project . -NodeMobile Builds/tooling/node_modules/nodejs-mobile-react-native
-& "$editor/Unity.exe" -batchmode -nographics -quit -projectPath (Get-Location).Path -buildTarget Android -executeMethod Ridge.Editor.RidgeBuild.Quest -logFile "$PWD/Builds/QuestRelease.log"
-```
+From a clean project folder in Windows PowerShell, run `./Quest.bat` for a local APK or `./Quest.bat --publish` to build and share the latest main. The script builds a temporary copy of the committed project. It stages the ARM64 multiplayer libraries, then verifies the package name, version, signature and required native libraries.
 
-The output is `Builds/Quest/HushRidge.apk`. Use the project's own release key for store distribution. The default Android debug key is for local testing.
+The sideload package is `Builds/Quest/HushRidge-Quest-4.1.0.apk`. The build log is `Builds/Quest/Unity.log`. Publishing creates a public prerelease with an authenticated GitHub CLI. With Git alone, builds below 100 MiB go into a separate download tag outside main. The script prints the partner URL and saves it to `Builds/Quest/Partner-link.txt`. Keep using the same signing machine for upgrades. Store distribution needs a release key.
 
 ### Touch controller gestures
 

@@ -7,7 +7,7 @@ PlayerSettings:
   productGUID: 27fabc89d99f4f4ab123a9cfa2545af9
   companyName: North Fork
   productName: Hush Ridge
-  bundleVersion: 0.2.0
+  bundleVersion: 4.1.0
   defaultScreenWidth: 1600
   defaultScreenHeight: 900
   runInBackground: 1
@@ -24,7 +24,7 @@ PlayerSettings:
   AndroidMinSdkVersion: 29
   AndroidTargetSdkVersion: 0
   AndroidTargetArchitectures: 2
-  AndroidBundleVersionCode: 2
+  AndroidBundleVersionCode: 5
   AndroidPreferredInstallLocation: 1
   ForceInternetPermission: 1
   scriptingBackend:

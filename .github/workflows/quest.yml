@@ -1,0 +1,85 @@
+name: Quest sideload build
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/quest.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  android:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    outputs:
+      apk: ${{ steps.verify.outputs.apk }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '24'
+      - name: Test Quest build checks
+        run: node --test Tests/quest-build.cjs
+      - name: Compile the Android ARM64 lobby
+        run: node Tools/Quest.cjs --prepare
+      - name: Check Unity activation configuration
+        id: activation
+        env:
+          CONFIGURED: ${{ secrets.UNITY_EMAIL != '' && secrets.UNITY_PASSWORD != '' && (secrets.UNITY_LICENSE != '' || secrets.UNITY_SERIAL != '') }}
+        run: |
+          echo "ready=$CONFIGURED" >> "$GITHUB_OUTPUT"
+          if [ "$CONFIGURED" != true ]; then
+            echo "::warning::No Unity CI activation configured. Only the native lobby was built. Run Quest.bat --publish on a licensed Windows editor."
+            echo 'No APK was generated. Run `Quest.bat --publish` on a Windows computer with Unity Android support.' >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - name: Build the OpenXR player
+        if: steps.activation.outputs.ready == 'true'
+        uses: game-ci/unity-builder@4423ee75828dff56037d1d1cfdac6b68e3a6ba00 # v4
+        env:
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_SERIAL: ${{ secrets.UNITY_SERIAL }}
+        with:
+          unityVersion: 6000.0.40f1
+          targetPlatform: Android
+          buildMethod: Ridge.Editor.RidgeBuild.Quest
+          androidExportType: androidPackage
+          versioning: Custom
+          version: 4.1.0
+          allowDirtyBuild: true
+      - name: Verify signed APK
+        id: verify
+        if: steps.activation.outputs.ready == 'true'
+        run: |
+          node Tools/Quest.cjs --verify
+          cp Builds/Quest/HushRidge.apk HushRidge-Quest-4.1.0.apk
+          echo apk=yes >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: steps.verify.outputs.apk == 'yes'
+        with:
+          name: HushRidge-Quest
+          path: HushRidge-Quest-4.1.0.apk
+          if-no-files-found: error
+          compression-level: 0
+  publish:
+    needs: android
+    if: needs.android.outputs.apk == 'yes'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: HushRidge-Quest
+      - name: Publish verified sideload APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="quest-4.1.0-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          gh release create "$tag" HushRidge-Quest-4.1.0.apk --prerelease \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "Hush Ridge 4.1.0 for Quest" --notes "ARM64 OpenXR sideload build. Use Windows 4.1 for co-op."
+          echo "[Download Quest APK](https://github.com/$GITHUB_REPOSITORY/releases/download/$tag/HushRidge-Quest-4.1.0.apk)" >> "$GITHUB_STEP_SUMMARY"

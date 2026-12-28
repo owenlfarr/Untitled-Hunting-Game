@@ -37,7 +37,7 @@ namespace Ridge
             new Entry(0,K.Mimic,2,"A familiar voice among the trunks.","Singles out isolated hunters.","Stay within nine metres of a friend."),
             new Entry(1,K.Longman,1,"A head high above the brush.","Walks you down on long legs.","Keep your lamp trained on its face."),
             new Entry(1,K.Wendigo,6,"A pale rack. A voice behind you.","Runs at noise or turns of your back.","Face it. Stay quiet. Back away."),
-            new Entry(1,K.Wechuge,10,"Bone muzzle and a crown of ice.","Hurls shards. Can hide under a hood.","Dodge sideways. Beware lantern deals."),
+            new Entry(1,K.Wechuge,10,"Bone muzzle and a crown of ice.","Ice shards drain warmth on impact.","Sidestep when it raises its hand."),
             new Entry(2,K.Burrower,1,"Low body tucked against stone.","Ambushes close to its nest.","Stay clear of the den. Watch cave bends."),
             new Entry(2,K.Raker,3,"Crouching shape. A short hiss.","Leaps for your last position.","Sidestep just after the hiss."),
             new Entry(2,K.Warden,9,"Heavy shoulders at the palisade.","Crushes buildings and barricades.","Reinforce walls. Place stakes outside."),
