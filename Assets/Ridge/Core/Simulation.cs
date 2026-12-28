@@ -339,7 +339,7 @@ namespace Ridge
                 {
                     if (b.kind == B.Fire && b.fuel > 0)
                         warm = true;
-                    if (b.kind == B.Roof && D(h.p, b.p) < 2.16f)
+                    if (b.Slab && b.Covers(h.p) && b.Datum > h.p.Y + 1.5f && b.Datum < h.p.Y + 3.1f)
                         shelter = true;
                 }
             foreach (var a in land.Near(h.p, 2.6f))
@@ -464,7 +464,7 @@ namespace Ridge
                         h.Say("Need " + Catalog.Cost(recipe.cost));
                     break;
                 case Act.Place:
-                    if (n >= Catalog.Plans.Length)
+                    if (n < 0 || n >= Catalog.Plans.Length || (B)n == B.Roof)
                         break;
                     var part = s.Preview(h, land, (B)n, i.rot, out string error);
                     if (error != "")

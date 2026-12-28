@@ -66,7 +66,7 @@ namespace Ridge
         {
             if (land.RockAt(point)) return true;
             foreach (var b in s.structures)
-                if (b.Slab(point) || b.Blocks(point, .015f) && !(b.kind == B.Window && point.Y > b.p.Y + 1 && point.Y < b.p.Y + 2.15f))
+                if (b.InsideSlab(point) || b.Blocks(point, .015f) && !(b.kind == B.Window && point.Y > b.p.Y + 1 && point.Y < b.p.Y + 2.15f))
                     return true;
             if (land.Below(point)) return false;
             foreach (var z in land.Near(point, 4))

@@ -8,15 +8,10 @@ namespace Ridge
     {
         public float Top(Vector3 at)
         {
-            if (Abs(at.X - p.X) > 1.5f || Abs(at.Z - p.Z) > 1.5f)
-                return float.NegativeInfinity;
-            if (Catalog.Deck(kind)) return p.Y + .19f;
-            if (kind == B.Ramp) return p.Y + 1.28f + Vector3.Dot(at - p, Dir(rot * PI / 2)) * .83f;
-            if (kind == B.Stand || kind == B.Roof) return p.Y + 2.59f;
-            return float.NegativeInfinity;
+            return Support(at, float.PositiveInfinity, float.NegativeInfinity);
         }
 
-        public bool Slab(Vector3 at)
+        public bool InsideSlab(Vector3 at)
         {
             float gap = Top(at) - at.Y;
             return gap >= 0 && gap <= (kind == B.Footing ? .56f : .21f);
@@ -51,7 +46,7 @@ namespace Ridge
         }
         public bool Contains(Vector3 at)
         {
-            if (Slab(at)) return true;
+            if (InsideSlab(at)) return true;
             var d = Vector3.Abs(at - p);
             if (kind == B.Stand)
                 return d.Y < 2.59f && Abs(d.X - 1.26f) <= .12f && Abs(d.Z - 1.26f) <= .12f;
@@ -79,11 +74,7 @@ namespace Ridge
         public float Support(Vector3 at, float terrain)
         {
             float y = terrain;
-            foreach (var b in structures)
-            {
-                float top = b.Top(at);
-                if (top <= at.Y + .62f) y = Max(y, top);
-            }
+            foreach (var b in structures) y = b.Support(at, at.Y, y);
             return y;
         }
 
@@ -126,7 +117,7 @@ namespace Ridge
                 var point = Vector3.Lerp(h.Eye, v + Up * .2f, t / reach);
                 if (w.RockAt(point)) error = "Blocked";
                 foreach (var b in structures)
-                    if (b.Blocks(point, .01f) || b.Slab(point)) error = "Blocked";
+                    if (b.Blocks(point, .01f) || b.InsideSlab(point)) error = "Blocked";
             }
             if (D(h.p, v) < .44f || w.CaveWall(v)) error = "Clear the passage";
             if (!w.Below(v)) foreach (var node in w.Near(v, 5))

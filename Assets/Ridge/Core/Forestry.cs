@@ -249,7 +249,7 @@ namespace Ridge
                 if (b == B.Footing)
                     Box(0, -.14f, 0, 3, .46f, 3, 0x64615a);
                 for (int j = 0; j < 15; j++)
-                    Box(0, b == B.Ramp ? .05f + j * .172f : Catalog.Deck(b) ? .11f : 2.51f, -1.4f + j * .2f, 3, b == B.Ramp ? .2f : .15f, .192f, Tint(Honey, .67f + Rand(56, 12, j) * .37f));
+                    Box(0, b == B.Ramp ? .17f + j * .16f : Catalog.Deck(b) ? .11f : 2.51f, -1.4f + j * .2f, 3, b == B.Ramp ? .2f : .15f, .192f, Tint(Honey, .67f + Rand(56, 12, j) * .37f));
             }
             return g;
         }

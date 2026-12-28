@@ -65,6 +65,50 @@ namespace Ridge
             sim.Do(h, new Controls { action = Act.Place, arg = (int)B.Floor });
             var wall = s.Preview(h, w, B.Wall, 0, out reason);
             Expect(reason == "" && wall.p.Y == deck.p.Y && wall.p.Z == deck.p.Z + 1.5f, "wall shares floor datum");
+            s.structures.Add(wall);
+            h.pitch = .5f;
+            var upper = s.Preview(h, w, B.Floor, 0, out reason);
+            Expect(reason == "" && upper.p.Y == deck.p.Y + Piece.Story, "floor snaps to wall top");
+            s.structures.Add(upper);
+            Expect(Abs(sim.Ground(next.p) - next.p.Y - .19f) < .001f, "walk below upper floor");
+            h.p = upper.p + Up * .19f;
+            for (int level = 1; level <= 4; level++)
+            {
+                h.pitch = 0;
+                var side = s.Preview(h, w, B.Wall, 0, out reason);
+                Expect(reason == "" && Abs(side.p.Y - h.p.Y + .19f) < .001f, "wall on upper floor " + level);
+                s.structures.Add(side);
+                h.pitch = 1;
+                var lid = s.Preview(h, w, B.Floor, 0, out reason);
+                Expect(reason == "" && Abs(lid.p.Y - side.p.Y - Piece.Story) < .001f, "stack floor " + level);
+                s.structures.Add(lid);
+                h.p = lid.p + Up * .19f;
+            }
+            h.fall = -8;
+            sim.Locomotion(h, new Controls(), .05f, true, out _);
+            Expect(h.fall == 0 && h.p.Y > deck.p.Y + 12, "solid landing high above terrain");
+            s.structures.Clear();
+            s.structures.Add(deck);
+            s.structures.Add(next);
+            s.structures.Add(new Piece { kind = B.Ramp, p = deck.p });
+            s.structures.Add(upper);
+            h.p = deck.p + Up * .19f - Vector3.UnitZ * 1.4f;
+            h.pitch = 1;
+            s.Preview(h, w, B.Floor, 0, out reason);
+            Expect(reason == "Leave the ramp opening clear", "keep stairwell open");
+            for (int j = 0; j < 45; j++)
+                sim.Locomotion(h, new Controls { forward = 1 }, .025f, false, out _);
+            Expect(Abs(h.p.Y - upper.p.Y - .19f) < .001f, "predicted ramp to landing");
+            h.pitch = 0;
+            var extension = s.Preview(h, w, B.Floor, 0, out reason);
+            Expect(reason == "" && extension.p.Y == upper.p.Y, "same-level upper extension");
+            s.structures.Add(extension);
+            for (int j = 0; j < 30; j++)
+                sim.Locomotion(h, new Controls { forward = 1 }, .025f, false, out _);
+            Expect(D(h.p, extension.p) < 1 && h.fall == 0 && Abs(h.p.Y - upper.p.Y - .19f) < .001f, "guest crosses upper seam");
+            s.structures.RemoveRange(2, 3);
+            h.p = deck.p;
+            h.pitch = 0;
             var door = s.Preview(h, w, B.Door, 0, out _);
             s.structures.Add(door);
             sim.Do(h, new Controls { action = Act.Use });

@@ -135,7 +135,7 @@ namespace Ridge
                 if (land.RockAt(point))
                     return false;
                 foreach (var wall in s.structures)
-                    if (wall.Slab(point) || wall.kind != B.Window && wall.Blocks(point, .18f))
+                    if (wall.InsideSlab(point) || wall.kind != B.Window && wall.Blocks(point, .18f))
                         return false;
                 if (land.Below(point)) continue;
                 foreach (var z in land.Near(point, 3.1f))
