@@ -173,7 +173,9 @@ function request (id, route, target) {
   } catch { probing.delete(index); return }
   watch(socket, target.join ? 11000 : 6500)
   socket.once('close', () => probing.delete(index))
-  socket.once('connect', () => {
+  // HyperDHT's NoiseSecretStream emits 'open' after its encrypted handshake.
+  // Waiting for Node's TCP 'connect' event leaves DHT peers unauthenticated.
+  socket.once('open', () => {
     if (!socket.remotePublicKey.equals(remotePublicKey) || target !== search) return socket.destroy()
     socket.write(Buffer.from(JSON.stringify({ kind, proof: proof(socket, target.code, kind) })))
   })
