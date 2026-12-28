@@ -22,10 +22,11 @@ PlayerSettings:
     Android: com.northfork.hushridge
   overrideDefaultApplicationIdentifier: 1
   AndroidMinSdkVersion: 29
-  AndroidTargetSdkVersion: 0
+  AndroidTargetSdkVersion: 34
   AndroidTargetArchitectures: 2
-  AndroidBundleVersionCode: 5
-  AndroidPreferredInstallLocation: 1
+  AndroidBundleVersionCode: 6
+  AndroidPreferredInstallLocation: 0
+  defaultScreenOrientation: 3
   ForceInternetPermission: 1
   scriptingBackend:
     Standalone: 0

@@ -13,7 +13,7 @@ Copy-Item "Lobby/node_modules/sodium-native/prebuilds/android-arm64/sodium-nativ
 Copy-Item "Lobby/node_modules/udx-native/prebuilds/android-arm64/udx-native.node" "$arm/libudxridge.so"
 & "$tools/bin/clang.exe" "--target=aarch64-linux-android29" -fPIC -O2 -shared Lobby/quest.c -ldl -o "$arm/libridge.so"
 if($LASTEXITCODE){throw 'Native bridge compilation failed'}
-Set-Content "$work/android/AndroidManifest.xml" '<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.northfork.ridgelobby"><uses-sdk android:minSdkVersion="29" android:targetSdkVersion="35"/><uses-permission android:name="android.permission.INTERNET"/><uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/><uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE"/></manifest>' -Encoding utf8
+Set-Content "$work/android/AndroidManifest.xml" '<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.northfork.ridgelobby"><uses-sdk android:minSdkVersion="29" android:targetSdkVersion="34"/><uses-permission android:name="android.permission.INTERNET"/><uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/><uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE"/></manifest>' -Encoding utf8
 Copy-Item Lobby/quest.cjs,Lobby/lobby.cjs,Lobby/Node-LICENSE.txt "$work/bundle"
 robocopy Lobby/node_modules "$work/bundle/node_modules" /E /NFL /NDL /NJH /NJS /NP /XD prebuilds .bin node-win-x64 /XF .package-lock.json | Out-Null
 if ($LASTEXITCODE -ge 8) { throw 'Cannot stage mobile lobby dependencies' }

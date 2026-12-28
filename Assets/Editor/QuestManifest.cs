@@ -25,6 +25,13 @@ namespace Ridge.Editor
                     entry.ParentNode.RemoveChild(entry);
                     dirty = true;
                 }
+                // OpenXR 1.14 includes the original Quest and uses two legacy device aliases.
+                foreach (XmlElement meta in doc.SelectNodes("/manifest/application/meta-data"))
+                {
+                    if (meta.GetAttribute("name", android) != "com.oculus.supportedDevices") continue;
+                    meta.SetAttribute("value", android, "quest2|questpro|quest3|quest3s");
+                    dirty = true;
+                }
                 if (dirty) doc.Save(file);
             }
         }

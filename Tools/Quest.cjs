@@ -101,18 +101,33 @@ function stage(project, work, tools) {
   for (const file of list(arm)) arm64(join(arm,file))
   fs.writeFileSync(join(aar,'AndroidManifest.xml'),
     '<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.northfork.ridgelobby">'+
-    '<uses-sdk android:minSdkVersion="29" android:targetSdkVersion="35"/>'+
+    '<uses-sdk android:minSdkVersion="29" android:targetSdkVersion="34"/>'+
     ['INTERNET','ACCESS_NETWORK_STATE','CHANGE_WIFI_MULTICAST_STATE'].map(p=>'<uses-permission android:name="android.permission.'+p+'"/>').join('')+
     '</manifest>')
   archive(aar,join(project,'Assets/Plugins/Android/RidgeQuest.aar'),tools.jdk)
   archive(bundle,join(project,'Assets/Resources/RidgeLobby.bytes'),tools.jdk)
   console.log('Quest lobby staged for ARM64.')
 }
-function checkPackage(badging, names) {
+function checkPackage(badging, names, xml) {
   const line = badging.split(/\r?\n/).find(x=>x.startsWith("package: ")) || ''
-  ensure(line.includes("name='com.northfork.hushridge'") && line.includes("versionCode='5'") &&
+  ensure(line.includes("name='com.northfork.hushridge'") && line.includes("versionCode='6'") &&
     line.includes("versionName='"+version+"'"),'Unexpected application ID or version: '+line)
   ensure(badging.includes("android.permission.INTERNET"), 'Missing Internet permission')
+  ensure(/^targetSdkVersion:'34'$/m.test(badging), 'Quest must target SDK 34')
+  // Inspect the compiled manifest after Unity, OpenXR and Gradle have merged it.
+  // aapt prints both "auto" and "landscape" as integer enum value zero.
+  const blocks = xml.split(/^\s*E: /m)
+  const root = blocks.find(b=>b.startsWith('manifest ')) || ''
+  ensure(/android:installLocation\([^)]+\)=\(type 0x10\)0x0+\b/.test(root),
+    'Quest requires android:installLocation="auto"')
+  const launch = badging.match(/^launchable-activity: name='([^']+)'/m)
+  const activity = launch && blocks.find(b=>b.startsWith('activity ') && b.includes('="'+launch[1]+'"'))
+  ensure(activity && /android:screenOrientation\([^)]+\)=\(type 0x10\)0x0+\b/.test(activity),
+    'Quest launch activity must use landscape orientation')
+  const meta = blocks.filter(b=>b.startsWith('meta-data ') && b.includes('="com.oculus.supportedDevices"'))
+  const devices = meta.length === 1 && meta[0].match(/android:value\([^)]+\)="([^"]+)"/)
+  ensure(devices && devices[1].split('|').sort().join('|') === 'quest2|quest3|quest3s|questpro',
+    'Quest device list must contain only Quest 2, Pro, 3 and 3S')
   const entries = new Set(names.split(/\r?\n/))
   for (const lib of libs) ensure(entries.has('lib/arm64-v8a/'+lib),'APK missing '+lib)
   ensure(entries.has('classes.dex') && entries.has('AndroidManifest.xml'),'Missing Android player')
@@ -127,7 +142,8 @@ function verify(file,tools) {
   const java = tools.jdk ? join(tools.jdk,'bin/java'+exe) : 'java'
   run(java,['-jar',join(dir,'lib/apksigner.jar'),'verify','--verbose',file])
   const aapt = join(dir,'aapt'+exe)
-  checkPackage(run(aapt,['dump','badging',file],root,true),run(aapt,['list',file],root,true))
+  checkPackage(run(aapt,['dump','badging',file],root,true),run(aapt,['list',file],root,true),
+    run(aapt,['dump','xmltree',file,'AndroidManifest.xml'],root,true))
   console.log('Verified signed Quest APK: '+file+'\nSHA-256: '+hash(file))
 }
 function onMain() {
