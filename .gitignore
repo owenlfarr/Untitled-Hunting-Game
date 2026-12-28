@@ -14,3 +14,7 @@
 *.aab
 .DS_Store
 /Lobby/node_modules/
+/Assets/Plugins/Android/RidgeQuest.aar
+/Assets/Plugins/Android/RidgeQuest.aar.meta
+/Assets/Resources/RidgeLobby.bytes
+/Assets/Resources/RidgeLobby.bytes.meta

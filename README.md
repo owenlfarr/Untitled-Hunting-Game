@@ -1,6 +1,6 @@
-# Hush Ridge • Windows 3.1
+# Hush Ridge 4.0 for Quest and Windows
 
-All party members need version 3.1. Version 3 expedition saves can be resumed. The Windows download runs the same game logic in a standalone .NET desktop client. Use this project for Unity editing, PCVR or Quest builds.
+Use version 4 on every device in a party. The Windows x64 game runs as a standalone .NET desktop client. The Android build uses Unity OpenXR. Both share the world, game rules and lobby protocol. Back up existing saves before upgrading. This version reads 3.1 expeditions and writes the expanded inventory to the same save file.
 
 This folder is the Unity project. You can recognize the root by the three folders named Assets, Packages and ProjectSettings. The game generates the forest, camera, interface and visible characters in Play mode. An empty-looking Scene view before pressing Play is expected.
 
@@ -11,7 +11,7 @@ This folder is the Unity project. You can recognize the root by the three folder
 3. Open Assets/Scenes/HushRidge.unity. Use Hush Ridge > Check project for import checks. Press Play and click New solo run.
 4. Use Hush Ridge > Inspect models in a new scene for a separate model gallery. Return with Hush Ridge > Open expedition. The gallery is a disposable scene.
 
-This is a development build. The runtime C# was compiled against Unity reference assemblies. Unity Editor import, shader compilation on Unity targets, OpenXR startup and real devices still require testing. See TESTING.md and IMPLEMENTATION_PROGRESS.md for the exact boundary.
+The Quest candidate was built with Unity 6000.0.32f1 in an isolated copy. The project still targets 6000.0.40f1. The APK uses an Android debug signature for sideloading. Check TESTING.md for hardware checks before distribution.
 
 ## Try the first night
 
@@ -33,7 +33,23 @@ At a workbench choose **C → More** for the claw hammer, fishing rod, iron axe 
 
 Explore a mill, spring, apiary, kiln, infirmary, fishery and shrine. Enter the cave at E 39 / N -31 from the south. Follow either side of the underground loop to reach the deep cairn. Watch for movement behind the support posts.
 
-The new threats first appear on nights 2, 4, 6 and 10. El Silbon throws his voice, Mothman dives from above, the Wendigo follows noise and the Wechuge throws ice. Later encounters vary. Back away from a moose, give brown bears space and watch the mountain lion's leap.
+On nights 2, 4, 6 and 10 watch for four returning threats. El Silbon throws his voice, Mothman dives from above, the Wendigo follows noise and the Wechuge throws ice. Later encounters vary. Back away from a moose, give brown bears space and watch the mountain lion's leap.
+
+### Surviving later nights
+
+| First night | Threat | Counterplay |
+| --- | --- | --- |
+| 3 | Raker | Dodge sideways after the hiss and before its leap. |
+| 5 | Bellwether | Break sight to avoid a scream that drains stamina and draws other monsters. |
+| 7 | Widow | Move during the windup. Cut webs with a knife, sickle or machete. |
+| 9 | Warden | Watch the walls. Reinforce likely entry points and use spikes. |
+| 12 | Tempest | Leave the marked strike area or get under a roof. Lightning damages the roof. |
+
+Monsters gain health with the night count and party size. A floor overhead shields you from hail and hurricane gusts. Crouch in strong winds. Leave caves during quakes.
+
+- Choose a numbered slot on the map and click the terrain. Follow the bearing and distance above the compass. The three pins are saved locally for the current world seed.
+- A hide coat and plate vest are worn automatically while in the pack. Other hunters see them. Use the sickle on berries and fiber, or cook trout, venison and fowl at a campfire. Combine seared venison, water and berries at a bench for stew.
+- Mine stone with a pickaxe for ore and sulfur. A furnace needs 16 stone, 5 scrap and 6 timber. Feed it 2 ore and 2 timber, then collect a bar after 23 seconds. Iron is used for weapons and upgraded axes. Ammunition requires sulfur.
 
 ## Desktop controls
 
@@ -53,19 +69,32 @@ The new threats first appear on nights 2, 4, 6 and 10. El Silbon throws his voic
 | V | Push to talk when enabled |
 | Esc | Back or pause. A multiplayer session continues in menus. |
 
-## Multiplayer on Windows
+## Multiplayer on Windows and Quest
 
 Open **Multiplayer** and choose a call sign. Choose **Private** or **Public**, then **Host new** or **Resume as host**. Private is the default. Each private start generates a new 12-character invite on the HUD and pause screen. Friends can type or paste it. Public rooms appear with the host, day, player count and connection time. Join directly from the list. Keep the same local profile to reclaim a reserved seat. The host must stay connected.
 
 The Windows package bundles a Node.js helper for HyperDHT discovery, NAT traversal and encrypted peer connections. Same-network discovery works without internet access. Public listings require a live response from the host. Private rooms use a separate lookup and verify the code over each encrypted connection. Peers can see each other's network addresses. Display names are unverified. Restrictive NAT or firewalls can prevent direct connections. There is no hosted fallback relay. Solo and hosted scores stay local. For a dedicated server run `HushRidge.exe --server PUBLIC` or omit PUBLIC for a private invite.
 
-From source, install .NET 8 and Node.js 24, then run `npm ci --prefix Lobby --ignore-scripts` before launching the desktop client. The lobby helper targets desktop and is bundled with the standalone Windows game. It is not packaged for Quest.
+From source, install .NET 8 and Node.js 24, then run `npm ci --prefix Lobby --ignore-scripts` before launching the desktop client. On Quest the lobby worker runs inside the Android app. Select the call sign or invite field to open a controller keyboard. The Windows and Quest clients use the same public list and private invite format.
 
 Options contains separate switches for push-to-talk, incoming voice mute and mimic replay. Mic and replay are opt-in. The host relays nearby speech. With replay enabled, the host keeps up to three recent packets from that speaker in session memory. Turning replay off clears the host buffer for that player. Disconnect also clears it. Other participants can hear and potentially capture transmitted speech.
 
 ## OpenXR and builds
 
 Use the Unity Hub Android Build Support module with SDK, NDK, and OpenJDK for Quest. Install Windows build support for Windows players. Switch the active Unity build profile to the intended platform before building. Use Hush Ridge > Configure OpenXR for Quest and PCVR, then review XR Plug-in Management > Project Validation for that platform. This configures OpenXR, the Touch controller profile, Meta Quest support, Vulkan, Android ARM64 and IL2CPP. Build using the Hush Ridge > Build menu. Windows desktop disables automatic XR startup for that build. Reconfigure VR to enable XR again.
+
+### Building the Quest APK on Windows
+
+Use a separate copy of the Unity project for Android. From its root, set `$editor` to the path of your Unity Editor folder with Android support installed. The build helper stages the ARM64 libraries and a zipped lobby module in Assets. Regenerate them when the lobby changes.
+
+```powershell
+npm ci --prefix Lobby --ignore-scripts
+npm install --prefix Builds/tooling --ignore-scripts --legacy-peer-deps --no-audit nodejs-mobile-react-native@18.20.4
+& ./Tools/QuestLobby.ps1 -EditorData "$editor/Data" -Project . -NodeMobile Builds/tooling/node_modules/nodejs-mobile-react-native
+& "$editor/Unity.exe" -batchmode -nographics -quit -projectPath (Get-Location).Path -buildTarget Android -executeMethod Ridge.Editor.RidgeBuild.Quest -logFile "$PWD/Builds/QuestRelease.log"
+```
+
+The output is `Builds/Quest/HushRidge.apk`. Use the project's own release key for store distribution. The default Android debug key is for local testing.
 
 ### Touch controller gestures
 
@@ -74,6 +103,7 @@ Use the Unity Hub Android Build Support module with SDK, NDK, and OpenJDK for Qu
 - Face a resource, chest or door, close the main grip and pull about 10 cm. Hold the grip by a downed friend to revive them. Use the main grip near a ladder to attach. Grip and pull either controller down in repeated strokes to lift yourself. Pull up to descend. Click the right stick to let go.
 - Raise and swing the axe for each strike. Thrust with the knife or spear. Bring the other hand to the bow, grip, pull away and release. To reload, grip near the gun and slide the support hand away. Hold the fore-end with your other hand to steady the barrel. Use the trigger to fire.
 - Bring the other hand near your mouth and squeeze its grip to drink. Hold the other trigger as you grip to eat. When voice is enabled, the off-hand trigger is also push-to-talk.
+- Open the pause menu for the map. With a claw hammer, press the trigger to dismantle. Hold the main grip while triggering to repair or both grips to reinforce.
 - The physical controls require headset verification. Start in an unobstructed play area.
 
 ## Included files

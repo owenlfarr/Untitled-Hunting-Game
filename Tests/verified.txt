@@ -56,6 +56,9 @@ PASS  bench recipe Claw hammer
 PASS  bench recipe Fishing rod
 PASS  bench recipe Iron axe
 PASS  bench recipe Steel axe
+PASS  bench recipe Pickaxe
+PASS  bench recipe Sickle
+PASS  bench recipe Hunter stew x2
 PASS  held model Axe
 PASS  held model Knife
 PASS  held model Bow
@@ -71,6 +74,8 @@ PASS  held model Hammer
 PASS  held model Rod
 PASS  held model IronAxe
 PASS  held model SteelAxe
+PASS  held model Pickaxe
+PASS  held model Sickle
 PASS  roof hardware cost scales locally
 PASS  healing in warm roofed shelter
 PASS  shelter bonus ends with fuel
@@ -90,7 +95,7 @@ PASS  window scare before attack
 PASS  window blocks melee
 PASS  tracked wrists and finite VR rendering
 PASS  recoil returns to neutral and stops
-PASS  unsnapped cache beside wall below deck 
+PASS  unsnapped cache beside wall below deck
 PASS  wall alignment uses chest depth
 PASS  hammer protects stored gear
 PASS  hammer selects near cache
@@ -138,10 +143,16 @@ PASS  model Frame
 PASS  model Gate
 PASS  model Lantern
 PASS  model Garden
+PASS  model Furnace
 PASS  first encounter night 2
 PASS  first encounter night 4
 PASS  first encounter night 6
 PASS  first encounter night 10
+PASS  first encounter night 3
+PASS  first encounter night 5
+PASS  first encounter night 7
+PASS  first encounter night 9
+PASS  first encounter night 12
 PASS  response at four metres BlackBear
 PASS  response at four metres BrownBear
 PASS  response at four metres Moose
@@ -151,17 +162,45 @@ PASS  hunger death without attack indicator
 PASS  Whistler signals before throwing
 PASS  Whistler visible projectile before damage
 PASS  Whistler projectile hits
+PASS  Whistler prepares a second throw
 PASS  Whistler throw stopped by wall
 PASS  Wechuge signals before throwing
 PASS  Wechuge visible projectile before damage
 PASS  Wechuge projectile hits
+PASS  Wechuge prepares a second throw
 PASS  Wechuge throw stopped by wall
 PASS  full draw flies beyond old 57 metre range
 PASS  arrow hits wall without tunnelling
 PASS  Mothman flies above fence height
 PASS  Mothman dives
 PASS  Mothman breaks off attack
-Night 10 / 19 creatures / simulation 0.054 ms per tick / CPU scene submission 0.492 ms per frame / 617 calls (no GPU)
+Night 10 / 19 creatures / simulation 0.340 ms per tick / CPU scene submission 2.490 ms per frame / 620 calls (no GPU)
+PASS  furnace consumes one batch
+PASS  cannot take unfinished iron
+PASS  furnace yields a single bar
+PASS  cook Venison
+PASS  cook Poultry
+PASS  cook Fish
+PASS  deck shelters hunter from hail
+PASS  hail damages exposed hunter
+PASS  crafted coat reduces hail damage
+PASS  hurricane displaces unprotected hunter
+PASS  cover blocks hurricane wind
+PASS  quake damages floor
+PASS  hollow survives two bow hits and scales across nights
+PASS  Raker commits to leap
+PASS  Bellwether alarms and exhausts exposed hunter
+PASS  Widow traps stationary hunter
+PASS  knife cuts web
+PASS  Warden breaks barricades
+PASS  Tempest marks position before lightning
+PASS  Tempest strikes exposed position
+PASS  VR pointer drops pin in chosen slot
+PASS  resume position, worn clothing, metal and furnace
+PASS  waypoint survives resume
+PASS  clear individual pin
+PASS  workbench shortcut selects correct plan
+PASS  3.1 save expands inventory and cache without losing old tools
 PASS  reject invalid public lobby roster
 PASS  reject oversized inbound voice
 PASS  normalize invite input
@@ -209,6 +248,11 @@ PASS  mesh Silbon
 PASS  mesh Mothman
 PASS  mesh Wendigo
 PASS  mesh Wechuge
+PASS  mesh Raker
+PASS  mesh Bellwether
+PASS  mesh Widow
+PASS  mesh Warden
+PASS  mesh Tempest
 PASS  entire 780-second simulated cycle at 40 Hz
 PASS  resume after process close
 PASS  only completed dawns recorded
@@ -220,6 +264,7 @@ PASS  four actual loopback TCP participants
 PASS  fifth participant rejected
 PASS  guest moves on render frames between packets
 PASS  VR pose transmitted to desktop host
+PASS  teammate sees VR coat, vest and tracked hand
 PASS  distant push-to-talk excluded
 PASS  party voice packet within range
 PASS  guest action replicated to teammate
@@ -233,4 +278,4 @@ PASS  input moves character
 PASS  map and terrain contours
 PASS  arrow travels before impact
 PASS  full draw hits deer and creates harvestable game
-234 checks passed
+279 checks passed
