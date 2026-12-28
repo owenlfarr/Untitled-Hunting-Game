@@ -13,7 +13,7 @@ namespace Ridge
     }
     public class Prefs
     {
-        public string name = "Ranger", host = "127.0.0.1", invite = "", friends = "";
+        public string name = "Ranger", friends = "";
         public float sound = .75f, sensitivity = 1, height = 0;
         public bool blur = true;
         public bool left, comfort = true, smooth, seated, voice, allowEcho, mute, low;
@@ -74,6 +74,7 @@ namespace Ridge
         }
         void Fresh()
         {
+            CloseLobby();
             session?.Dispose();
             session = new Session(root);
             session.audio = x => { if (!settings.mute) speech?.Invoke(x); };
@@ -85,6 +86,7 @@ namespace Ridge
         }
         public void Dispose()
         {
+            CloseLobby();
             Codec.Save(config, settings);
             session.Dispose();
         }
@@ -94,7 +96,9 @@ namespace Ridge
             {
                 if (session.IsGame || session.Remote)
                     Fresh();
-                session.Start(settings.name, host, resume, seed);
+                if (host && !OpenLobby()) { page = Page.Join; return; }
+                session.Start(settings.name, host, resume, seed, host && publicHost ? Lobby.Public : null, host);
+                if (host) lobby.Host(session);
                 yaw = Self.yaw;
                 pitch = Self.pitch;
                 page = Page.Play;
@@ -106,18 +110,6 @@ namespace Ridge
         {
             Fresh();
             page = Page.Title;
-            status = "";
-        }
-        void Join()
-        {
-            if (settings.host.Length < 1 || settings.invite.Length < 1)
-            {
-                status = "Enter host address and code";
-                return;
-            }
-            Fresh();
-            session.Connect(settings.host, settings.invite, settings.name);
-            page = Page.Wait;
             status = "";
         }
         public void Prepare()
@@ -148,6 +140,7 @@ namespace Ridge
             k = input;
             vr = k.vr;
             now += dt;
+            UpdateLobby();
             toastTime -= dt;
             ui.Clear();
             cmd = new Controls();
@@ -184,12 +177,13 @@ namespace Ridge
             }
             else if (k.back || k.cancel)
             {
-                if (page == Page.Join || page == Page.Confirm)
+                if (page == Page.Wait) ReturnToBrowser("");
+                else if (page == Page.Join || page == Page.Confirm)
                 {
                     page = Page.Title;
                     status = "";
                 }
-                else if (page == Page.Wait || page == Page.End)
+                else if (page == Page.End)
                     Leave();
                 else if (page == Page.Guide || page == Page.Records || page == Page.Options)
                 {
@@ -227,6 +221,7 @@ namespace Ridge
             voiceDown = settings.voice && Live && k.ptt && Captured;
             var prior = page;
             Layout();
+            if (page == Page.Title || page == Page.Confirm || (Live && S.ended)) CloseLobby();
             if (session.Remote || Live)
             {
                 if (prior != Page.Play)
@@ -245,8 +240,7 @@ namespace Ridge
                 if (session.error.Length > 0 && session.Remote && page != Page.End)
                 {
                     string e = session.error;
-                    Leave();
-                    status = e;
+                    ReturnToBrowser(e);
                 }
             }
         }

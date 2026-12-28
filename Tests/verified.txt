@@ -9,6 +9,21 @@ PASS  shallow river approaches
 PASS  locate real sloping terrain
 PASS  downslope deck inherits exact height
 PASS  wall shares floor datum
+PASS  floor snaps to wall top
+PASS  walk below upper floor
+PASS  wall on upper floor 1
+PASS  stack floor 1
+PASS  wall on upper floor 2
+PASS  stack floor 2
+PASS  wall on upper floor 3
+PASS  stack floor 3
+PASS  wall on upper floor 4
+PASS  stack floor 4
+PASS  solid landing high above terrain
+PASS  keep stairwell open
+PASS  predicted ramp to landing
+PASS  same-level upper extension
+PASS  guest crosses upper seam
 PASS  door swings through intermediate angles
 PASS  doorway clears but frame remains solid
 PASS  recover from embedded frame
@@ -75,7 +90,7 @@ PASS  window scare before attack
 PASS  window blocks melee
 PASS  tracked wrists and finite VR rendering
 PASS  recoil returns to neutral and stops
-PASS  unsnapped cache beside wall below deck
+PASS  unsnapped cache beside wall below deck 
 PASS  wall alignment uses chest depth
 PASS  hammer protects stored gear
 PASS  hammer selects near cache
@@ -146,7 +161,10 @@ PASS  arrow hits wall without tunnelling
 PASS  Mothman flies above fence height
 PASS  Mothman dives
 PASS  Mothman breaks off attack
-Night 10 / 19 creatures / simulation 0.072 ms per tick / CPU scene submission 0.524 ms per frame / 617 calls (no GPU)
+Night 10 / 19 creatures / simulation 0.054 ms per tick / CPU scene submission 0.492 ms per frame / 617 calls (no GPU)
+PASS  reject invalid public lobby roster
+PASS  reject oversized inbound voice
+PASS  normalize invite input
 PASS  seeded site and terrain identity
 PASS  gathered items cannot be taken twice
 PASS  workbench enforced by host
@@ -215,4 +233,4 @@ PASS  input moves character
 PASS  map and terrain contours
 PASS  arrow travels before impact
 PASS  full draw hits deer and creates harvestable game
-216 checks passed
+234 checks passed

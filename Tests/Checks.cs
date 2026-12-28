@@ -23,6 +23,9 @@ namespace Ridge
             {
                 ReleaseScenarios();
                 FieldChecks();
+                Expect(!new Frame { run = new Run { players = null } }.Valid(), "reject invalid public lobby roster");
+                Expect(!new Frame { voice = new Speech { clip = new byte[48001] } }.Valid(), "reject oversized inbound voice");
+                Expect(Lobby.Normalize(" abcd-efgh-2345 ") == "ABCDEFGH2345", "normalize invite input");
                 var a = new Simulation(241);
                 var b = new Simulation(241);
                 Expect(a.land.Sites.Count > 200 && a.land.TileAt(-5, 4).SequenceEqual(b.land.TileAt(-5, 4)), "seeded site and terrain identity");

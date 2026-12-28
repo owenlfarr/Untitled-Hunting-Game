@@ -8,6 +8,14 @@ if errorlevel 1 (
  pause
  exit /b 1
 )
+if not exist "Lobby\node_modules\node-win-x64\bin\node.exe" (
+ where npm.cmd >nul 2>&1
+ if errorlevel 1 (
+  echo Install Node.js 24 to enable multiplayer from source. Solo is available.
+ ) else (
+  call npm.cmd ci --prefix Lobby --ignore-scripts --no-fund || goto failed
+ )
+)
 dotnet run --project Desktop -c Release || goto failed
 exit /b 0
 :failed

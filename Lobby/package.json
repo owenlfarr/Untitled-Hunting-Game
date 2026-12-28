@@ -1,0 +1,1 @@
+{"name":"hush-ridge-lobby","version":"3.1.0","private":true,"dependencies":{"@hyperswarm/secret-stream":"6.9.2","hyperdht":"6.37.0"},"optionalDependencies":{"node-win-x64":"24.24.0"}}

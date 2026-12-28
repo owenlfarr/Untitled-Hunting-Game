@@ -1,5 +1,5 @@
-HUSH RIDGE   /   3   /   WINDOWS RELEASE CANDIDATE
-Windows x64   •   Private co-op for up to four players
+HUSH RIDGE   /   3.1   /   WINDOWS X64
+Windows x64   •   Public and private co-op for up to four players
 
 START
 
@@ -22,7 +22,7 @@ FIRST DAY
    fill from the creek, boil water or add timber to a lit fire.
 5. Press M. Look for the tent a few steps north. Aim at the cache and
    press E, select a picture, then TAKE ONE. Aiming at paper reads a note.
-   A roof by a burning fire restores health. Bigger roofs need scrap.
+   A roof by a burning fire restores health. Aim up to snap floors to wall tops.
 6. Night begins after six minutes and lasts seven minutes. Carry a light. Watch
    the tree line when the birds go quiet.
 
@@ -63,13 +63,17 @@ V                  Hold to speak when push-to-talk is enabled
 
 PLAY WITH FRIENDS
 
-Use this revision on all devices on the same trusted local network.
-One person chooses Host co-op, sets a name and selects Host new.
-Others choose Join co-op. Use the host's local IPv4 address and six-digit
-code. A suggested LAN address appears by the host's party list when available.
-If multiple adapters are active, use the host's Wi-Fi or Ethernet IPv4.
-127.0.0.1 refers to your own machine. The game uses TCP 39481. This is a
-private, unencrypted connection. Do not expose the port to the internet.
+Open Multiplayer and set a call sign. Select Private or Public, then Host
+new or Resume as host. In a private game share the 12-character code from
+your party HUD or pause menu. A new code is generated on each private host
+start. Guests can type or paste the code and press Enter. For public games,
+choose Join beside the host in the list. Rejoin is for returning hunters
+when all seats have been claimed. Refresh updates the list on demand.
+
+The game uses encrypted peer connections and automatic local discovery.
+Network addresses are visible to peers. Some firewalls and restrictive
+routers can block direct connections. There is no dedicated fallback relay.
+Keep the Lobby folder next to HushRidge.exe.
 
 Enable push-to-talk in Options. Voice range is 28 metres. Mimic replay is
 separate and opt-in. The host retains up to three recent voice packets in
@@ -86,6 +90,6 @@ Windows data lives under %LOCALAPPDATA%\NorthFork\HushRidge.
 This version uses expedition-v3.json and records-v3.json. The old files stay
 in place. A new run can overwrite your current version 3 save.
 
-This build is for keyboard and mouse. Everyone in a party needs version 3.
+This build is for keyboard and mouse. Everyone in a party needs version 3.1.
 Before release, play a full night on separate PCs and check sound, voice,
 performance and reconnects on your target hardware.

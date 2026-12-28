@@ -140,7 +140,7 @@ namespace Ridge
     }
     public class Archive
     {
-        public Run state; public Dictionary<string, int> keys = new Dictionary<string, int>(); public string code;
+        public Run state; public Dictionary<string, int> keys = new Dictionary<string, int>(); public string code, lobbySeed;
     }
     public class Speech
     {
@@ -153,6 +153,44 @@ namespace Ridge
     public class Frame
     {
         public Run run; public int id; public string fail; public Speech voice; public List<Record> board;
+        // Public hosts are untrusted. Reject malformed worlds before the
+        // simulation, HUD, audio and renderer consume indices or allocations.
+        static bool Position(Vector3 p) => p.LengthSquared() < 100000000;
+        static bool Inventory(Bag bag) => bag?.qty?.Length == (int)I.Count;
+        public bool Valid()
+        {
+            if (id < 0 || id > 4 || fail?.Length > 96) return false;
+            if (voice != null && (voice.clip == null || voice.clip.Length > 48000 ||
+                voice.clip.Length % 2 != 0 || !Position(voice.pos))) return false;
+            if (board != null && (board.Count > 40 || board.Any(r => r?.players == null ||
+                r.players.Length > 4 || r.players.Any(n => n == null || n.Length > 15) ||
+                r.date < 0 || r.date > DateTime.MaxValue.Ticks))) return false;
+            if (run == null) return true;
+            if (run.players == null || run.players.Count < 1 || run.players.Count > 4 ||
+                run.day < 1 || run.weather < 0 || run.weather > (int)Sky.Snow ||
+                !(run.clock >= 0 && run.clock <= Run.Dawn + 1) || run.spent == null) return false;
+            for (int i = 0; i < run.players.Count; i++)
+            {
+                var h = run.players[i];
+                if (h == null || h.id != i + 1 || h.held < I.None || h.held >= I.Count ||
+                    h.name == null || h.name.Length > 15 || h.message == null || h.message.Length > 512 ||
+                    h.cause == null || h.cause.Length > 128 || !Inventory(h.bag) || !Position(h.p) ||
+                    !Position(h.hand) || !Position(h.eye) || !Position(h.off) ||
+                    !(Math.Abs(h.yaw) < 100000 && Math.Abs(h.pitch) < 2)) return false;
+            }
+            return run.animals != null && run.animals.Count <= 1024 &&
+                run.animals.All(a => a != null && a.kind >= K.Buck && a.kind <= K.Wechuge && Position(a.p)) &&
+                run.structures != null && run.structures.Count <= 16384 &&
+                run.structures.All(b => b != null && (uint)b.kind < Catalog.Plans.Length && Position(b.p) &&
+                    (b.kind != B.Chest || Inventory(b.box))) &&
+                run.drops != null && run.drops.All(d => d != null && d.item >= I.None && d.item < I.Count &&
+                    d.species >= K.Buck && d.species <= K.Wechuge && Position(d.p)) &&
+                run.sounds != null && run.sounds.All(s => s != null && s.sound >= Sfx.step && s.sound <= Sfx.call && Position(s.p)) &&
+                run.tracks != null && run.tracks.All(t => t != null && Position(t.p)) &&
+                run.arrows != null && run.arrows.All(a => a != null && Position(a.tip)) &&
+                run.shards != null && run.shards.All(s => s != null && Position(s.p)) &&
+                run.timber != null && run.timber.All(t => t != null && t.tree.Tree && Position(t.tree.pos));
+        }
     }
     public class Session : IDisposable
     {
@@ -168,23 +206,8 @@ namespace Ridge
         }
         public Hunter Me => State?.Find(id);
         public int id;
-        public string code = "", error = "", address = "";
-        static string LocalAddress()
-        {
-            try
-            {
-                foreach (var ip in Dns.GetHostAddresses(Dns.GetHostName()))
-                {
-                    if (ip.AddressFamily != AddressFamily.InterNetwork || IPAddress.IsLoopback(ip))
-                        continue;
-                    var parts = ip.GetAddressBytes();
-                    if (parts[0] == 10 || parts[0] == 192 && parts[1] == 168 || parts[0] == 172 && parts[1] >= 16 && parts[1] <= 31)
-                        return ip.ToString();
-                }
-            }
-            catch (SocketException) { }
-            return "";
-        }
+        public string code = "", error = "";
+        public int BoundPort => ((IPEndPoint)server.LocalEndpoint).Port;
         public bool Remote, Serving, ranked;
         public bool IsGame => State != null;
         public bool CanResume => File.Exists(path);
@@ -225,7 +248,7 @@ namespace Ridge
                 }
                 catch { error = "Cannot read records"; }
         }
-        public void Start(string name, bool host, bool resume, int seed = 0, string room = null)
+        public void Start(string name, bool host, bool resume, int seed = 0, string room = null, bool browser = false)
         {
             if (resume)
             {
@@ -239,6 +262,7 @@ namespace Ridge
                 sim = new Simulation(seed != 0 ? seed : new Random().Next(1, 9999999));
                 save = new Archive { state = sim.s, code = room ?? new Random().Next(100000, 999999).ToString() };
             }
+            if (browser) save.code = room ?? Lobby.Invite();
             code = save.code;
             State = sim.s;
             Land = sim.land;
@@ -252,10 +276,9 @@ namespace Ridge
             }
             if (host)
             {
-                server = new TcpListener(IPAddress.Any, Port);
+                server = new TcpListener(IPAddress.Loopback, browser ? 0 : Port);
                 server.Start(6);
                 Serving = true;
-                address = LocalAddress();
                 new Thread(Accept) { IsBackground = true }.Start();
             }
             Checkpoint();
@@ -278,7 +301,7 @@ namespace Ridge
             }
             catch (Exception) { if (!quit) error = "Lobby stopped"; }
         }
-        public void Connect(string address, string pin, string name)
+        public void Connect(string address, string pin, string name, int port = Port, string hostKey = null)
         {
             Remote = true;
             code = pin;
@@ -287,7 +310,7 @@ namespace Ridge
                 try
                 {
                     var socket = new TcpClient();
-                    var wait = socket.ConnectAsync(address, Port);
+                    var wait = socket.ConnectAsync(address, port);
                     if (!wait.Wait(6000) || quit)
                     {
                         socket.Close();
@@ -304,10 +327,14 @@ namespace Ridge
                             return;
                         }
                         var msg = Codec.Decode<Frame>(text);
-                        if (msg != null)
-                            incoming.Enqueue(msg);
+                        if (msg == null || !msg.Valid()) throw new InvalidDataException("Invalid session frame");
+                        incoming.Enqueue(msg);
                     });
-                    client.Write(Pack(new Request { protocol = 3, who = Clean(name), key = Identity, code = pin }));
+                    string token = Identity;
+                    if (hostKey != null)
+                        using (var mac = new System.Security.Cryptography.HMACSHA256(Encoding.UTF8.GetBytes(Identity)))
+                            token = BitConverter.ToString(mac.ComputeHash(Encoding.ASCII.GetBytes(hostKey)), 0, 16).Replace("-", "");
+                    client.Write(Pack(new Request { protocol = 3, who = Clean(name), key = token, code = pin }));
                 }
                 catch (Exception) { error = "Cannot reach that host"; }
             })
@@ -595,7 +622,10 @@ namespace Ridge
                         audio?.Invoke(f.voice);
                 }
                 if (latest != null)
+                {
+                    if (latest.Find(id) == null) { error = "Invalid party roster"; return; }
                     ReceiveWorld(latest);
+                }
                 if (Me != null && c != null)
                 {
                     if ((sendIn -= dt) <= 0 || c.action != Act.None)

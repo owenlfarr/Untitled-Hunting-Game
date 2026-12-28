@@ -1,6 +1,6 @@
-# Hush Ridge • Windows release candidate 3
+# Hush Ridge • Windows 3.1
 
-All party members need version 3. This revision starts a separate world and keeps previous saves untouched. The Windows download runs the same game logic in a standalone .NET desktop client. Use this project for Unity editing, PCVR or Quest builds.
+All party members need version 3.1. Version 3 expedition saves can be resumed. The Windows download runs the same game logic in a standalone .NET desktop client. Use this project for Unity editing, PCVR or Quest builds.
 
 This folder is the Unity project. You can recognize the root by the three folders named Assets, Packages and ProjectSettings. The game generates the forest, camera, interface and visible characters in Play mode. An empty-looking Scene view before pressing Play is expected.
 
@@ -21,7 +21,7 @@ Campfire requires 3 timber and 2 stone. Workbench requires 5 timber and 2 stone.
 
 Look at the chest beside the tent north of spawn and press E. Select a supply and take one. Switch to Backpack while near the chest to store something. Face the paper on the floor to read it. Orange trail flags mark more caches. Look for the chapel northeast, the lookout northwest, the old graves southeast and the relay southwest of camp.
 
-Feed the fire for warmth. The third nearby roof and larger spans require scavenged scrap. A roof near the fire gives the crew a healing area. Walls slow attackers, stakes hurt them and a door leaves a usable entrance.
+Feed the fire for warmth. Aim up to place a floor across the top of your walls. Leave the ramp opening clear. A roof near the fire gives the crew a healing area. Walls slow attackers, stakes hurt them and a door leaves a usable entrance.
 
 Equip a bow with 3 or from the pack. Hold the left mouse button to draw and release to fire. Harvest with E. Use E at a lit fire to roast meat or boil creek water. The creek winds west of spawn. The map shows a local area with north at the top.
 
@@ -53,11 +53,13 @@ The new threats first appear on nights 2, 4, 6 and 10. El Silbon throws his voic
 | V | Push to talk when enabled |
 | Esc | Back or pause. A multiplayer session continues in menus. |
 
-## Co-op on a trusted local network
+## Multiplayer on Windows
 
-On the first computer, click Host co-op, set your call sign and select Host new or Resume as host. The game shows the invite code and a local IPv4 address when it can find one. With multiple network adapters, check the address on the adapter you are using. On each other computer select Join co-op. Enter your own call sign, the host computer's LAN IPv4 address and that code. Use a separate local profile on each machine. On Windows, ipconfig shows the LAN address. The default 127.0.0.1 only refers to the same computer. The port is TCP 39481. The host must stay connected. Rejoin with the same device profile for the reserved seat.
+Open **Multiplayer** and choose a call sign. Choose **Private** or **Public**, then **Host new** or **Resume as host**. Private is the default. Each private start generates a new 12-character invite on the HUD and pause screen. Friends can type or paste it. Public rooms appear with the host, day, player count and connection time. Join directly from the list. Keep the same local profile to reclaim a reserved seat. The host must stay connected.
 
-There is no public relay, account service or hosted leaderboard. Solo and hosted games write local records. A session on the dedicated server uses standings from that server. Friends are filtered by comma-separated display names without identity verification. Treat names and codes as convenience features. This development transport has no encryption and is meant for trusted private networks. Never expose this build to the public internet.
+The Windows package bundles a Node.js helper for HyperDHT discovery, NAT traversal and encrypted peer connections. Same-network discovery works without internet access. Public listings require a live response from the host. Private rooms use a separate lookup and verify the code over each encrypted connection. Peers can see each other's network addresses. Display names are unverified. Restrictive NAT or firewalls can prevent direct connections. There is no hosted fallback relay. Solo and hosted scores stay local. For a dedicated server run `HushRidge.exe --server PUBLIC` or omit PUBLIC for a private invite.
+
+From source, install .NET 8 and Node.js 24, then run `npm ci --prefix Lobby --ignore-scripts` before launching the desktop client. The lobby helper targets desktop and is bundled with the standalone Windows game. It is not packaged for Quest.
 
 Options contains separate switches for push-to-talk, incoming voice mute and mimic replay. Mic and replay are opt-in. The host relays nearby speech. With replay enabled, the host keeps up to three recent packets from that speaker in session memory. Turning replay off clears the host buffer for that player. Disconnect also clears it. Other participants can hear and potentially capture transmitted speech.
 

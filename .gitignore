@@ -13,3 +13,4 @@
 *.apk
 *.aab
 .DS_Store
+/Lobby/node_modules/

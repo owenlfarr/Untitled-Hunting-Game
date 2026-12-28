@@ -1,10 +1,10 @@
 # Verification
 
-## Windows x64 candidate 3
+## Windows x64 3.1
 
-The self-contained Windows ZIP was extracted and the packaged executable ran all 216 checks. See Tests/verified.txt for the captured output. Five additional runs of --network-test passed after correcting the join order. The networking checks use real TCP connections on one Windows machine. They cover a host with two guests crossing dusk and dawn, a night arrival, guest movement beneath a raised deck, a four-person party, a rejected extra guest, ownership, reconnect, synthetic voice and pose data, revival and a wipe.
+The desktop suite passed 234 checks. The separate lobby suites exercise a host and two clients via LAN and the live HyperDHT network using a random test group. They check public join, night arrival, daybreak, reserved seats, reconnect, private resume, wrong-code rejection and host shutdown. The game instances run on one Windows PC. The networking checks use real TCP connections on one Windows machine. They cover a host with two guests crossing dusk and dawn, a night arrival, guest movement beneath a raised deck, a four-person party, a rejected extra guest, ownership, reconnect, synthetic voice and pose data, revival and a wipe.
 
-The fixed-step test runs a 780-second cycle with replenished supplies and health. The night 10 profile times simulation and CPU render submission with a dummy draw callback. Neither measures player difficulty or GPU frame rate. The Windows --review run rendered 46 staged frames including a moving camera, new tools, the cave and night encounters. The exact reported texture issue needs confirmation on the affected PC.
+The fixed-step test runs a 780-second cycle with replenished supplies and health. The night 10 profile times simulation and CPU render submission with a dummy draw callback. Neither measures player difficulty or GPU frame rate. The Windows --review run rendered 49 staged frames including a moving camera, new tools, the cave and night encounters. The exact reported texture issue needs confirmation on the affected PC.
 
 The runtime C# compiled against local Unity 6000.0.32f1 reference assemblies. The compiler emitted CS1701 about the Newtonsoft.Json reference to .NET Standard 2.0 versus the 2.1 reference set. No Unity Editor import, headset run or Unity shader compilation was performed. The standalone Windows client uses its own renderer.
 
@@ -12,7 +12,11 @@ Before public distribution, check one uninterrupted co-op night on separate PCs,
 
 ## Repeat the desktop checks
 
-Install the .NET 8 SDK. Run from the project root.
+Install the .NET 8 SDK and Node.js 24. Run from the project root.
+
+    npm ci --prefix Lobby --ignore-scripts
+    dotnet run --project Desktop -- --lobby-test
+    dotnet run --project Desktop -- --internet-test
 
     dotnet run --project Desktop -- --test
     dotnet run --project Desktop -- --network-test
@@ -21,6 +25,7 @@ Install the .NET 8 SDK. Run from the project root.
 Use the following command to build a Windows folder.
 
     dotnet publish Desktop/HushRidge.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -o Builds/Companion
+    node Lobby/package.cjs Builds/Companion
 
 The desktop renderer uses raylib-cs. Keep Print.png, the shaders and all WAV files next to the executable. Optional diagnostics include --review for automated screenshots, --film followed by an empty output directory for the staged sequence, and --models followed by a new directory for rest-pose exports.
 

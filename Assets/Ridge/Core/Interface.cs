@@ -99,9 +99,9 @@ namespace Ridge
                     Connect();
                     break;
                 case Page.Wait:
-                    Panel("Contacting host ...");
-                    if (page != Page.Wait)
-                        Leave();
+                    Panel(session.Remote ? "Joining expedition..." : "Finding host...");
+                    if (page != Page.Wait) ReturnToBrowser();
+                    else Text("Back to cancel", 214, 201, 21, Ghost);
                     break;
                 case Page.Records:
                     Records();
@@ -133,7 +133,7 @@ namespace Ridge
             Text("APPALACHIAN  /  SURVIVAL HORROR", 129, 59, 19, Paper);
             Quad(67, 110, 355, 106, 0, 320, 600, 181, Paper);
             Quad(67, 216, 355, 106, 0, 503, 600, 181, 0xef7943);
-            string[] list = session.CanResume ? new[] { "Continue", "New solo run", "Host co-op", "Join co-op", "Records", "Options", "Field guide" } : new[] { "New solo run", "Host co-op", "Join co-op", "Records", "Options", "Field guide" };
+            string[] list = session.CanResume ? new[] { "Continue", "New solo run", "Multiplayer", "Records", "Options", "Field guide" } : new[] { "New solo run", "Multiplayer", "Records", "Options", "Field guide" };
             float y = 350;
             for (int i = 0; i < list.Length; i++, y += 42)
             {
@@ -160,15 +160,8 @@ namespace Ridge
                             else
                                 Start(false);
                             break;
-                        case "Host co-op":
-                            page = Page.Join;
-                            field = 0;
-                            status = "Set your call sign, then host a run";
-                            break;
-                        case "Join co-op":
-                            page = Page.Join;
-                            field = 1;
-                            status = "";
+                        case "Multiplayer":
+                            ReturnToBrowser();
                             break;
                         case "Records":
                             Open(Page.Records);
@@ -257,11 +250,11 @@ namespace Ridge
             if (session.Serving || session.Remote)
             {
                 Rect(980, 24, 266, 41 + S.players.Count * 26, Dark, 191);
-                Text("PARTY    /    " + session.code, 999, 32, 19, Amber);
-                if (session.Serving && session.address != "")
+                Text("PARTY  /  " + RoomLabel, 999, 32, 18, Amber);
+                if (session.Serving && lobby != null)
                 {
                     Rect(980, 65 + S.players.Count * 26, 266, 30, Dark, 191);
-                    Text("LAN  " + session.address, 999, 67 + S.players.Count * 26, 17, Sea);
+                    Text(lobby.status, 999, 67 + S.players.Count * 26, 17, Sea);
                 }
                 int j = 0;
                 foreach (var player in S.players)
@@ -398,7 +391,7 @@ namespace Ridge
             Text("East " + (int)Self.p.X + "   North " + (int)Self.p.Z, 679, 221, 20);
             Text("Wind   " + ((int)(S.wind * 180 / PI)) + " deg", 679, 252, 20);
             if (session.Serving || session.Remote)
-                Text("Invite   " + session.code, 679, 303, 24, Sea);
+                Text(session.code == Lobby.Public ? "Public lobby" : "Invite   " + RoomLabel, 679, 303, 24, Sea);
             Text("Dawns survived   " + (S.day - 1), 679, 386, 22);
         }
         void Edit(string name, ref string value, int idx, float y, int max)
@@ -415,33 +408,6 @@ namespace Ridge
                         value += ch;
             }
         }
-        void Connect()
-        {
-            Panel("Private co-op");
-            Edit("Call sign", ref settings.name, 0, 168, 15);
-            Edit("Host address", ref settings.host, 1, 224, 54);
-            Edit("Invite code", ref settings.invite, 2, 280, 12);
-            if (vr)
-                Keyboard(345);
-            else
-            {
-                Text("Use the host's local network address and six-digit code.", 213, 360, 21);
-                Text("A new run replaces the save on this device.", 213, 398, 19, Ghost);
-            }
-            if (Button("JOIN", 212, 536, 225, 51, true) || k.accept)
-                Join();
-            if (Button("HOST NEW", 457, 536, 236, 51))
-            {
-                replaceAsHost = true;
-                if (session.CanResume)
-                    page = Page.Confirm;
-                else
-                    Start(true);
-            }
-            if (session.CanResume && Button("RESUME AS HOST", 714, 536, 345, 51))
-                Start(true, true);
-            Text(status == "" ? "Up to four players   /   TCP 39481" : status, 212, 610, 19, Amber);
-        }
         void Keyboard(float y)
         {
             string chars = "1234567890.QWERTYUIOPASDFGHJKLZXCVBNM-_";
@@ -449,24 +415,20 @@ namespace Ridge
                 if (Button("" + chars[i], 211 + i % 14 * 60, y + i / 14 * 44, 56, 40))
                 {
                     char a = chars[i];
-                    if (field == 1 && settings.host.Length < 54)
-                        settings.host += a;
                     if (field == 0 && settings.name.Length < 15)
                         settings.name += a;
-                    if (field == 2 && settings.invite.Length < 12)
-                        settings.invite += a;
+                    if (field == 2 && invite.Length < 12)
+                        invite = Lobby.Normalize(invite + a);
                 }
             if (Button("DELETE", 893, y + 88, 156, 40))
             {
-                string v = field == 0 ? settings.name : field == 1 ? settings.host : settings.invite;
+                string v = field == 0 ? settings.name : invite;
                 if (v.Length > 0)
                     v = v.Substring(0, v.Length - 1);
                 if (field == 0)
                     settings.name = v;
-                if (field == 1)
-                    settings.host = v;
                 if (field == 2)
-                    settings.invite = v;
+                    invite = v;
             }
         }
         void Records()

@@ -56,6 +56,7 @@ namespace Ridge
             for (int ch = GetCharPressed(); ch > 0; ch = GetCharPressed())
                 if (ch < 127)
                     k.typed += (char)ch;
+            if (game.page == Page.Join && k.duck && Tap(Key.V)) k.typed = GetClipboardText_() ?? "";
             if (Tap(Key.F11))
                 ToggleFullscreen();
             return k;
@@ -63,8 +64,12 @@ namespace Ridge
         static void Server(string root, string code)
         {
             using var s = new Session(root, true);
-            s.Start("Server", true, s.CanResume, 0, code);
-            Console.WriteLine("Hush Ridge | TCP " + Session.Port + " | invite " + s.code);
+            using var lobby = new Lobby();
+            if (code != null && code != Lobby.Public && Lobby.Normalize(code).Length != 12)
+                throw new ArgumentException("Use PUBLIC, a 12-character invite, or omit to generate a fresh private code.");
+            s.Start("Server", true, s.CanResume, 0, code == Lobby.Public || code == null ? code : Lobby.Normalize(code), true);
+            lobby.Host(s);
+            Console.WriteLine("Hush Ridge | " + Lobby.Format(s.code));
             bool stop = false;
             Console.CancelKeyPress += (o, e) => { e.Cancel = true; stop = true; };
             Stopwatch clock = Stopwatch.StartNew();
@@ -72,6 +77,9 @@ namespace Ridge
             {
                 float dt = (float)clock.Elapsed.TotalSeconds;
                 clock.Restart();
+                lobby.Poll();
+                if (lobby.failed) throw new IOException("Lobby service stopped");
+                lobby.Publish(s);
                 s.Update(dt, null);
                 Thread.Sleep(8);
             }
@@ -84,6 +92,11 @@ namespace Ridge
         public static void Main(string[] args)
         {
             var root = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "NorthFork", "HushRidge");
+            if (args.Length > 0 && (args[0] == "--lobby-test" || args[0] == "--internet-test"))
+            {
+                Checks.LobbyChecks(args[0] == "--internet-test");
+                return;
+            }
             if (args.Length > 0 && args[0] == "--network-test")
             {
                 Checks.ConnectionChecks();
@@ -130,7 +143,7 @@ namespace Ridge
             int frame = 0;
             while (!game.exit && !WindowShouldClose())
             {
-                if (review && frame > 45)
+                if (review && frame > 48)
                     break;
                 Keys k = review ? Review(game, frame) : Input(game);
                 float dt = review ? .035f : GetFrameTime();
@@ -173,6 +186,23 @@ namespace Ridge
         static Keys Review(Game g, int frame)
         {
             var k = new Keys();
+            if (frame >= 46)
+            {
+                if (frame == 46)
+                {
+                    Environment.SetEnvironmentVariable("HUSH_TRANSPORT", "lan");
+                    Environment.SetEnvironmentVariable("HUSH_TEST_GROUP", Guid.NewGuid().ToString("N"));
+                    g.ReturnToBrowser();
+                }
+                else if (frame == 47)
+                {
+                    g.publicHost = true;
+                    g.lobby.rooms.Add(new Lobby.Event { name = "Pine", used = 2, online = 2, day = 7, ms = 54 });
+                    g.lobby.rooms.Add(new Lobby.Event { name = "Spruce", used = 4, online = 4, day = 5, lan = true });
+                    g.lobby.rooms.Add(new Lobby.Event { name = "Blackwater", used = 4, online = 3, day = 16, ms = 126 });
+                }
+                return k;
+            }
             if (frame == 1)
             {
                 g.Start(false, false, 7524);

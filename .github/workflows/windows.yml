@@ -16,11 +16,19 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '8.0.x'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Install locked lobby dependencies
+        run: npm ci --prefix Lobby --ignore-scripts --os=win32 --cpu=x64 --no-fund
+      - name: Test LAN discovery, joining and privacy
+        run: dotnet run --project Desktop -c Release -- --lobby-test
       - name: Run gameplay and network checks
         run: dotnet run --project Desktop -c Release -- --test
       - name: Build standalone Windows x64 client
         run: |
           dotnet publish Desktop/HushRidge.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -p:DebugType=None -o dist
+          node Lobby/package.cjs dist
           cp -r Licenses Desktop/Start-here.txt dist/
           for f in HushRidge.exe Print.png Film.fs Woods.fs Woods.vs grove.wav hollow.wav; do test -s "dist/$f"; done
       - uses: actions/upload-artifact@v4
