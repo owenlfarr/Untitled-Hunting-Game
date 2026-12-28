@@ -415,6 +415,8 @@ namespace Ridge
             Text("Wind   " + ((int)(S.wind * 180 / PI)) + " deg", 679, 252, 20);
             if (session.Serving || session.Remote)
                 Text(session.code == Lobby.Public ? "Public lobby" : "Invite   " + RoomLabel, 679, 303, 24, Sea);
+            if (session.Serving && lobby != null)
+                Text(lobby.status,679,340,20,lobby.failed ? Red : lobby.listed ? Sea : Amber);
             if (Button("Monster book", 679, 485, 330))
             {
                 leaf = Almanac.Region(Self.p)*3;

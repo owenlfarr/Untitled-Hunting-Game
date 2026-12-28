@@ -61,7 +61,9 @@ public final class LobbyService extends Service {
         } catch (RuntimeException ex) { Log.w(TAG, "LAN multicast unavailable", ex); }
         new Thread(null, () -> {
             try {
-                File base = new File(getCacheDir(), "ridge-worker");
+                // Avoid loading stale files from an older dependency tree on an in-place APK update.
+                long build = getPackageManager().getPackageInfo(getPackageName(),0).getLongVersionCode();
+                File base = new File(getCacheDir(), "ridge-worker-" + build);
                 unpack(base);
                 System.loadLibrary("ridge");
                 int result = runNode(new File(base,"quest.cjs").getPath(), token, port,

@@ -279,6 +279,7 @@ createInterface({ input }).on('line', line => {
   if (authorize) {
     if (line !== authorize) return stop()
     authorize = null
+    send('ready')
     return
   }
   let cmd

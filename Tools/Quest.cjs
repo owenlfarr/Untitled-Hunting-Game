@@ -73,7 +73,12 @@ function stage(project, work, tools) {
   const clang = join(ndk,'bin/clang'+exe)
   ensure(fs.existsSync(clang),'Missing NDK compiler at '+clang)
   const lobby = join(project,'Lobby')
-  const modules = join(lobby,'node_modules')
+  // Keep the PC dependency tree intact. Node Mobile 18 only supports Node-API 9.
+  const mobileDeps = mkdir(join(work,'QuestDeps'))
+  for (const file of ['package.json','package-lock.json'])
+    fs.copyFileSync(join(lobby,'QuestDeps',file),join(mobileDeps,file))
+  npm(['ci','--omit=optional','--ignore-scripts','--no-audit','--no-fund'],mobileDeps)
+  const modules = join(mobileDeps,'node_modules')
   console.log('Preparing the Quest lobby and testing its desktop connection...')
   npm(['ci','--omit=optional','--ignore-scripts','--no-audit','--no-fund'],lobby)
   run(process.execPath,['Tests/quest-lobby.cjs'],project)
@@ -82,7 +87,8 @@ function stage(project, work, tools) {
     npm(['pack','nodejs-mobile-react-native@18.20.4','--ignore-scripts','--silent'],work)
   ensure(hash(tarball,'sha512','base64')===integrity,'Unexpected mobile runtime package')
   const nodeLib='package/android/libnode/bin/arm64-v8a/libnode.so'
-  run('tar',['-xzf',mobile,nodeLib],work)
+  const header='package/android/libnode/include/node/node_version.h'
+  run('tar',['-xzf',mobile,nodeLib,header],work)
   const aar = mkdir(join(work,'android'))
   const arm = mkdir(join(aar,'jni/arm64-v8a'))
   const bundle = mkdir(join(work,'bundle'))
@@ -98,14 +104,14 @@ function stage(project, work, tools) {
     fs.copyFileSync(join(modules,mod,'prebuilds/android-arm64',mod+'.node'),join(arm,lib))
   }
   for (const file of list(arm)) arm64(join(arm,file))
-  require('../Lobby/quest-android.cjs')(work,tools.sdk,tools.jdk)
+  require(join(lobby,'quest-android.cjs'))(work,tools.sdk,tools.jdk,join(ndk,'bin'),join(work,header))
   archive(bundle,join(aar,'assets/ridge-worker.zip'),tools.jdk)
   archive(aar,join(project,'Assets/Plugins/Android/RidgeQuest.aar'),tools.jdk)
   console.log('Quest lobby staged for ARM64.')
 }
 function checkPackage(badging, names, xml) {
   const line = badging.split(/\r?\n/).find(x=>x.startsWith("package: ")) || ''
-  ensure(line.includes("name='com.northfork.hushridge'") && line.includes("versionCode='8'") &&
+  ensure(line.includes("name='com.northfork.hushridge'") && line.includes("versionCode='9'") &&
     line.includes("versionName='"+version+"'"),'Unexpected application ID or version: '+line)
   ensure(badging.includes("android.permission.INTERNET"), 'Missing Internet permission')
   ensure(/^targetSdkVersion:'34'$/m.test(badging), 'Quest must target SDK 34')

@@ -10,14 +10,23 @@ const { randomBytes } = require('node:crypto')
 const { setTimeout: delay } = require('node:timers/promises')
 const path = require('node:path')
 const token = randomBytes(16).toString('hex')
-const env = { ...process.env, HUSH_TRANSPORT: 'lan', HUSH_TEST_GROUP: token }
+const internet = process.argv.includes('--internet')
+const env = { ...process.env, HUSH_TRANSPORT: internet ? 'dht' : 'lan', HUSH_TEST_GROUP: token }
+const source = path.join(__dirname,'../Lobby')
+const mobile = process.env.HUSH_QUEST_BUNDLE || source
+const pc = process.env.HUSH_PC_LOBBY || source
 const address = '127.0.0.1'
-const game = net.createServer(socket => socket.pipe(socket))
+const game = net.createServer(socket => {
+  socket.on('error',err=>{ if(err.code!=='ECONNRESET') throw err })
+  socket.pipe(socket)
+})
 const children = []
 const sockets = []
 
 function launch (file, ...args) {
-  const child = spawn(process.execPath, [path.join(__dirname, '../Lobby', file), ...args], {
+  const quest = file === 'quest.cjs'
+  const node = (quest ? process.env.HUSH_QUEST_NODE : process.env.HUSH_PC_NODE) || process.execPath
+  const child = spawn(node, [path.join(quest ? mobile : pc, file), ...args], {
     env, windowsHide: true, stdio: ['pipe', 'pipe', 'inherit']
   })
   children.push(child)
@@ -64,36 +73,65 @@ async function check () {
   game.listen(0, address)
   await once(game, 'listening')
   launch('quest.cjs', token, String(port))
-  const first = await connect(port)
-  first.write(token + '\n')
-  const host = control(first, first)
-  host.send({ type: 'host', port: game.address().port, seed: randomBytes(32).toString('hex'),
-    code: 'PUBLIC', info: { name: 'Mountain', day: 9, online: 1, used: 1 } })
-  await host.wait('lan')
-  const desktop = launch('lobby.cjs')
-  const guest = control(desktop.stdout, desktop.stdin)
-  guest.send({ type: 'browse' })
-  const room = await guest.wait('room')
-  assert.equal(room.name, 'Mountain')
-  guest.send({ type: 'join', id: room.id, code: 'PUBLIC' })
-  const proxy = await guest.wait('connect')
-  const stream = await connect(proxy.port)
-  const echo = once(stream, 'data')
-  stream.write('ridge')
-  assert.equal((await echo)[0].toString(), 'ridge')
-  console.log('PASS  desktop finds and joins mobile JS host, game data round trip')
-  stream.destroy()
-  desktop.stdin.end()
-  first.destroy()
-  const second = await connect(port)
-  second.write(token + '\n')
-  const resumed = control(second, second)
-  resumed.send({ type: 'host', port: game.address().port, seed: randomBytes(32).toString('hex'),
-    code: 'ABCDEFGH2345', info: { name: 'Snow', day: 10, online: 1, used: 2 } })
-  await resumed.wait('lan')
-  console.log('PASS  same worker opens a new private session after disconnect')
+  async function mobileControl () {
+    const socket = await connect(port)
+    socket.write(token+'\n')
+    const client = control(socket,socket)
+    await client.wait('ready')
+    return { ...client, close:()=>socket.destroy() }
+  }
+  function desktopControl () {
+    const desktop = launch('lobby.cjs')
+    return { ...control(desktop.stdout, desktop.stdin), close:()=>desktop.stdin.end() }
+  }
+  async function exchange (mobileHosts, code, name) {
+    const headset = await mobileControl()
+    const windows = desktopControl()
+    const [host, guest] = mobileHosts ? [headset,windows] : [windows,headset]
+    host.send({type:'browse'})
+    host.send({type:'host',port:game.address().port,seed:randomBytes(32).toString('hex'),
+      code,info:{name,day:9,online:1,used:1}})
+    await host.wait(internet ? 'online' : 'lan')
+    guest.send({type:'browse'})
+    let id = null
+    if (code === 'PUBLIC') {
+      const room = await guest.wait('room')
+      assert.equal(room.name,name)
+      assert.equal(room.online,1)
+      assert.equal(room.lan,!internet)
+      id = room.id
+    }
+    guest.send({type:'join',code,id})
+    const proxy = await guest.wait('connect')
+    const stream = await connect(proxy.port)
+    const payload = randomBytes(16384)
+    const echo = new Promise((resolve,reject)=>{
+      let size=0
+      const parts=[]
+      stream.on('data',bytes=>{
+        parts.push(bytes)
+        size+=bytes.length
+        if (size>=payload.length) resolve(Buffer.concat(parts))
+      })
+      stream.once('error',reject)
+      stream.once('end',()=>reject(Error('Disconnected during game data transfer')))
+    })
+    stream.write(payload)
+    assert.deepEqual(await echo,payload)
+    stream.end()
+    await once(stream,'close')
+    guest.close()
+    host.close()
+    console.log('PASS',env.HUSH_TRANSPORT,mobileHosts?'Quest host / PC guest':'PC host / Quest guest',
+      code==='PUBLIC'?'public listing':'private code','and binary round trip')
+    await delay(300)
+  }
+  await exchange(false,'PUBLIC','Oak')
+  await exchange(true,'ABCDEFGH2345','Snow')
+  await exchange(true,'PUBLIC','Mountain')
+  await exchange(false,'MNPQRSTU6789','Maple')
 }
-const timer = setTimeout(() => { throw Error('Mobile lobby test timeout') }, 30000)
+const timer = setTimeout(() => { throw Error('Mobile lobby test timeout') }, internet ? 150000 : 30000)
 check().catch(error => { console.error(error); process.exitCode = 1 }).finally(() => {
   clearTimeout(timer)
   for (const socket of sockets) socket.destroy()

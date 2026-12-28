@@ -4,7 +4,30 @@ const path = require('node:path')
 const { execFileSync } = require('node:child_process')
 const { join } = path
 
-function compile (work, sdk, jdk) {
+// Check the actual ARM64 add-ons against the headers shipped with the mobile
+// runtime. An incompatible node-api registration can abort before JS can catch it.
+function checkApi (header, disassembly, name) {
+  const supported = header.match(/^#define\s+NAPI_VERSION\s+(\d+)\b/m)
+  const required = disassembly.match(/\bmov\s+w0,\s*#(0x[\da-f]+|\d+)/i)
+  if (!supported || !required) throw Error('Could not verify Node-API for ' + name)
+  if (Number(required[1]) > Number(supported[1])) {
+    throw Error(name + ' requires Node-API ' + required[1] + ', Quest supports ' + supported[1])
+  }
+  return Number(required[1])
+}
+
+function checkAddons (arm, ndkBin, headerFile) {
+  const dump = join(ndkBin, process.platform === 'win32' ? 'llvm-objdump.exe' : 'llvm-objdump')
+  const header = fs.readFileSync(headerFile,'utf8')
+  for (const name of ['libudxridge.so','libsodiumridge.so']) {
+    const output = execFileSync(dump,['-d','--disassemble-symbols=node_api_module_get_api_version_v1',join(arm,name)],
+      {encoding:'utf8',windowsHide:true})
+    console.log(name + ' verified at Node-API ' + checkApi(header,output,name))
+  }
+}
+
+function compile (work, sdk, jdk, ndkBin, headerFile) {
+  checkAddons(join(work,'android/jni/arm64-v8a'), ndkBin, headerFile)
   const aar = join(work, 'android')
   const classes = join(work, 'service-classes')
   const versions = fs.readdirSync(join(sdk, 'platforms')).filter(n => /^android-\d+$/.test(n) && +n.slice(8) >= 34)
@@ -29,4 +52,6 @@ function compile (work, sdk, jdk) {
   }
 }
 module.exports = compile
+module.exports.checkApi = checkApi
+module.exports.checkAddons = checkAddons
 if (require.main === module) compile(...process.argv.slice(2))

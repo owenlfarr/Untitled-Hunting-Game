@@ -70,7 +70,14 @@ namespace Ridge
         {
             Panel("Multiplayer");
             if (page != Page.Join) return;
-            Text(lobby?.status ?? "Offline", 693, 94, 20, lobby?.listed == true ? Sea : Ghost);
+            if (lobby == null || lobby.failed || !lobby.ready)
+            {
+                bool failed = lobby == null || lobby.failed;
+                Text(failed ? "Multiplayer could not start" : "Starting multiplayer...",212,225,27,failed ? Red : Amber);
+                if (failed && Button("RETRY",212,314,273,62,true,26)) ReturnToBrowser();
+                return;
+            }
+            Text(lobby.status, 693, 94, 20, lobby.listed ? Sea : Ghost);
             Text("CALL SIGN", 213, 171, 19, Ghost);
             if (Button(settings.name + (field == 0 ? "_" : ""), 334, 158, 296, 43, field == 0, 20))
             {

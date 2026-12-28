@@ -109,7 +109,7 @@ namespace Ridge
             {
                 if (session.IsGame || session.Remote)
                     Fresh();
-                if (host && !OpenLobby()) { page = Page.Join; return; }
+                if (host && (!OpenLobby() || !lobby.ready)) { page = Page.Join; return; }
                 session.Start(settings.name, host, resume, seed, host && publicHost ? Lobby.Public : null, host);
                 if (host) lobby.Host(session);
                 yaw = Self.yaw;
@@ -268,7 +268,7 @@ namespace Ridge
             voiceDown = settings.voice && Live && k.ptt && Captured;
             var prior = page;
             Layout();
-            if (page == Page.Title || page == Page.Confirm || (Live && S.ended)) CloseLobby();
+            if (page == Page.Title || page == Page.Confirm && !replaceAsHost || (Live && S.ended)) CloseLobby();
             if (session.Remote || Live)
             {
                 if (prior != Page.Play)

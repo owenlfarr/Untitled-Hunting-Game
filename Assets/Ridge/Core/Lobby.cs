@@ -31,6 +31,7 @@ namespace Ridge
         public readonly List<Event> rooms = new List<Event>();
         public string status = "Finding lobbies...";
         public bool failed, listed;
+        public bool ready { get; private set; }
         bool local, localFailed, online, offline;
         int lastDay, lastCount = -1, lastOnline = -1;
         readonly Stopwatch timer = Stopwatch.StartNew();
@@ -39,6 +40,7 @@ namespace Ridge
         public Lobby()
         {
 #if UNITY_ANDROID && !UNITY_EDITOR
+            status = "Starting multiplayer";
             worker = new QuestLobby(events);
 #else
             string folder = Path.Combine(AppContext.BaseDirectory, "Lobby");
@@ -75,6 +77,7 @@ namespace Ridge
             };
             worker.ErrorDataReceived += (s, line) => { if (line.Data != null) Debug.WriteLine(line.Data); };
             worker.Start();
+            ready = true;
             worker.BeginOutputReadLine();
             worker.BeginErrorReadLine();
 #endif
@@ -117,6 +120,9 @@ namespace Ridge
         }
         public void Host(Session s)
         {
+            // Discovery can finish before the host has announced its own room.
+            online = offline = listed = false;
+            status = "Opening lobby";
             // Persist only on the host so a returning hunter can reclaim
             // their seat even after a new invite is issued.
             if (s.save.lobbySeed == null)
@@ -140,6 +146,7 @@ namespace Ridge
             {
                 switch (e.type)
                 {
+                    case "ready": ready = true; break;
                     case "online": online = listed = true; offline = false; break;
                     case "offline": offline = true; online = listed = false; break;
                     case "lan": local = true; break;
@@ -153,7 +160,7 @@ namespace Ridge
                         break;
                 }
             }
-            status = failed ? "Lobby service stopped" : online ? "Online" :
+            status = failed ? "Lobby service stopped" : !ready ? "Starting multiplayer" : online ? "Online" :
                 offline || time > 15000 ? (localFailed && !local ? "Network unavailable" : "Local network only") :
                 local ? "LAN ready / connecting" : "Finding lobbies...";
             return null;
