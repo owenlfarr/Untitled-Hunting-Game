@@ -24,6 +24,7 @@ namespace Ridge
                 ReleaseScenarios();
                 FieldChecks();
                 ExpeditionChecks(root);
+                QuestChecks(root);
                 RidgeUpdateChecks(root);
                 Expect(!new Frame { run = new Run { players = null } }.Valid(), "reject invalid public lobby roster");
                 Expect(!new Frame { voice = new Speech { clip = new byte[48001] } }.Valid(), "reject oversized inbound voice");

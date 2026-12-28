@@ -27,8 +27,17 @@ namespace Ridge
         }
         public Simulation(int seed) : this(new Run { seed = seed })
         {
-            for (int i = 0; i < 3; i++)
-                Wild(Vector3.Zero);
+            // A real, huntable animal on clear ground ahead of the starting trail.
+            // Use the same population cap and safety distance as free roaming wildlife.
+            var start = land.Point(0,0) + Up * 1.6f;
+            for (int i=0;i<32;i++)
+            {
+                var p = land.Ground(Dir((i%2==0 ? 1 : -1)*(.04f+.025f*i))*(32+Rand(seed,i,817)*10));
+                if (p.Y < .3f || !Clear(p) || !Visible(start,p+Up*1.12f)) continue;
+                AddAnimal(seed%3==0 ? K.Elk : K.Buck,p,PI*.5f);
+                break;
+            }
+            for (int i=0;i<10 && s.animals.Count<3;i++) Wild(Vector3.Zero);
         }
         float R() => Rand(s.serial++, s.seed, 32357);
         public Hunter Join(string name, int resume = 0)
@@ -929,7 +938,9 @@ namespace Ridge
             if (melee && hit != null && !Visible(eye, hit.p+Up*(hit.Lift+hit.Height*.63f))) hit=null;
             if (melee && hit == null && Catalog.Axe(item))
             {
-                if (s.Target(h) != null)
+                // VR melee comes from controller velocity, including ordinary arm motion.
+                // An explicit salvage action is the only way to remove a piece in VR.
+                if (!i.vr && !h.vr && s.Target(h) != null)
                 {
                     Do(h, new Controls { action = Act.Salvage });
                     return;

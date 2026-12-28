@@ -14,7 +14,7 @@ namespace Ridge
     public class Prefs
     {
         public string name = "Ranger", friends = "";
-        public float sound = .75f, sensitivity = 1, height = 0;
+        public float sound = .75f, sensitivity = 1, height = 0, handPitch;
         public bool blur = true;
         public int pinSeed, pinIndex;
         public Vector3[] pins = new Vector3[3];
@@ -25,7 +25,7 @@ namespace Ridge
     {
         public float x, y, mx, my, dx, dy, wheel;
         public bool click, right, held, shift, duck, tab, craft, build, interact, light, reload, back, accept, cancel, attackUp,
-            repair, upgrade, salvage, jump, prev, next, ptt, del, useWater, useFood, heal, vr, drop, menu, grip, openPack, map;
+            repair, upgrade, salvage, jump, prev, next, ptt, del, useWater, useFood, heal, vr, drop, menu, grip, openPack, map, watch;
         public int number, fingers, supportCurl; public float climb;
         public string typed = "";
         public float yaw, tilt, aimYaw, aimTilt, draw, squeeze, auxSqueeze;
@@ -41,6 +41,7 @@ namespace Ridge
         public Simulation backdrop;
         public readonly View view = new View();
         public readonly List<Print> ui = new List<Print>();
+        public Vector3? renderBase;
         public bool exit, zoom, vr, voiceDown, replaceAsHost;
         public int plan = -1, rot, select, field;
         public float yaw, pitch, now, pull, toastTime;
@@ -140,16 +141,37 @@ namespace Ridge
                 deer.yaw = PI/2; deer.gait = now*4;
             }
             a.raise = Ease(Sat((Sin(now * .203f) - .74f) * 4.3f));
-            view.Begin(menu ? backdrop.s : S, menu ? backdrop.land : session.Land, menu ? backdrop.s.players[0] : POV, now, menu, vr || settings.low, zoom);
+            view.xr = vr;
+            renderBase = null;
+            view.Begin(menu ? backdrop.s : S, menu ? backdrop.land : session.Land, menu ? backdrop.s.players[0] : POV, now, menu, settings.low, zoom);
         }
         public void Paint()
         {
-            view.blur = settings.blur;
+            view.blur = settings.blur && !vr;
             view.leftHand = settings.left;
             view.squeeze = k.squeeze;
             view.auxSqueeze = k.auxSqueeze;
             view.supportPose = k.support;
-            view.Render(!Live ? backdrop.s.players[0] : POV, plan, rot, pull, zoom, page == Page.Pack, null, k.pose);
+            var model = !Live ? backdrop.s.players[0] : POV;
+            if (vr && Live && model == Self)
+            {
+                // Use this frame's tracked hands even between ticks and server snapshots.
+                // Keep the authoritative hunter intact for network and save operations.
+                model = model.PresentationCopy();
+                model.p = renderBase ?? session.RenderFeet;
+                model.vr = true;
+                model.left = settings.left;
+                model.eye = k.eye;
+                model.hand = k.hand;
+                model.off = k.other;
+                model.fingers = k.fingers;
+                model.support = k.supportCurl;
+                model.yaw = k.yaw;
+                model.pitch = k.tilt;
+                model.aimYaw = k.aimYaw;
+                model.aimPitch = k.aimTilt;
+            }
+            view.Render(model, plan, rot, pull, zoom, page == Page.Pack, null, k.pose);
         }
         void Send(Act a, int arg = 0)
         {

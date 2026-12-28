@@ -231,6 +231,18 @@ namespace Ridge
         volatile Link client;
         volatile bool quit;
         float snapshot, sendIn, autosave = 12, step;
+        System.Numerics.Vector3 previousFeet;
+        bool sampledFeet;
+        // Hosts simulate at 40 Hz. Remote clients already predict every rendered frame.
+        public System.Numerics.Vector3 RenderFeet
+        {
+            get
+            {
+                var p = Me.p;
+                if (Remote || !sampledFeet || (previousFeet-p).LengthSquared() > 1) return p;
+                return System.Numerics.Vector3.Lerp(previousFeet,p,M.Sat(step/.025f));
+            }
+        }
         bool recorded;
         int lastCue;
         public Session(string directory, bool dedicated = false)
@@ -660,6 +672,9 @@ namespace Ridge
             step += Math.Min(dt, .25f);
             while (step >= .025f)
             {
+                var local = Me;
+                sampledFeet = local != null;
+                if (sampledFeet) previousFeet = local.p;
                 Dispatch();
                 sim.Tick(.025f);
                 step -= .025f;

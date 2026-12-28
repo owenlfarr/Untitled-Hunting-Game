@@ -1,3 +1,4 @@
+#include <jni.h>
 #include <dlfcn.h>
 #include <string.h>
 #include <stdlib.h>
@@ -26,4 +27,20 @@ int ridge_node(const char *script, const char *token, int port) {
     int status = start(4,values);
     free(block);
     return status;
+}
+
+JNIEXPORT jint JNICALL Java_com_northfork_ridgelobby_LobbyService_runNode(
+    JNIEnv *env, jclass type, jstring script, jstring token, jint port, jstring dir) {
+    const char *path = (*env)->GetStringUTFChars(env, script, NULL);
+    const char *key = (*env)->GetStringUTFChars(env, token, NULL);
+    const char *libs = (*env)->GetStringUTFChars(env, dir, NULL);
+    int result = -4;
+    if (path && key && libs) {
+        setenv("RIDGE_LIBDIR", libs, 1);
+        result = ridge_node(path, key, port);
+    }
+    if (path) (*env)->ReleaseStringUTFChars(env, script, path);
+    if (key) (*env)->ReleaseStringUTFChars(env, token, key);
+    if (libs) (*env)->ReleaseStringUTFChars(env, dir, libs);
+    return result;
 }

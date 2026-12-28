@@ -91,16 +91,36 @@ namespace Ridge.UnityClient
             cam.useOcclusionCulling = false;
             scene = new RidgeRenderer(cam, game);
             audioRig = new WoodsAudio(game);
+            Application.onBeforeRender += LateTracking;
+#if !UNITY_ANDROID
             if (!XRSettings.isDeviceActive)
             {
                 QualitySettings.vSyncCount = 0;
                 Application.targetFrameRate = 90;
                 gameObject.AddComponent<FilmPass>().game = game;
             }
+#endif
+        }
+        bool tracking;
+        [BeforeRenderOrder(100)]
+        void LateTracking()
+        {
+            if (tracking) motion.BeforeRender(cam);
         }
         void Update()
         {
             bool xr = XRSettings.isDeviceActive;
+            if (tracking != xr)
+            {
+                tracking = xr;
+                XRDevice.DisableAutoXRCameraTracking(cam, xr);
+                if (xr)
+                {
+                    QualitySettings.vSyncCount = 0;
+                    QualitySettings.antiAliasing = 2;
+                    Application.targetFrameRate = -1;
+                }
+            }
             Keys input = xr ? motion.Read(game) : Desktop();
             if (game.plan >= 0 && !xr)
                 input.right = Input.GetMouseButtonDown(1);
@@ -123,7 +143,7 @@ namespace Ridge.UnityClient
                 cam.fieldOfView = game.view.fov;
             }
             audioRig.Frame();
-            scene.Frame(xr && !game.Captured ? motion.Menu(game) : null);
+            scene.Frame(xr ? motion.Display(game) : null);
             if (xr && game.Live && game.Self.Alive)
                 DriveSkeleton();
         }
@@ -138,6 +158,10 @@ namespace Ridge.UnityClient
                 if (bones[i])
                     Destroy(bones[i].gameObject);
 
+            Application.onBeforeRender -= LateTracking;
+#if UNITY_ANDROID && !UNITY_EDITOR
+            QuestLobby.Shutdown();
+#endif
             audioRig?.Dispose();
             game?.Dispose();
             scene?.Dispose();
@@ -147,7 +171,38 @@ namespace Ridge.UnityClient
     }
     public sealed class Motion
     {
-        Quaternion heading = Quaternion.identity, headPose;
+        Quaternion heading = Quaternion.identity, headPose = Quaternion.identity;
+        Vector3 rigBase, watchCenter;
+        float eyeHeight, removeSince;
+        bool grounded, removing;
+        Vector3 removeAt;
+        B removeKind;
+        static bool Tracked(InputDevice device) => device.isValid &&
+            (!device.TryGetFeatureValue(CommonUsages.isTracked, out bool ok) || ok);
+        static bool Head(InputDevice h, out Vector3 raw, out Quaternion rot)
+        {
+            raw = default;
+            rot = Quaternion.identity;
+            return Tracked(h) &&
+                (h.TryGetFeatureValue(CommonUsages.centerEyePosition, out raw) || h.TryGetFeatureValue(CommonUsages.devicePosition, out raw)) &&
+                (h.TryGetFeatureValue(CommonUsages.centerEyeRotation, out rot) || h.TryGetFeatureValue(CommonUsages.deviceRotation, out rot)) &&
+                Quaternion.Dot(rot,rot) > .9f;
+        }
+        static Quaternion Aim(InputDevice device, bool left, float trim)
+        {
+            var xr = left ? UnityEngine.InputSystem.XR.XRController.leftHand : UnityEngine.InputSystem.XR.XRController.rightHand;
+            var control = xr?.TryGetChildControl<UnityEngine.InputSystem.Controls.QuaternionControl>("pointerRotation");
+            var q = control == null ? default : control.ReadValue();
+            // Legacy XR exposes grip orientation, which points above the index finger.
+            if (Quaternion.Dot(q,q) < .9f) q = Rotation(device) * Quaternion.Euler(32,0,0);
+            return q * Quaternion.Euler(trim,0,0);
+        }
+        Vector3 Local(Vector3 v) => heading * (v-origin) + Vector3.up*eyeHeight;
+        public void BeforeRender(Camera cam)
+        {
+            if (ready && Head(InputDevices.GetDeviceAtXRNode(XRNode.Head), out var raw, out var rot))
+                cam.transform.SetPositionAndRotation(rigBase + Local(raw), heading * rot);
+        }
         Vector3 last, headPos, mainPosition, lastOther, loadStart, swingStart;
         Quaternion stable = Quaternion.identity, otherRotation = Quaternion.identity, drawPose;
         bool tracked, armed, nocked, loading, holding;
@@ -165,11 +220,18 @@ namespace Ridge.UnityClient
         bool latched, cycle, menuActive;
         Vector3 panelCenter;
         Quaternion panelRotation;
-        public Matrix4x4? Menu(Game g)
+        public Matrix4x4? Display(Game g)
         {
-            if (!menuActive) return null;
-            var feet = g.Live && g.POV == g.Self ? U(g.Self.p) : U(g.view.eye) - headPos;
-            return Matrix4x4.TRS(feet + panelCenter, panelRotation, new Vector3(1.8488889f,1.04f,1));
+            if (g.Captured)
+            {
+                if (!g.watchDrawn || !tracked || !g.Live) return null;
+                var toward = watchCenter - headPos;
+                if (toward.sqrMagnitude < .01f) return null;
+                var face = Quaternion.LookRotation(toward, headPose * Vector3.up);
+                return Matrix4x4.TRS(rigBase + watchCenter, face, new Vector3(.15f,.084375f,1));
+            }
+            if (!menuActive || g.watchDrawn) return null;
+            return Matrix4x4.TRS(rigBase + panelCenter, panelRotation, new Vector3(1.8488889f,1.04f,1));
         }
         float lastSwing;
         Vector3 origin; float height;
@@ -194,14 +256,20 @@ namespace Ridge.UnityClient
             var off = prefs.left ? r : l;
             var ls = Axis(l);
             var rs = Axis(r);
-            var raw = PositionOf(head);
+            if (ls.sqrMagnitude < .0225f) ls = Vector2.zero;
+            if (!Head(head, out var raw, out var rawRotation))
+            {
+                tracked = armed = removing = false;
+                return new Keys { vr=true, eye=N(headPos), hand=N(mainPosition), other=N(lastOther), yaw=g.yaw, tilt=g.pitch, mx=-100 };
+            }
+
             if (!ready || Edge(Get(r, CommonUsages.primary2DAxisClick) && Get(l, CommonUsages.primary2DAxisClick), ref reset))
             {
                 menuActive = false;
                 origin = raw;
                 ready = head.isValid;
                 height = raw.y;
-                heading = Quaternion.Euler(0, -Rotation(head).eulerAngles.y, 0);
+                heading = Quaternion.Euler(0, -rawRotation.eulerAngles.y, 0);
             }
             float turn = 0;
             if (prefs.smooth && Mathf.Abs(rs.x) > .2f)
@@ -214,10 +282,14 @@ namespace Ridge.UnityClient
             if (Mathf.Abs(rs.x) < .25f)
                 latched = false;
             if (g.Captured) menuActive = false;
-            if (g.Captured)
-                heading = Quaternion.Euler(0, turn, 0) * heading;
-            Vector3 Local(Vector3 v) => heading * (v - origin) + Vector3.up * (prefs.height + (prefs.seated ? 1.55f : height > 1 ? height : 1.67f));
-            headPose = heading * Rotation(head);
+            if (g.Captured && turn != 0)
+            {
+                var offset = heading * (raw-origin);
+                heading = Quaternion.Euler(0,turn,0) * heading;
+                origin = raw - Quaternion.Inverse(heading) * offset;
+            }
+            eyeHeight = prefs.height + (prefs.seated ? 1.55f : height > 1 ? height : 1.67f);
+            headPose = heading * rawRotation;
             headPos = Local(raw);
             var forward = headPose * Vector3.forward;
             k.yaw = Mathf.Atan2(forward.x, forward.z);
@@ -233,14 +305,16 @@ namespace Ridge.UnityClient
                 panelCenter -= shift;
             }
             k.eye = N(Vector3.ClampMagnitude(headPos, 2.99f));
+            k.duck = !prefs.seated && headPos.y < eyeHeight - .35f;
             float dt = Mathf.Clamp(Time.unscaledDeltaTime, .004f, .06f);
             float blend = !tracked || Mathf.Abs(turn) > 9 ? 1 : 1 - Mathf.Exp(-dt * 48);
-            var rawMain = Local(PositionOf(main));
-            var rawOther = Local(PositionOf(off));
+            bool hands = Tracked(main) && Tracked(off);
+            var rawMain = Tracked(main) ? Local(PositionOf(main)) : last;
+            var rawOther = Tracked(off) ? Local(PositionOf(off)) : lastOther;
             mainPosition = Vector3.Lerp(last, rawMain, blend);
             var other = Vector3.Lerp(lastOther, rawOther, blend);
-            stable = Quaternion.Slerp(stable, heading * Rotation(main), blend);
-            otherRotation = Quaternion.Slerp(otherRotation, heading * Rotation(off), blend);
+            stable = Quaternion.Slerp(stable, heading * Aim(main,prefs.left,prefs.handPitch), blend);
+            otherRotation = Quaternion.Slerp(otherRotation, heading * Aim(off,!prefs.left,prefs.handPitch), blend);
             handPose = stable;
             k.fingers = Curl(main);
             k.supportCurl = Curl(off);
@@ -265,13 +339,22 @@ namespace Ridge.UnityClient
             k.ptt = Get(off, CommonUsages.triggerButton);
             k.jump = Edge(Get(r, CommonUsages.primary2DAxisClick), ref thumb);
             k.light = Edge(Get(r, CommonUsages.primaryButton), ref a);
+            var wrist = other - otherRotation * Vector3.forward * .136f;
+            watchCenter = wrist + (headPos-wrist).normalized * .092f;
+            bool inspecting = dp.y > -.52f && dp.z > .09f && Vector3.Dot(forward,(watchCenter-headPos).normalized) > .9f;
+            if (k.light && g.Captured && g.plan < 0 && hands && inspecting)
+            {
+                k.watch = true;
+                k.light = false;
+                off.SendHapticImpulse(0,.23f,.04f);
+            }
             k.tab = Edge(Get(r, CommonUsages.secondaryButton), ref b);
             k.build = Edge(Get(l, CommonUsages.primaryButton), ref x);
             k.craft = Edge(Get(l, CommonUsages.secondaryButton), ref y);
             k.back = Edge(Get(l, CommonUsages.menuButton), ref cancel);
             if (!g.Captured)
             {
-                holding = armed = nocked = loading = false;
+                holding = armed = nocked = loading = removing = false;
             }
             if (g.plan >= 0 && g.Captured)
             {
@@ -310,7 +393,7 @@ namespace Ridge.UnityClient
                 var point = o + ray * depth;
                 k.mx = 640 + point.x / 1.8488889f * 1280;
                 k.my = 360 - point.y / 1.04f * 720;
-                if (!main.isValid || ray.z < .06f || depth < 0 || depth > 4)
+                if (!Tracked(main) || ray.z < .06f || depth < 0 || depth > 4)
                 {
                     k.mx = -100;
                     k.click = false;
@@ -324,7 +407,7 @@ namespace Ridge.UnityClient
             else if (g.Self != null)
             {
                 I tool = g.Self.held;
-                bool valid = tracked && main.isValid && off.isValid && Mathf.Abs(turn) < 9;
+                bool valid = tracked && hands && Mathf.Abs(turn) < 9;
                 Vector3 delta = mainPosition - last;
                 float forwardStroke = Vector3.Dot(delta, forward);
                 if (g.Self.hit > lastHit)
@@ -348,7 +431,26 @@ namespace Ridge.UnityClient
                     // Hold a grip on a handle and move the controller. A short haptic
                     // confirms the grab, a longer one confirms the completed motion.
                     var focus = g.S.Look(g.Self, g.session.Land);
-                    if (Catalog.Axe(tool) && grab && k.click && g.S.Target(g.Self) != null)
+                    var target = Catalog.Axe(tool) ? g.S.Target(g.Self) : null;
+                    if (!valid || target == null || !on || grab) removing = false;
+                    else if (k.click)
+                    {
+                        removing = true;
+                        removeAt = U(target.p);
+                        removeKind = target.kind;
+                        removeSince = Time.unscaledTime;
+                    }
+                    if (removing)
+                    {
+                        if (target.kind != removeKind || Vector3.Distance(removeAt,U(target.p)) > .01f) removing = false;
+                        else if (Time.unscaledTime - removeSince >= .85f)
+                        {
+                            k.salvage = true;
+                            removing = false;
+                            main.SendHapticImpulse(0,.5f,.09f);
+                        }
+                    }
+                    if (target != null && grab && k.click)
                     {
                         k.interact = false;
                         k.upgrade = k.click && two;
@@ -391,7 +493,7 @@ namespace Ridge.UnityClient
                     {
                         k.click = k.held = false;
                         bool thrust = tool == I.Spear || tool == I.Knife;
-                        if (!valid || holding || k.interact)
+                        if (!valid || holding || k.interact || target != null || removing)
                             armed = false;
                         else if (!armed && (thrust ? face.z < .29f : face.y > -.19f || face.z < .18f))
                         {
@@ -491,7 +593,8 @@ namespace Ridge.UnityClient
             }
             last = mainPosition;
             lastOther = other;
-            tracked = main.isValid && off.isValid;
+            tracked = hands;
+            if (!Tracked(main)) k.click = k.interact = k.salvage = false;
             var aim = handPose * Vector3.forward;
             k.aimYaw = Mathf.Atan2(aim.x, aim.z);
             k.aimTilt = Mathf.Asin(Mathf.Clamp(aim.y, -1, 1));
@@ -505,14 +608,21 @@ namespace Ridge.UnityClient
         public void Position(Game g, Camera cam)
         {
             var view = g.view;
-            var p = g.Live ? (g.POV == g.Self ? U(g.Self.p) + headPos : U(view.eye))
-                : U(view.eye) + headPos - Vector3.up * (g.settings.height + (g.settings.seated ? 1.55f : height > 1 ? height : 1.67f));
+            bool local = g.Live && g.POV == g.Self;
+            Vector3 next = local ? U(g.session.RenderFeet) : U(view.eye) - Vector3.up*eyeHeight;
+            // Ease small terrain steps only. Never filter a physical head movement.
+            if (local && grounded && (next-rigBase).sqrMagnitude < .36f && Mathf.Abs(g.Self.fall) < .5f)
+                next.y = Mathf.Lerp(rigBase.y,next.y,1-Mathf.Exp(-Time.unscaledDeltaTime*22));
+            grounded = local;
+            rigBase = next;
+            g.renderBase = N(rigBase);
+            var p = rigBase + headPos;
             cam.transform.SetPositionAndRotation(p, headPose);
             view.eye = N(p);
             view.dir = N(headPose * Vector3.forward);
             if (g.Live)
             {
-                view.beamOrigin = N(U(g.Self.p) + mainPosition);
+                view.beamOrigin = N(rigBase + mainPosition);
                 view.beam = N(handPose * Vector3.forward);
             }
         }

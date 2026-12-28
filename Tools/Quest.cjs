@@ -96,21 +96,16 @@ function stage(project, work, tools) {
   for (const name of ['sodium','udx']) {
     const mod = name+'-native', lib = 'lib'+name+'ridge.so'
     fs.copyFileSync(join(modules,mod,'prebuilds/android-arm64',mod+'.node'),join(arm,lib))
-    fs.writeFileSync(join(bundle,'node_modules',mod,'binding.js'),"process.dlopen(module,'"+lib+"')\n")
   }
   for (const file of list(arm)) arm64(join(arm,file))
-  fs.writeFileSync(join(aar,'AndroidManifest.xml'),
-    '<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.northfork.ridgelobby">'+
-    '<uses-sdk android:minSdkVersion="29" android:targetSdkVersion="34"/>'+
-    ['INTERNET','ACCESS_NETWORK_STATE','CHANGE_WIFI_MULTICAST_STATE'].map(p=>'<uses-permission android:name="android.permission.'+p+'"/>').join('')+
-    '</manifest>')
+  require('../Lobby/quest-android.cjs')(work,tools.sdk,tools.jdk)
+  archive(bundle,join(aar,'assets/ridge-worker.zip'),tools.jdk)
   archive(aar,join(project,'Assets/Plugins/Android/RidgeQuest.aar'),tools.jdk)
-  archive(bundle,join(project,'Assets/Resources/RidgeLobby.bytes'),tools.jdk)
   console.log('Quest lobby staged for ARM64.')
 }
 function checkPackage(badging, names, xml) {
   const line = badging.split(/\r?\n/).find(x=>x.startsWith("package: ")) || ''
-  ensure(line.includes("name='com.northfork.hushridge'") && line.includes("versionCode='6'") &&
+  ensure(line.includes("name='com.northfork.hushridge'") && line.includes("versionCode='7'") &&
     line.includes("versionName='"+version+"'"),'Unexpected application ID or version: '+line)
   ensure(badging.includes("android.permission.INTERNET"), 'Missing Internet permission')
   ensure(/^targetSdkVersion:'34'$/m.test(badging), 'Quest must target SDK 34')
@@ -130,6 +125,8 @@ function checkPackage(badging, names, xml) {
     'Quest device list must contain only Quest 2, Pro, 3 and 3S')
   const entries = new Set(names.split(/\r?\n/))
   for (const lib of libs) ensure(entries.has('lib/arm64-v8a/'+lib),'APK missing '+lib)
+  const service = blocks.find(b=>b.startsWith('service ') && b.includes('com.northfork.ridgelobby.LobbyService')) || ''
+  ensure(service.includes(':ridge_lobby') && entries.has('assets/ridge-worker.zip'),'Missing isolated multiplayer worker')
   ensure(entries.has('classes.dex') && entries.has('AndroidManifest.xml'),'Missing Android player')
 }
 function verify(file,tools) {

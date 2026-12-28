@@ -12,7 +12,7 @@ namespace Ridge
         public Action<Geo> release;
         public Vector3 eye, dir, lantern, fire, sky, haze, star, beam, beamOrigin;
         public float light, clock, time, fog, fov, firePower, flash;
-        public bool title, mobile, mergeTrees;
+        public bool title, mobile, mergeTrees, xr;
         public float impact;
         // Static far trees share a draw call per chunk on the non-instanced renderer.
         readonly Dictionary<int, (Geo geo, ulong mask)> groves = new Dictionary<int, (Geo, ulong)>();
@@ -177,7 +177,7 @@ namespace Ridge
                     float x = a * 24 + 12, z = b * 24 + 12;
                     var center = V(x, eye.Y, z);
                     float d = D(eye, center);
-                    if (d > (mobile ? 111 : 182))
+                    if (d > (mobile ? 111 : 182) || xr && d > 48 && Vector3.Dot(dir, center-eye) < -.49f*d)
                         continue;
                     bool far = d > (mobile ? 30 : 46);
                     int key = Wilderness.Key(a, b) * 2 + (far ? 1 : 0);
@@ -191,7 +191,7 @@ namespace Ridge
                     if (d > (mobile ? 86 : 129))
                         continue;
                     var contents = land.TileAt(a, b);
-                    bool merged = mergeTrees && far && d > 49;
+                    bool merged = (xr || mergeTrees) && far && d > 49 && contents.Count <= 64;
                     if (merged && Vector3.Dot(dir, Safe(center - eye)) > -.4f)
                         Trees(key, contents);
                     foreach (var s in contents)
@@ -205,7 +205,7 @@ namespace Ridge
                             continue;
                         if (!s.Site && !s.Tree && dist > 32)
                             continue;
-                        if (!mobile && s.kind != Node.Cave && dist > 8 && Vector3.Dot(dir, Safe(s.pos + Up * 2 - eye)) < -.11f)
+                        if ((xr || !mobile) && s.kind != Node.Cave && dist > 8 && Vector3.Dot(dir, Safe(s.pos + Up * 2 - eye)) < (xr ? -.36f : -.11f))
                             continue;
                         if (s.Site)
                         {

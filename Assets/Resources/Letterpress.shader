@@ -1,9 +1,12 @@
 Shader "HushRidge/Letterpress" {
-    Properties {_MainTex("Atlas",2D)="white"{}}
+    Properties {
+        _MainTex("Atlas",2D)="white"{}
+        _DepthTest("Depth Test", Float) = 8
+    }
     SubShader {
         Tags { "Queue"="Overlay+20" "RenderType"="Transparent" }
         Pass {
-            ZTest Always ZWrite Off Cull Off Blend SrcAlpha OneMinusSrcAlpha
+            ZTest [_DepthTest] ZWrite Off Cull Off Blend SrcAlpha OneMinusSrcAlpha
             CGPROGRAM
             #pragma vertex vert
             #pragma fragment frag

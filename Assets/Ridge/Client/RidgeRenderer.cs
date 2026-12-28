@@ -19,6 +19,7 @@ namespace Ridge.UnityClient
         readonly Material[] mats = new Material[20];
         readonly Material letters;
         readonly Mesh hud;
+        float comfort;
         readonly List<Vector3> vertices = new List<Vector3>();
         readonly List<Vector2> coords = new List<Vector2>();
         readonly List<Color32> colors = new List<Color32>();
@@ -109,7 +110,9 @@ namespace Ridge.UnityClient
         {
             if (b.count == 0)
                 return;
-            if (b.count > 1 && SystemInfo.supportsInstancing)
+            // The XR pipeline handles the eye instances. Use regular mesh draws
+            // for repeated props, with distant vegetation grouped by terrain tile.
+            if (!game.vr && b.count > 1 && SystemInfo.supportsInstancing)
                 Graphics.DrawMeshInstanced(b.mesh, 0, b.mat, b.data, b.count, null, ShadowCastingMode.Off, false, 0, camera, LightProbeUsage.Off);
             else
                 for (int i = 0; i < b.count; i++)
@@ -119,9 +122,12 @@ namespace Ridge.UnityClient
         public void Frame(Matrix4x4? panel = null)
         {
             View v = game.view;
+            float moving = Mathf.Clamp01(Mathf.Abs(game.k.x)+Mathf.Abs(game.k.y));
+            comfort = Mathf.MoveTowards(comfort,game.vr && game.Captured && game.settings.comfort ? moving*.57f : 0, Time.unscaledDeltaTime*2.8f);
             foreach (var m in mats)
             {
                 m.SetVector("uEye", U(v.eye));
+                m.SetVector("uComfort", new Vector4(v.dir.X,v.dir.Y,v.dir.Z,comfort));
                 m.SetVector("uMist", U(v.haze));
                 m.SetVector("uSky", U(v.sky));
                 m.SetVector("uSun", U(v.star));
@@ -132,12 +138,22 @@ namespace Ridge.UnityClient
                 m.SetVector("uFire", new Vector4(v.fire.X, v.fire.Y, v.fire.Z, v.firePower));
             }
             game.Paint();
+            if (game.vr && panel.HasValue)
+            {
+                var pose = panel.Value;
+                var rotation = pose.rotation;
+                var pos = pose.MultiplyPoint3x4(Vector3.zero);
+                v.Furniture(Mat.CreateFromQuaternion(new System.Numerics.Quaternion(rotation.x,rotation.y,rotation.z,rotation.w))*Mat.CreateTranslation(N(pos)),
+                    game.watchDrawn, game.page==Page.Title);
+            }
             foreach (var b in batches.Values)
                 Flush(b);
             Panel(panel);
         }
         void Panel(Matrix4x4? fixedPose)
         {
+            if (game.vr && !fixedPose.HasValue) return;
+            letters.SetInt("_DepthTest",(int)(game.vr && (game.watchDrawn || game.page == Page.Title) ? CompareFunction.LessEqual : CompareFunction.Always));
             vertices.Clear();
             coords.Clear();
             colors.Clear();
@@ -174,9 +190,9 @@ namespace Ridge.UnityClient
             float h = game.vr ? 1.04f : 2 * z * Mathf.Tan(camera.fieldOfView * Mathf.Deg2Rad * .5f);
             float w = game.vr ? 1.8488889f : h * camera.aspect;
             var matrix = fixedPose ?? Matrix4x4.TRS(cam.position + cam.forward * z, cam.rotation, new Vector3(w, h, 1));
-            if (fixedPose.HasValue && game.k.mx >= 0 && game.k.mx < 1280 && game.k.my >= 0 && game.k.my < 720)
+            if (!game.watchDrawn && fixedPose.HasValue && game.k.mx >= 0 && game.k.mx < 1280 && game.k.my >= 0 && game.k.my < 720)
             {
-                var hand = U(game.k.hand) + (game.Live ? U(game.Self.p) : cam.position - U(game.k.eye));
+                var hand = U(game.k.hand) + (game.renderBase.HasValue ? U(game.renderBase.Value) : cam.position - U(game.k.eye));
                 var hit = matrix.MultiplyPoint3x4(new Vector3(game.k.mx / 1280 - .5f, .5f - game.k.my / 720, 0));
                 game.view.MenuRay(N(hand), N(hit));
                 foreach (var b in batches.Values) Flush(b);

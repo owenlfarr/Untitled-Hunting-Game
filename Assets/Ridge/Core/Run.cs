@@ -36,6 +36,7 @@ namespace Ridge
         public int rounds, shells;
         public I held = I.Axe;
         public bool Alive => !dead && hp > 0;
+        internal Hunter PresentationCopy() => (Hunter)MemberwiseClone();
         public Vector3 Eye => p + (vr ? eye : Up * (1.66f - lift));
         public void Say(string msg, float len = 3)
         {
@@ -172,7 +173,7 @@ namespace Ridge
             {
                 var part = Target(h);
                 if (part != null && !part.Door && !Catalog.Loose(part.kind) && part.kind != B.Stand)
-                    return (h.vr ? "Swing axe" : "Swing axe [LMB]") + " to dismantle " + Catalog.Plans[(int)part.kind].name;
+                    return (h.vr ? "Hold trigger" : "Swing axe [LMB]") + " to dismantle " + Catalog.Plans[(int)part.kind].name;
             }
             if (h.held == I.Rod)
                 return h.bite == 0 ? "Cast into water" : elapsed < h.bite ? "Wait for a bite" : "BITE! Reel in";

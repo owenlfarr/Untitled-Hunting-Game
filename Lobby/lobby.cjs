@@ -15,7 +15,13 @@ const port = 39482
 const scope = 'hush-ridge/4.1/' + (process.env.HUSH_TEST_GROUP || 'live') + '/'
 const mode = process.env.HUSH_TRANSPORT
 function lobby (input, output, authorize = null) {
-const dht = mode === 'lan' ? null : new DHT({ ephemeral: true })
+let dht = null
+if (mode !== 'lan') {
+  try { dht = new DHT({ ephemeral: true }) } catch (error) {
+    if (!authorize) throw error
+    console.warn('Internet discovery unavailable', error.message)
+  }
+}
 const send = (type, data = {}) => output.write(JSON.stringify({ type, ...data }) + '\n')
 const topic = code => crypto.createHash('sha256').update(scope + code).digest()
 const key = buf => buf.toString('hex')

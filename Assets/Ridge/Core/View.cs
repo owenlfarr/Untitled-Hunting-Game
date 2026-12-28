@@ -143,6 +143,12 @@ namespace Ridge
             if (run.traveller != null && run.traveller.change < .65f &&
                 Vector3.Distance(run.traveller.p,eye) < Vector3.Distance(lantern,eye))
                 lantern = run.traveller.p + Up*1.02f + Dir(run.traveller.yaw+.74f)*.55f;
+            if (menu && xr)
+            {
+                fire = land.Point(-2.99f,2.7f)+Up*.53f;
+                firePower = .59f+.034f*Sin(time*9);
+                lantern = land.Point(-.29f,1.94f)+Up*1.21f;
+            }
             flash = !menu && h.light ? 1 : 0;
             beam = dir;
             beamOrigin = eye;
@@ -160,8 +166,9 @@ namespace Ridge
         public void Render(Hunter h, int plan, int rot, float drawStrength, bool zoom, bool pack, Vector3? wrist = null, Matrix4x4? aimPose = null)
         {
             World();
+            if (title && xr) Campsite();
             foreach (var m in state.players)
-                if (m.online && m != h && !m.dead)
+                if (m.online && m.id != h.id && !m.dead)
                     Body(m);
             if (title)
                 return;
@@ -252,7 +259,7 @@ namespace Ridge
             }
             var gripLocal = gun ? V(.015f, -.037f, -.012f) : bow ? V(-.014f, -.041f, 0) : h.held == I.Glass ? V(.079f, -.01f, 0) : V(.012f, -.01f, 0);
             float side = dominantLeft ? -1 : 1;
-            var grip = TR(gripLocal, 0, gun ? .125f : spear ? 0 : -.45f, side * (gun ? .69f : 1.28f)) * mat;
+            var grip = TR(gripLocal, 0, h.vr ? 0 : gun ? .125f : spear ? 0 : -.45f, side * (gun ? .69f : 1.28f)) * mat;
             if (!free || h.vr)
                 Draw(Glove(dominantLeft, h.vr ? .35f + .65f * squeeze : 1, h.vr ? h.fingers & 15 : 0), grip);
             var nock = Vector3.Transform(V(.021f, .022f, -.278f - (h.vr ? .374f : .254f) * drawStrength), mat);
@@ -262,6 +269,7 @@ namespace Ridge
             if (h.vr)
             {
                 aux = supportPose ?? TR(h.p + h.off, h.yaw, -h.pitch);
+                aux = TR(Vector3.Zero, 0, 0, -side * 1.28f) * aux;
                 aux.Translation = h.p + h.off;
                 if (drawStrength > .01f)
                     nock = aux.Translation;
@@ -322,6 +330,7 @@ namespace Ridge
             for (int j = 0; j < (mobile ? 46 : 142); j++)
             {
                 var p = eye + V((Rand(j, 8, 45) - .5f) * 16, 4.9f - (Rand(j, 12, 5) * 10 + time * (snow ? 1.72f : 14)) % 10, (Rand(11, j, 5) - .5f) * 16);
+                if (xr && Vector3.Dot(p-eye,dir) < -.71f) continue;
                 if (state.Weather==Sky.Hail)
                     Blob(p,0xade0ff,.043f,.045f,.043f);
                 else if (snow)

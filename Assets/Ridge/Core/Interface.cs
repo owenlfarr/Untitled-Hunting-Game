@@ -50,7 +50,14 @@ namespace Ridge
         }
         void Panel(string heading)
         {
-            Rect(0, 0, 1280, 720, 0x08110e, 139);
+            if (!vr) Rect(0, 0, 1280, 720, 0x08110e, 139);
+            else
+            {
+                Rect(154,40,972,640,0x583622);
+                Rect(160,46,960,628,0xcdab77);
+                Rect(173,53,934,614,Dark);
+                for (int y=83;y<660;y+=62) Rect(149,y,38,11,0xe2bd7d);
+            }
             Rect(173, 53, 934, 614, Dark, 246);
             Text(heading, 211, 83, 37, Paper);
             Rect(212, 138, 854, 2, 0x556057);
@@ -73,6 +80,7 @@ namespace Ridge
         }
         void Layout()
         {
+            watchDrawn = false;
             switch (page)
             {
                 case Page.Title:
@@ -90,8 +98,8 @@ namespace Ridge
                         Start(replaceAsHost);
                     break;
                 case Page.Play:
-                    if (Live)
-                        DrawHud();
+                    if (Live && vr) FieldWatch();
+                    else if (Live) DrawHud();
                     break;
                 case Page.Pause:
                     Pause();
@@ -121,7 +129,7 @@ namespace Ridge
                         Inventory();
                     break;
             }
-            if (vr && page != Page.Play)
+            if (vr && page != Page.Play && k.mx>=0 && k.mx<1280 && k.my>=0 && k.my<720)
             {
                 Rect(k.mx - 5, k.my - 5, 10, 10, Amber);
                 Rect(k.mx - 2, k.my - 2, 4, 4, Paper);
@@ -129,6 +137,7 @@ namespace Ridge
         }
         void Title()
         {
+            if (vr) { CampBoard(); return; }
             Quad(0, 0, 874, 720, 1, 710, 957, 8, 0x060f0d, 248);
             Quad(72, 49, 46, 39, 0, 756, 259, 209, Amber);
             Text("APPALACHIAN  /  SURVIVAL HORROR", 129, 59, 19, Paper);
@@ -483,7 +492,12 @@ namespace Ridge
             var p = settings;
             if (Button("Volume      " + (int)(p.sound * 100) + "%", 212, 168, 404, 40))
                 p.sound = p.sound >= .99f ? 0 : p.sound + .125f;
-            if (Button("Look speed  " + p.sensitivity.ToString("0.00"), 212, 219, 404, 40))
+            if (vr)
+            {
+                if (Button("Hand pitch   "+p.handPitch.ToString("+0;-0;0")+" deg",212,219,404,40))
+                    p.handPitch = p.handPitch>=30 ? -30 : p.handPitch+5;
+            }
+            else if (Button("Look speed  " + p.sensitivity.ToString("0.00"), 212, 219, 404, 40))
                 p.sensitivity = p.sensitivity >= 2 ? .5f : p.sensitivity + .25f;
             p.low = Toggle("Short view distance", p.low, 212, 270);
             p.voice = Toggle("Push to talk", p.voice, 212, 321);
@@ -498,7 +512,11 @@ namespace Ridge
             p.comfort = Toggle("Comfort edges", p.comfort, 652, 321);
             if (Button("Height   " + p.height.ToString("+0.0;-0.0;0.0") + " m", 652, 372, 404, 40))
                 p.height = p.height > .39f ? -.4f : p.height + .1f;
-            p.blur = Toggle("Tool motion blur", p.blur, 652, 423);
+            if (vr)
+            {
+                if (Button("Reset hand pitch",652,423,404,40)) p.handPitch=0;
+            }
+            else p.blur = Toggle("Tool motion blur", p.blur, 652, 423);
             Text("Voice is optional. Hold V or the off-hand trigger to talk.", 212, 496, 20);
             Text("Mimic replay keeps recent speech in host memory until you leave\nor opt out. Use voice only with a trusted party.", 212, 541, 20, Ghost);
         }
@@ -509,7 +527,7 @@ namespace Ridge
             if (Button("Open illustrated bestiary", 211, 599, 370))
                 leaf = Live ? 3*Almanac.Region(Self.p) : 0;
             string[] pc = { "WASD  Move    Shift  Run    Ctrl  Crouch    Space  Jump", "E  Interact / revive    LMB  Attack    RMB  Aim    R  Reload", "1-8 / Wheel  Equipment    F  Light    V  Talk    Esc  Pause", "Tab  Pack    C  Craft    B  Build    R  Rotate    LMB  Place", "H  Heal   G  Eat   T  Drink   J  Repair   U  Upgrade   Axe  Dismantle   M  Map" };
-            string[] xr = { "Left stick moves. Right stick turns. Menu pauses or exits.", "Grip and pull to grab. Raise and swing the axe to chop.", "B  Pack    X  Build    Y  Craft    A  Light / rotate", "Use your main hand to point and press trigger to select.", "Draw with other grip. Grip by gun, slide to reload." };
+            string[] xr = { "Left stick moves. Right turns. Menu opens map and saves.", "Grip and pull to grab. Swing to chop. Hold trigger to dismantle.", "B pack   X build   Y craft   A light / rotate   Grip + lower to place", "Raise your off wrist and look at it. Press A to cycle the watch.", "Draw with off grip. Grip by gun and slide to reload." };
             int i = 0;
             foreach (var line in vr ? xr : pc)
                 Text(line, 212, 165 + 34 * i++, 21);
@@ -520,7 +538,8 @@ namespace Ridge
         }
         void Results()
         {
-            Rect(0, 0, 1280, 720, 0x0c1512, 216);
+            if (vr) Rect(170,98,940,524,Dark);
+            else Rect(0, 0, 1280, 720, 0x0c1512, 216);
             Text("THE RIDGE WENT QUIET", 640, 201, 48, Paper, 255, true);
             if (!string.IsNullOrEmpty(Self.cause)) Text("Cause / " + Self.cause, 640, 262, 22, Red, 255, true);
             Text((S.day - 1) + "  DAWNS SURVIVED", 640, 303, 32, Amber, 255, true);

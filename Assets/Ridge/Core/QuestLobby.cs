@@ -1,11 +1,9 @@
 #if UNITY_ANDROID && !UNITY_EDITOR
 using System;
 using System.IO;
-using System.IO.Compression;
 using System.Net;
 using System.Net.Sockets;
 using System.Collections.Concurrent;
-using System.Runtime.InteropServices;
 using System.Threading;
 using UnityEngine;
 
@@ -13,16 +11,29 @@ namespace Ridge
 {
     internal sealed class QuestLobby : IDisposable
     {
-        [DllImport("ridge", CallingConvention = CallingConvention.Cdecl)]
-        static extern int ridge_node(string entry, string token, int port);
+        static void Service(bool open)
+        {
+            using(var unity = new AndroidJavaClass("com.unity3d.player.UnityPlayer"))
+            using(var activity = unity.GetStatic<AndroidJavaObject>("currentActivity"))
+            using(var service = new AndroidJavaClass("com.northfork.ridgelobby.LobbyService"))
+            {
+                if(open) service.CallStatic("open",activity,token,port);
+                else service.CallStatic("close",activity);
+            }
+        }
+        public static void Shutdown()
+        {
+            if(port==0)return;
+            try { Service(false); } catch(Exception ex) { Debug.LogWarning(ex.Message); }
+            port=0;
+        }
         static readonly string token = Guid.NewGuid().ToString("N");
         static int port;
-        static volatile bool stopped;
         readonly BlockingCollection<string> commands = new BlockingCollection<string>(32);
         readonly ConcurrentQueue<Lobby.Event> events;
         volatile TcpClient connection;
         volatile bool closed;
-        public bool HasExited => stopped || closed;
+        public bool HasExited => closed;
         public QuestLobby(ConcurrentQueue<Lobby.Event> queue)
         {
             events = queue;
@@ -32,32 +43,9 @@ namespace Ridge
                 probe.Start();
                 port=((IPEndPoint)probe.LocalEndpoint).Port;
                 probe.Stop();
-                var asset=Resources.Load<TextAsset>("RidgeLobby");
-                if(asset==null) { port=0; throw new IOException("Missing Android lobby"); }
-                var package=asset.bytes;
-                Resources.UnloadAsset(asset);
-                string root=Path.Combine(Application.temporaryCachePath,"RidgeLobby",Application.buildGUID);
-                Start(() =>
-                {
-                    try
-                    {
-                        Directory.CreateDirectory(root);
-                        using(var archive=new ZipArchive(new MemoryStream(package),ZipArchiveMode.Read))
-                            foreach(var entry in archive.Entries)
-                            {
-                                var dest=Path.GetFullPath(Path.Combine(root,entry.FullName));
-                                if(!dest.StartsWith(root+"/",StringComparison.Ordinal) || entry.Name.Length==0) continue;
-                                Directory.CreateDirectory(Path.GetDirectoryName(dest));
-                                using(var input=entry.Open())
-                                using(var output=File.Create(dest)) input.CopyTo(output);
-                            }
-                        int result=ridge_node(Path.Combine(root,"quest.cjs"),token,port);
-                        Debug.LogWarning("Lobby stopped with result "+result);
-                    }
-                    catch(Exception ex) { Debug.LogException(ex); }
-                    finally { stopped=true; }
-                });
             }
+            try { Service(true); }
+            catch { port=0; throw; }
             Start(Connect);
         }
         static void Start(ThreadStart fn) => new Thread(fn, 4*1024*1024) { IsBackground=true }.Start();

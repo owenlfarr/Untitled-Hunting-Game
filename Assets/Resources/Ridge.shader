@@ -29,6 +29,7 @@ SubShader {
 float3 uEye,uMist,uSky,uSun,uBeam,uOrigin,uLantern;
 float4 uParams,uFire;
 float uMode;
+float4 uComfort;
 float noiseCell(float3 p) {
     p = frac(p * 0.1031);
     p += dot(p,p.yzx + 33.33);
@@ -86,8 +87,14 @@ float3 shade(float3 w,float3 N,float3 base,float3 localPos){
         if(dot(N,v)>0.)N=-N;
         float fine=1.-smoothstep(.012,.05,footprint);
         float broad=1.-smoothstep(.05,.19,footprint);
+        #if defined(SHADER_API_MOBILE)
+        // Band-limited, mesh-locked grain with a single octave for both eyes.
+        float grainB=grainNoise(qMat*4.5);
+        float grainA=0.;
+        #else
         float grainA=grainNoise(qMat*13.);
         float grainB=grainNoise(qMat*3.25);
+        #endif
         float tex=1.+.165*fine*grainA+.114*broad*grainB;
         float3 key=normalize(float3(.56,.79,.34));
         float diffuse=max(0.,dot(N,key));
@@ -117,7 +124,9 @@ float3 shade(float3 w,float3 N,float3 base,float3 localPos){
     fixed4 frag(Vary i):SV_Target{
         UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(i);
         float alpha=uMode>=10?(19.5-uMode)*.1:uMode==9?.115:uMode==4?.235:(uMode==6||uMode==7?.43:1.);
-        return float4(shade(i.wp,i.no,i.col,i.localPos),alpha);
+        float3 result=shade(i.wp,i.no,i.col,i.localPos);
+        if(uComfort.w>0.) result*=1.-uComfort.w*(1.-smoothstep(.54,.88,dot(normalize(i.wp-uEye),uComfort.xyz)));
+        return float4(result,alpha);
     }
     ENDCG
   }

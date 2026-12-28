@@ -95,7 +95,7 @@ namespace Ridge.Editor
             PlayerSettings.SetGraphicsAPIs(BuildTarget.Android, new[] { GraphicsDeviceType.Vulkan });
             PlayerSettings.Android.forceInternetPermission = true;
             PlayerSettings.bundleVersion = "4.1.0";
-            PlayerSettings.Android.bundleVersionCode = 6;
+            PlayerSettings.Android.bundleVersionCode = 7;
             EditorUtility.SetDirty(general);
             AssetDatabase.SaveAssets();
             Debug.Log("OpenXR configured. Check XR Plug-in Management > Project Validation before deploying.");
@@ -122,7 +122,7 @@ namespace Ridge.Editor
         public static void Quest()
         {
             ConfigureVR();
-            if (!File.Exists("Assets/Resources/RidgeLobby.bytes") || !File.Exists("Assets/Plugins/Android/RidgeQuest.aar"))
+            if (!File.Exists("Assets/Plugins/Android/RidgeQuest.aar"))
                 throw new Exception("Run Tools/QuestLobby.ps1 before building the Quest player.");
             EditorUserBuildSettings.buildAppBundle = false;
             Build(BuildTarget.Android, "Builds/Quest/HushRidge.apk");

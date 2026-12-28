@@ -45,7 +45,10 @@ namespace Ridge
                     if (m.Alive && m.online)
                     {
                         if (s.animals.Count(a => !a.Monster && D(a.p, m.p) < 100) < 4 && !land.Below(m.p))
-                            Wild(m.p);
+                        {
+                            int before = s.animals.Count;
+                            for (int i=0;i<5 && s.animals.Count==before;i++) Wild(m.p);
+                        }
                         if (Almanac.Region(m.p)==2 && s.day > 4 && s.Night && s.clock > 510 && !s.animals.Any(x => x.Monster))
                             foreach (var a in land.Near(m.p, 16))
                                 if (a.kind == Node.Cave && !s.animals.Any(b => b.kind == K.Burrower && D(a.pos, b.p) < 42) && R() < .38f)
