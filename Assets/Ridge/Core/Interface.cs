@@ -347,7 +347,7 @@ namespace Ridge
                 var ghost = S.Preview(h, session.Land, (B)plan, rot, out string err);
                 Rect(310, 167, 660, 105, Dark, 221);
                 Text(Catalog.Plans[plan].name + "   /   " + Catalog.Cost(S.BuildCost((B)plan, ghost.p)), 640, 179, 22, Amber, 255, true);
-                Text(err != "" ? err : "Ready to place", 640, 209, 19, err != "" ? Red : Sea, 255, true);
+                Text(err != "" ? err : plan == (int)B.Floor ? (h.pitch > .22f ? "Upper floor  /  Aim level to lower" : "Floor  /  Aim up for next story") : "Ready to place", 640, 209, 19, err != "" ? Red : Sea, 255, true);
                 Text(vr ? "Grip + lower hand    A  Rotate    B  Exit" : "LMB  Place    R  Rotate    Esc  Exit", 640, 239, 19, Paper, 255, true);
             }
             if (h.notice > 0)

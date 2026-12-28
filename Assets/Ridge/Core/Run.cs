@@ -68,6 +68,23 @@ namespace Ridge
     {
         public Vector3 p; public B kind; public int rot, hp, level; public float fuel;
         public bool open; public Bag box; public float hinge; public int site;
+        // Legacy roof IDs stay readable in existing saves and network snapshots.
+        public const float Story = 2.4f;
+        public bool Slab => Catalog.Deck(kind) || kind == B.Roof;
+        public float Datum => p.Y + (kind == B.Roof ? Story : 0);
+        public bool Covers(Vector3 q, float margin = 0) =>
+            Abs(p.X - q.X) <= 1.5f + margin && Abs(p.Z - q.Z) <= 1.5f + margin;
+        public float Support(Vector3 q, float feet, float ground)
+        {
+            if (!Covers(q, .075f)) return ground;
+            float top;
+            if (Slab) top = Datum + .19f;
+            else if (kind == B.Stand) top = p.Y + Story + .19f;
+            else if (kind == B.Ramp)
+                top = p.Y + .19f + Story * Sat(.5f + Vector3.Dot(q - p, Dir(rot * PI / 2)) / 3);
+            else return ground;
+            return top <= feet + .61f ? Max(ground, top) : ground;
+        }
         public bool Solid => Catalog.Edge(kind);
         public bool Blocks(Vector3 v, float extra = .22f, bool closed = false)
         {
@@ -250,7 +267,8 @@ namespace Ridge
         }
         public Piece Preview(Hunter h, Wilderness w, B b, int r, out string error)
         {
-            var v = h.p + Dir(h.yaw) * (Catalog.Edge(b) ? 1.65f : 2.62f);
+            bool upper = b == B.Floor && h.pitch > .22f;
+            var v = h.p + Dir(h.yaw) * (Catalog.Edge(b) ? 1.65f : upper && h.pitch > .85f ? 0 : 2.62f);
             Vector3 axis = Dir(r * PI / 2);
             if (Catalog.Edge(b))
                 v -= axis * 1.5f;
@@ -263,26 +281,42 @@ namespace Ridge
             float ground = v.Y;
             bool edge = Catalog.Edge(b), deck = Catalog.Deck(b), anchored = false, mismatch = false;
             float height = ground;
-            // Match the common structural datum, including shared corners and door jambs.
+            float target = h.p.Y - .19f + (upper ? Piece.Story : 0);
+            float best = 1.19f;
+            void Consider(float datum)
+            {
+                float delta = Abs(datum - target);
+                if (delta > best + .001f) return;
+                if (anchored && Abs(delta - best) < .001f && Abs(height - datum) > .001f)
+                    mismatch = true;
+                else if (!anchored || delta < best - .001f)
+                {
+                    height = datum;
+                    best = delta;
+                    anchored = true;
+                    mismatch = false;
+                }
+            }
             foreach (var a in structures)
             {
-                bool rim = Catalog.Edge(a.kind);
-                if (!rim && !Catalog.Deck(a.kind) && a.kind != B.Roof && a.kind != B.Stand && a.kind != B.Ramp)
-                    continue;
+                bool rim = a.Solid;
+                if (!rim && !a.Slab && a.kind != B.Stand && a.kind != B.Ramp) continue;
                 float x = Abs(a.p.X - v.X), z = Abs(a.p.Z - v.Z);
-                if (x + z > 3.01f)
-                    continue;
-                if (!edge && !rim && (x + z > 0) && !deck && b != B.Roof && b != B.Ramp)
-                    continue;
-                if (rim && !edge && x + z != 1.5f || !rim && edge && x + z != 1.5f)
-                    continue;
-                if (edge && rim && r % 2 == a.rot % 2 && (r % 2 == 0 ? z : x) != 0)
-                    continue;
-                if (anchored && Abs(height - a.p.Y) > .001f)
-                    mismatch = true;
-                height = a.p.Y;
-                anchored = true;
+                if (x + z > 3.01f) continue;
+                if (!edge && !rim && x + z > 0 && !deck && b != B.Ramp) continue;
+                if (rim != edge && x + z != 1.5f) continue;
+                if (edge && rim && r % 2 == a.rot % 2 && (r % 2 == 0 ? z : x) != 0) continue;
+                Consider(a.Datum);
+                if (deck && (a.kind == B.Wall || a.kind == B.Window || a.kind == B.Frame ||
+                    a.kind == B.Door || a.kind == B.Stand || a.kind == B.Ramp &&
+                    Vector3.Dot(v - a.p, Dir(a.rot * PI / 2)) > 2.9f))
+                    Consider(a.p.Y + Piece.Story);
             }
+            foreach (var a in structures)
+                if (anchored && a.Slab && (deck || edge) && Abs(a.Datum - height) > .001f &&
+                    Abs(a.Datum - height) < 1.19f && a.Covers(v, edge ? .001f : 1.501f) &&
+                    (edge || Abs(a.p.X - v.X) + Abs(a.p.Z - v.Z) <= 3.01f))
+                    mismatch = true;
             if (!anchored && deck)
                 for (int dx = -1; dx <= 1; dx++)
                     for (int dz = -1; dz <= 1; dz++)
@@ -290,24 +324,28 @@ namespace Ridge
             if (!anchored && deck)
                 height += .136f;
             v.Y = height;
-            if (!edge && !deck && b != B.Roof && b != B.Ramp && b != B.Stand && structures.Exists(a => Catalog.Deck(a.kind) && D(a.p, v) < .1f))
+            if (!edge && !deck && b != B.Roof && b != B.Ramp && b != B.Stand && structures.Exists(a => a.Slab && Abs(a.Datum - height) < .01f && D(a.p, v) < .1f))
                 v.Y += .19f;
             Piece p = new Piece { kind = b, p = v, rot = r, hp = Catalog.Plans[(int)b].life, fuel = b == B.Fire ? 425 : 0, box = b == B.Chest ? new Bag() : null };
             error = "";
-            if (v.Y < .15f || D(v, h.p) > 5 || Abs(v.Y - h.p.Y) > 3.2f || height - ground > 6 || ground > height + .28f)
+            if (v.Y < .15f || D(v, h.p) > 5 || Abs(v.Y - h.p.Y) > 3.2f || !anchored && height - ground > 6 || ground > height + .28f)
                 error = "Uneven ground";
             if (mismatch)
                 error = "Cannot bridge two base heights";
-            if (b == B.Roof && !anchored)
-                error = "Start with walls or a floor";
+            if (upper && !anchored)
+                error = "Aim at a wall top, ramp exit or upper floor";
             foreach (var s in w.Near(v, 5))
                 if ((s.Site || !Gone(s.id)) && (s.Tree || s.Site || s.kind == Node.Rock) && D(v, s.pos) < s.Radius + (b == B.Fire ? .64f : 1.22f))
                     error = "Clear the site";
             foreach (var a in structures)
             {
-                if (D(a.p, v) > .5f)
+                if (D(a.p, v) > .5f) continue;
+                if ((deck && a.kind == B.Ramp && Abs(v.Y - a.p.Y - Piece.Story) < .1f) ||
+                    (b == B.Ramp && a.Slab && Abs(a.Datum - v.Y - Piece.Story) < .1f))
+                    error = "Leave the ramp opening clear";
+                if (Abs(a.Datum - v.Y) > .6f)
                     continue;
-                if (a.kind == b || a.kind != B.Roof && b != B.Roof && Catalog.Deck(a.kind) == Catalog.Deck(b))
+                if (a.Slab == deck)
                     error = "Space occupied";
             }
             foreach (var m in players)

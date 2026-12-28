@@ -80,9 +80,10 @@ namespace Ridge
                     return "Keep in your field pack.";
             }
         }
+        static int PlanId(int slot) => slot >= (int)B.Roof ? slot + 1 : slot;
         static string[] plansInfo ={
-    "Cook, boil and keep warm.","Snaps to the next floor.","Blocks attacks.","Shoot through the opening.","Open and close with interact.","Shelter over a fire heals you.",
-    "Reach the roof of your base.","A low barrier.","Store extra supplies.","Unlocks every recipe nearby.","Collect clean water.","Hurts attackers.","A raised lookout with a ladder.","Triggers once on contact.","Reinforced stone base.","Leave a passage open."};
+    "Cook, boil and keep warm.","Aim up to build a ceiling.","Blocks attacks.","Shoot through the opening.","Open and close with interact.","Shelter over a fire heals you.",
+    "Leave the ramp top open.","A low barrier.","Store extra supplies.","Unlocks every recipe nearby.","Collect clean water.","Hurts attackers.","A raised lookout with a ladder.","Triggers once on contact.","Reinforced stone base.","Leave a passage open."};
 
         void Inventory()
         {
@@ -116,7 +117,7 @@ namespace Ridge
             bool craft = page == Page.Craft, build = page == Page.Build, cache = page == Page.Cache;
             Text(bench ? "WORKBENCH IN REACH" : "AWAY FROM BENCH", 857, 165, 17, bench ? Sea : Ghost);
             var src = cache ? box : bag;
-            int total = craft ? Catalog.Recipes.Length : build ? Catalog.Plans.Length : src.Slots;
+            int total = craft ? Catalog.Recipes.Length : build ? Catalog.Plans.Length - 1 : src.Slots;
             if (total > 0)
                 select = (select + total + (k.wheel < 0 ? 1 : k.wheel > 0 ? -1 : 0)) % total;
             else
@@ -136,10 +137,10 @@ namespace Ridge
                 if (i >= total)
                     continue;
                 var it = craft ? Catalog.Recipes[i].item : build ? I.None : src.At(i);
-                Icon(build ? 40 + i : (int)it, x + 9, y + 6, 54);
+                Icon(build ? 40 + PlanId(i) : (int)it, x + 9, y + 6, 54);
                 if (build || craft)
                 {
-                    var cost = build ? S.BuildCost((B)i, h.p) : Catalog.Recipes[i].cost;
+                    var cost = build ? S.BuildCost((B)PlanId(i), h.p) : Catalog.Recipes[i].cost;
                     if ((build || bench) && bag.Pay(cost, false))
                         Rect(x + 8, y + 65, 57, 3, 0xaad37e);
                 }
@@ -162,14 +163,14 @@ namespace Ridge
                 return;
             }
             I item = craft ? Catalog.Recipes[select].item : build ? I.None : src.At(select);
-            string name = craft ? Catalog.Recipes[select].Label : build ? Catalog.Plans[select].name : Catalog.Name(item);
-            Icon(build ? 40 + select : (int)item, 715, 250, 64);
+            string name = craft ? Catalog.Recipes[select].Label : build ? Catalog.Plans[PlanId(select)].name : Catalog.Name(item);
+            Icon(build ? 40 + PlanId(select) : (int)item, 715, 250, 64);
             Text(name, 793, 262, 25, Paper);
             Text(build ? "BLUEPRINT" : craft ? bag[item] + " IN PACK" : cache ? src[item] + " IN CACHE" : src[item] + " IN PACK", 793, 292, 16, Sea);
             Rect(721, 324, 320, 1, 0x485a50);
             if (craft || build)
             {
-                int[] price = craft ? Catalog.Recipes[select].cost : S.BuildCost((B)select, h.p);
+                int[] price = craft ? Catalog.Recipes[select].cost : S.BuildCost((B)PlanId(select), h.p);
                 Text("MATERIAL", 724, 335, 16, Ghost);
                 Text("HAVE / NEED", 939, 335, 16, Ghost);
                 for (int j = 0; j < price.Length; j += 2)
@@ -181,7 +182,7 @@ namespace Ridge
                     Text(bag[req] + " / " + price[j + 1], 947, y + 3, 19, bag[req] >= price[j + 1] ? Sea : Red);
                 }
                 bool ready = bag.Pay(price, false);
-                Text(build ? (select == (int)B.Roof && price.Length > 4 ? "Large spans need extra scrap." : plansInfo[select]) : NotesFor(item).Split('\n')[0], 721, 510, 17, Amber);
+                Text(build ? plansInfo[PlanId(select)] : NotesFor(item).Split('\n')[0], 721, 510, 17, Amber);
                 if (craft && !bench)
                 {
                     Text("Build a workbench, then stand beside it.", 212, 569, 19, Amber);
@@ -202,7 +203,7 @@ namespace Ridge
                             Send(Act.Craft, select);
                         else
                         {
-                            plan = select;
+                            plan = PlanId(select);
                             page = Page.Play;
                         }
                     }

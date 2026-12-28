@@ -23,16 +23,7 @@ namespace Ridge
             {
                 float y = Max(land.Y(p.X, p.Z), -.67f);
                 foreach (var b in state.structures)
-                {
-                    if (Abs(b.p.X - p.X) > 1.5f || Abs(b.p.Z - p.Z) > 1.5f)
-                        continue;
-                    if (Catalog.Deck(b.kind))
-                        y = Max(y, b.p.Y + .19f);
-                    else if (b.kind == B.Ramp)
-                        y = Max(y, b.p.Y + 1.28f + Vector3.Dot(p - b.p, Dir(b.rot * PI / 2)) * .83f);
-                    else if ((b.kind == B.Roof || b.kind == B.Stand) && h.p.Y > b.p.Y + 2.2f)
-                        y = Max(y, b.p.Y + 2.59f);
-                }
+                    y = b.Support(p, h.p.Y, y);
                 return y + .074f;
             }
             home.Y = Max(FloorAt(home), h.p.Y + .07f);

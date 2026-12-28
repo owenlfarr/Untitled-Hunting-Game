@@ -170,19 +170,7 @@ namespace Ridge
         {
             float y = Max(-.67f, land.Y(v.X, v.Z));
             foreach (var b in s.structures)
-            {
-                if (D(b.p, v) > 2.3f)
-                    continue;
-                float x = v.X - b.p.X, z = v.Z - b.p.Z;
-                if (Abs(x) > 1.5f || Abs(z) > 1.5f)
-                    continue;
-                if (Catalog.Deck(b.kind))
-                    y = Max(y, b.p.Y + .19f);
-                if (b.kind == B.Ramp)
-                    y = Max(y, b.p.Y + 1.28f + Vector3.Dot(v - b.p, Dir(b.rot * PI / 2)) * .83f);
-                if ((b.kind == B.Stand || b.kind == B.Roof) && v.Y >= b.p.Y + 2.27f)
-                    y = Max(y, b.p.Y + 2.59f);
-            }
+                y = b.Support(v, v.Y, y);
             foreach (var a in land.Near(v, 2.75f))
                 if (a.Hut && Abs(v.X - a.pos.X) < 2.65f && Abs(v.Z - a.pos.Z) < 2.33f)
                     y = Max(y, a.pos.Y + .07f);
@@ -321,7 +309,7 @@ namespace Ridge
                 {
                     if (b.kind == B.Fire && b.fuel > 0)
                         warm = true;
-                    if (b.kind == B.Roof && D(h.p, b.p) < 2.16f)
+                    if (b.Slab && b.Covers(h.p) && b.Datum > h.p.Y + 1.5f && b.Datum < h.p.Y + 3.1f)
                         shelter = true;
                 }
             foreach (var a in land.Near(h.p, 2.6f))
@@ -449,7 +437,7 @@ namespace Ridge
                         h.Say("Need " + Catalog.Cost(recipe.cost));
                     break;
                 case Act.Place:
-                    if (n >= Catalog.Plans.Length)
+                    if (n < 0 || n >= Catalog.Plans.Length || (B)n == B.Roof)
                         break;
                     var part = s.Preview(h, land, (B)n, i.rot, out string error);
                     if (error != "")
