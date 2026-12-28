@@ -317,7 +317,7 @@ namespace Ridge.UnityClient
                     // Hold a grip on a handle and move the controller. A short haptic
                     // confirms the grab, a longer one confirms the completed motion.
                     var focus = g.S.Look(g.Self, g.session.Land);
-                    bool handle = focus.piece?.kind == B.Chest || focus.piece?.kind == B.Door;
+                    bool handle = focus.piece?.kind == B.Chest || focus.piece?.Door == true;
                     bool pickup = focus.s.id != 0 && !focus.s.Tree && !focus.s.Site;
                     if (!grab || !valid)
                         holding = false;

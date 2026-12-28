@@ -133,7 +133,32 @@ namespace Ridge
         {
             var g = new Geo();
             void Box(float x, float y, float z, float w, float h, float d, int c) => g.Box(V(x, y, z), w, h, d, c);
-            if (b == B.Fire)
+            if (b == B.Lantern)
+            {
+                for (int j=-1;j<=1;j+=2)
+                {
+                    Box(j*.119f,.32f,0,.021f,.46f,.033f,Iron);
+                    g.Tube(V(.12f*j,.47f,0),Up*.64f,.012f,.012f,Brass);
+                }
+                g.Tube(Vector3.Zero,Up*.11f,.145f,.118f,Iron,10);
+                g.Tube(Up*.48f,Up*.56f,.16f,.066f,Brass,10);
+                g.Ball(Up*.3f,.088f,.14f,.088f,Glass);
+            }
+            else if (b == B.Garden)
+            {
+                Box(0,.1f,0,1.58f,.21f,1.05f,0x44332c);
+                for(int j=-1;j<=1;j+=2)
+                {
+                    Box(0,.14f,.54f*j,1.68f,.3f,.07f,Honey);
+                    Box(.81f*j,.14f,0,.068f,.3f,1.11f,Bark);
+                }
+            }
+            else if (b == B.Gate)
+            {
+                for (int j=-1;j<=1;j+=2) Box(1.44f*j,.66f,0,.17f,1.5f,.19f,Bark);
+                if (!open) g.Join(GateLeaf(),TR(V(-1.35f,0,0)));
+            }
+            else if (b == B.Fire)
             {
                 for (int j = 0; j < 11; j++)
                     g.Ball(Dir(Turn * j / 11) * .52f + Up * .095f, .18f, .146f, .187f, Tint(0x6b675e, .72f + Rand(j, 1, 43) * .49f), 6, 3, .36f);
@@ -228,6 +253,38 @@ namespace Ridge
             }
             return g;
         }
+        public static Geo GateLeaf()
+        {
+            var g = new Geo();
+            for (int i=0;i<8;i++) g.Box(V(.13f+i*.345f,.66f,0),.19f,1.1f,.087f,Honey);
+            for (int i=0;i<2;i++) g.Box(V(1.35f,.31f+i*.64f,0),2.7f,.14f,.14f,Bark);
+            g.Tube(V(.08f,.32f,-.09f),V(2.61f,.96f,-.09f),.079f,.079f,Cloth,4);
+            g.Box(V(2.57f,.95f,-.12f),.31f,.077f,.103f,Iron);
+            return g;
+        }
+        public static Geo FoldedWings()
+        {
+            var g = new Geo();
+            g.Join(Wing(),TR(V(.14f,1.6f,-.07f),.47f));
+            g.Join(Wing(),TR(V(-.14f,1.6f,-.07f),PI-.47f));
+            return g;
+        }
+        public static Geo Wing()
+        {
+            var g = new Geo();
+            var hub = V(0,0,0);
+            var last = V(.21f,.68f,-.16f);
+            for(int i=0;i<=14;i++)
+            {
+                float t = i*PI/14;
+                var tip = V(.4f + Sin(t)*1.51f,.02f+Cos(t)*1.13f-.11f*(i%2),-.28f-.14f*Sin(t*3));
+                g.Tri(hub,last,tip,i%2==0 ? 0x291f2d : 0x19171f);
+                g.Tube(hub,tip,.041f,.006f,0x524249);
+                last = tip;
+            }
+            g.Ball(V(1.24f,.45f,-.18f),.21f,.26f,.032f,0x7f4835);
+            return g;
+        }
         public static Geo Leaf(bool door)
         {
             var g = new Geo();
@@ -251,6 +308,7 @@ namespace Ridge
         public static Geo Site(Node k)
         {
             var g = new Geo();
+            if (k >= Node.Mill) return Landmark(k);
             if (k == Node.Camp)
             {
                 for (int j = -1; j <= 1; j += 2)
@@ -304,9 +362,23 @@ namespace Ridge
             }
             else if (k == Node.Cave)
             {
-                for (int j = 0; j < 11; j++)
-                    g.Ball(V(2.46f * Cos(j * PI / 10), 2.67f * Sin(j * PI / 10), 0), 1.21f, 1.36f, 2.78f, 0x626259, 7, 4, .52f);
-                g.Box(V(0, 1.44f, 2.18f), 4.3f, 3.1f, .34f, 0x211f21);
+                for (int j=0;j<7;j++)
+                {
+                    float z=j*1.11f-2.46f;
+                    for (int side=-1;side<=1;side+=2)
+                    {
+                        float f=Rand(j,side,42);
+                        g.Ball(V(side*(3.12f+.34f*f),.65f,z),1.62f,2.3f+f,1.45f,0x56544d,8,5,.44f);
+                        g.Ball(V(side*(2+f),2.47f-.29f*j,z),1.34f,1.68f,1.69f,0x494743,8,4,.39f);
+                    }
+                    g.Ball(V(.56f*Sin(j),4.24f-.52f*j,z+.17f),2.85f,1.54f,1.63f,0x474743,9,5,.41f);
+                }
+                for(int i=0;i<10;i++)
+                {
+                    var start=V(-1.7f+i*.36f,3.41f,-2.86f+Rand(i,1,43));
+                    g.Tube(start,start-Up*(.56f+.61f*Rand(i,4,73)),.23f,.017f,0x353330,5);
+                }
+                return g;
             }
             else if (k == Node.Marker)
             {

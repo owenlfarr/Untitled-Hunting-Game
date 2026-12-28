@@ -45,3 +45,12 @@ write('rasp',2.1,(t,s,l,m,d)=>(.38*w(t,88+32*sin(5*t)+1.5*sin(31*t))+.42*m+1.1*l
 write('pulse',1.42,(t,s,l,m,d)=>(.67*w(t,58)+1.4*d)*(p(t-.13,442)+.72*p(t-.35,256)+p(t-.79,441)+.54*p(t-1.01,226)));
 write('latch',.76,(t,s,l,m,d)=>(.54*m+.26*w(t,791))*(hit(t-.05,41)+hit(t-.193,53))+(.39*w(t,127)+l)*hit(t-.25,17));
 write('rustle',2.04,(t,s,l,m,d)=>(l+.25*m+.076*s)*(p(t-.21,128)+.7*p(t-.62,68)+.94*p(t-1,105)+.4*p(t-1.64,44)));
+// Fibres tearing, accelerating leaf wash and two ground contacts.
+write('timber',3.64,(t,s,l,m,d)=>{
+ const snap=hit(t-.2,17)+.63*hit(t-.32,29)+.41*hit(t-.49,34)+.34*hit(t-.78,42);
+ const impact=hit(t-1.86,5)+.45*hit(t-2.12,10);
+ return snap*(.81*m+2.74*l+.39*w(t,147)) + p(t-1.52,2.5)*(.28*m+.81*l+.094*s)*(.88+.12*sin(87*t))
+ + .14*sin(1090*t-301*t*t+sin(174*t))*p(t-.74,5)+impact*(3.2*d+2.2*l+.73*w(t,77-7*t))+.53*m*hit(t-2.27,5);
+});
+write('wings',2.6,(t,s,l,m,d)=>(2.3*l+.32*m+2*d)*pow(.5+.5*sin(t*16-1.3*t*t),4)*p(t-1.07,1.1));
+write('call',3.76,(t,s,l,m,d)=>(.21*sin(4830*t+55*sin(t*3.41)+.51*sin(t*28))+.079*m+.64*d)*(p(t-.37,18)+p(t-1.3,3.1)+p(t-2.61,9)));

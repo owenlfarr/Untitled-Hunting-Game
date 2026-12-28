@@ -60,10 +60,10 @@ namespace Ridge
             s.clock += dt;
             s.silence -= dt;
             s.lightning -= dt;
-            if (s.clock >= 960)
+            if (s.clock >= Run.Dawn)
             {
                 s.day++;
-                s.clock -= 960;
+                s.clock -= Run.Dawn;
                 s.nextEvent = 50;
                 s.encounters = 0;
                 // Regrow renewable resources without refilling looted outposts
@@ -80,6 +80,7 @@ namespace Ridge
                     {
                         h.dead = false;
                         h.down = 0;
+                        h.cause = "";
                         h.hp = 32;
                         h.food = Max(h.food, 35);
                         h.water = Max(h.water, 35);
@@ -87,6 +88,7 @@ namespace Ridge
                     h.Say("Day " + s.day + "   /   The ridge is quiet", 5);
                 }
                 s.animals.RemoveAll(a => a.Monster);
+                s.shards.Clear();
             }
             if ((s.nextWeather -= dt) <= 0)
             {
@@ -104,13 +106,15 @@ namespace Ridge
             }
             foreach (var b in s.structures)
             {
-                if (b.kind == B.Door && !b.open && b.hinge > .57f &&
+                if (b.Door && !b.open && b.hinge > .57f &&
                     s.players.Any(m => m.online && b.Blocks(m.p, .25f, true)))
                     b.open = true;
-                if (b.kind == B.Door || b.kind == B.Chest)
+                if (b.Door || b.kind == B.Chest)
                     b.hinge = Clip(b.hinge + (b.open ? 1 : -1) * dt * 2.7f, 0, 1);
                 if (b.kind == B.Fire)
                     b.fuel = Max(0, b.fuel - dt * (s.Wet ? 1.25f : 1));
+                if (b.kind == B.Garden && b.fuel > 0)
+                    b.fuel = Min(180, b.fuel + dt * (s.Wet ? 2 : 1));
                 if (b.kind == B.Catcher)
                     b.fuel = Min(4, b.fuel + dt * (s.Wet ? .03f : .002f));
             }
@@ -124,6 +128,9 @@ namespace Ridge
                         Do(h, i);
                     i.action = Act.None;
                 }
+            Flight(dt);
+            MoveShards(dt);
+            s.timber.RemoveAll(t => s.elapsed - t.at > 4);
             Director(dt);
             foreach (var a in s.animals)
                 Think(a, dt);
@@ -158,9 +165,11 @@ namespace Ridge
         }
         bool Clear(Vector3 p)
         {
-            foreach (var spt in land.Near(p, 3.2f))
-                if ((spt.Site || !s.Gone(spt.id)) && Wilderness.Blocks(spt, p))
-                    return false;
+            if (land.CaveWall(p)) return false;
+            if (!land.Below(p))
+                foreach (var spt in land.Near(p, 3.5f))
+                    if ((spt.Site || !s.Gone(spt.id)) && Wilderness.Blocks(spt, p))
+                        return false;
             foreach (var b in s.structures)
                 if (b.Blocks(p))
                     return false;
@@ -168,22 +177,9 @@ namespace Ridge
         }
         public float Ground(Vector3 v)
         {
-            float y = Max(-.67f, land.Y(v.X, v.Z));
-            foreach (var b in s.structures)
-            {
-                if (D(b.p, v) > 2.3f)
-                    continue;
-                float x = v.X - b.p.X, z = v.Z - b.p.Z;
-                if (Abs(x) > 1.5f || Abs(z) > 1.5f)
-                    continue;
-                if (Catalog.Deck(b.kind))
-                    y = Max(y, b.p.Y + .19f);
-                if (b.kind == B.Ramp)
-                    y = Max(y, b.p.Y + 1.28f + Vector3.Dot(v - b.p, Dir(b.rot * PI / 2)) * .83f);
-                if ((b.kind == B.Stand || b.kind == B.Roof) && v.Y >= b.p.Y + 2.27f)
-                    y = Max(y, b.p.Y + 2.59f);
-            }
-            foreach (var a in land.Near(v, 2.75f))
+            float y = s.Support(v, land.Surface(v));
+            if (land.Below(v)) return y;
+            foreach (var a in land.Near(v, 3.3f))
                 if (a.Hut && Abs(v.X - a.pos.X) < 2.65f && Abs(v.Z - a.pos.Z) < 2.33f)
                     y = Max(y, a.pos.Y + .07f);
                 else if (D(v, a.pos) < 1.75f && a.kind == Node.Tower && v.Y > a.pos.Y + 4)
@@ -198,7 +194,7 @@ namespace Ridge
                 v = Safe(v);
             h.lift = Mix(h.lift, c.crouch ? .58f : 0, Min(1, dt * 10));
             run = c.sprint && h.energy > 1 && v.LengthSquared() > .1f && !c.crouch;
-            float speed = (run ? 6.4f : c.crouch ? 1.67f : 3.76f) * (h.p.Y < 0 ? .58f : 1);
+            float speed = (run ? 6.4f : c.crouch ? 1.67f : 3.76f) * (h.p.Y < 0 && !land.Below(h.p) ? .58f : 1);
             v *= dt * speed;
             // Slide along each axis in steps smaller than a wall, even after a frame hitch.
             int steps = Math.Max(1, (int)Ceiling(v.Length() / .14f));
@@ -209,11 +205,18 @@ namespace Ridge
             }
             float y = h.climbing ? h.p.Y : Ground(h.p);
             h.fall -= dt * 18;
+            if (h.fall > 0)
+                foreach (var b in s.structures)
+                {
+                    float ceiling = b.Top(h.p) - (b.kind == B.Footing ? .56f : .18f);
+                    if (ceiling > h.p.Y + .62f && ceiling < h.p.Y + 1.8f - h.lift + h.fall * dt)
+                        h.fall = 0;
+                }
             h.p.Y += h.fall * dt;
             if (h.p.Y <= y)
             {
                 if (authority && h.fall < -11)
-                    h.Hurt((-h.fall - 11) * 6);
+                    h.Hurt((-h.fall - 11) * 6, "Fall", false);
                 h.p.Y = y;
                 h.fall = 0;
             }
@@ -240,6 +243,13 @@ namespace Ridge
             var q = h.p + offset;
             float floor = Ground(q);
             if (floor >= h.p.Y + .62f) return;
+            // The ramp can only be entered through its south opening.
+            if (land.Portal(q) && !land.Below(h.p) && floor < h.p.Y - .7f) return;
+            foreach (var b in s.structures)
+            {
+                float gap = b.Top(q) - h.p.Y;
+                if (gap > .62f && gap < 1.95f - h.lift) return;
+            }
             q.Y = Max(q.Y, floor);
             if (Clear(q)) h.p = q;
         }
@@ -247,6 +257,12 @@ namespace Ridge
         {
             if (h.hp < 32 && h.Alive && (int)(s.elapsed / 2.4f) != (int)((s.elapsed - dt) / 2.4f))
                 s.Sound(Sfx.pulse, h.Eye);
+            if (h.bite > 0)
+            {
+                if (h.held != I.Rod || !h.Alive || D(h.p,h.bobber) > 10 || s.elapsed > h.bite + 2.8f)
+                { h.bite = 0; h.Say("Line went slack"); }
+                else if (s.elapsed >= h.bite && s.elapsed - dt < h.bite) s.Sound(Sfx.splash,h.bobber);
+            }
             h.notice -= dt;
             h.flash = Max(0, h.flash - dt);
             h.cool -= dt;
@@ -315,9 +331,11 @@ namespace Ridge
             h.energy = Clip(h.energy + dt * (run ? -13 : h.actionTime > 0 ? 0 : 8), 0, 100);
             h.food = Max(0, h.food - dt * (run ? .128f : .081f));
             h.water = Max(0, h.water - dt * (run ? .171f : .113f));
-            bool warm = false, shelter = false;
+            bool underground=land.Below(h.p);
+            if (underground) CaveEvent(h,dt);
+            bool warm = false, shelter = underground;
             foreach (var b in s.structures)
-                if (D(h.p, b.p) < 4.7f)
+                if (D(h.p, b.p) < 4.7f && Abs(h.p.Y-b.p.Y)<2)
                 {
                     if (b.kind == B.Fire && b.fuel > 0)
                         warm = true;
@@ -331,10 +349,10 @@ namespace Ridge
             if (h.sheltered)
                 h.hp = Min(100, h.hp + dt * .45f);
             float target = 43 + 36 * s.Light + (warm ? 66 : 0) + (shelter ? 22 : 0) - (s.Wet && !shelter ? 23 : 0) - (s.Season == 2 ? 31 : 0)
-                       + (h.bag[I.Coat] > 0 ? 23 : 0) - h.p.Y * .25f - (h.p.Y < 0 ? 32 : 0);
+                       + (h.bag[I.Coat] > 0 ? 23 : 0) - h.p.Y * .25f - (h.p.Y < 0 && !underground ? 32 : 0);
             h.warm = Mix(h.warm, Clip(target, 0, 100), dt * (warm ? .085f : .014f));
             if (h.food <= 0 || h.water <= 0 || h.warm < 12)
-                h.Hurt(dt * .67f);
+                h.Hurt(dt * .67f, h.water <= 0 ? "Dehydration" : h.food <= 0 ? "Starvation" : "Hypothermia", false);
             else if (h.food > 70 && h.water > 65 && warm)
                 h.hp = Min(100, h.hp + dt * .29f);
             if (h.light && (h.cell = Max(0, h.cell - dt * .127f)) <= 0)
@@ -367,11 +385,7 @@ namespace Ridge
                         h.climbing = false;
                         break;
                     }
-                    if (h.fall == 0 && h.energy >= 9)
-                    {
-                        h.fall = 5.3f;
-                        h.energy -= 9;
-                    }
+                    if (h.fall == 0) h.fall = 5.3f;
                     break;
                 case Act.Attack:
                     Attack(h, i);
@@ -402,6 +416,7 @@ namespace Ridge
                     if (Catalog.Tool(item))
                     {
                         h.reload = 0;
+                        h.bite = 0;
                         h.held = item;
                         h.Say(Catalog.Name(item));
                     }
@@ -444,7 +459,7 @@ namespace Ridge
                     if (!b.Fits(recipe.item, recipe.count))
                         h.Say("Pack full");
                     else if (b.Pay(recipe.cost))
-                        Grant(h, recipe.item, recipe.count);
+                        { Grant(h, recipe.item, recipe.count); if (h.held==I.IronAxe && b[I.IronAxe]==0) h.held=I.SteelAxe; }
                     else
                         h.Say("Need " + Catalog.Cost(recipe.cost));
                     break;
@@ -476,7 +491,9 @@ namespace Ridge
                     if (i.action == Act.Drop && b[item] > 0)
                     {
                         b[item]--;
-                        Drop(land.Ground(h.p + Dir(h.yaw) * 1.4f), item, 1);
+                        var spot=h.p + Dir(h.yaw)*1.4f;
+                        spot.Y=Ground(spot);
+                        Drop(Abs(spot.Y-h.p.Y)<1 ? spot : h.p,item,1);
                     }
                     if (chest != null && i.action == Act.Deposit && b[item] > 0 && chest.Fits(item, 1, 24))
                     {
@@ -486,18 +503,20 @@ namespace Ridge
                     if (chest != null && i.action == Act.Withdraw && chest[item] > 0 && b.Give(item))
                         chest[item]--;
                     if (b[h.held] == 0)
-                        h.held = I.None;
+                        { h.held = I.None; h.bite = 0; }
                     break;
                 case Act.Repair:
                 case Act.Upgrade:
                 case Act.Salvage:
-                    var piece = s.Look(h, land).piece ?? s.structures.Find(a => D(h.p, a.p) < 2);
+                    var piece = s.Target(h);
                     if (piece == null || piece.site != 0)
                         break;
                     if (i.action == Act.Salvage)
                     {
-                        if (piece.box?.Slots > 0)
-                            break;
+                        if (piece.box?.Slots > 0) { h.Say("Empty the cache first"); break; }
+                        s.Sound(Sfx.fracture, piece.p);
+                        h.actionTime = .4f;
+                        h.cool = .45f;
                         s.structures.Remove(piece);
                         Grant(h, I.Wood, 1);
                         break;
@@ -543,6 +562,7 @@ namespace Ridge
             var b = h.bag;
             if (t.mate != null)
             {
+                t.mate.cause = "";
                 t.mate.hp = 37;
                 t.mate.down = 0;
                 t.mate.Say("Revived by " + h.name);
@@ -574,7 +594,7 @@ namespace Ridge
             var o = t.piece;
             if (o != null)
             {
-                if (o.kind == B.Door)
+                if (o.Door)
                 {
                     if (o.open && s.players.Any(m => m.online && o.Blocks(m.p, .3f, true)))
                     {
@@ -583,6 +603,14 @@ namespace Ridge
                     }
                     o.open = !o.open;
                     s.Sound(Sfx.creak, o.p);
+                }
+                if (o.kind == B.Lantern) { o.open = !o.open; s.Sound(Sfx.latch,o.p); }
+                if (o.kind == B.Garden)
+                {
+                    if (o.fuel >= 180) { o.fuel = 0; Grant(h,I.Berry,10); }
+                    else if (o.fuel == 0 && b[I.Berry] > 0) { b[I.Berry]--; o.fuel = 1; h.Say("Planted / Rain helps it grow"); }
+                    else if (o.fuel > 0 && b[I.Dirty] > 0) { b[I.Dirty]--; o.fuel = Min(180,o.fuel+60); s.Sound(Sfx.splash,o.p); }
+                    else h.Say(o.fuel == 0 ? "Bring one blackberry" : "Bring creek water or wait");
                 }
                 if (o.kind == B.Stand)
                     Climb(h, o.p, 2.59f, o.rot);
@@ -634,9 +662,9 @@ namespace Ridge
                 return;
             if (z.Tree)
             {
-                if (h.held == I.Axe && h.vr)
+                if (Catalog.Axe(h.held) && h.vr)
                     h.Say("Raise the axe, then swing");
-                else if (h.held == I.Axe)
+                else if (Catalog.Axe(h.held))
                     Chop(h, z);
                 else
                     h.Say("Equip a hatchet");
@@ -644,6 +672,11 @@ namespace Ridge
             }
             if (z.Site)
             {
+                if (z.kind >= Node.Mill || z.kind == Node.Cave)
+                {
+                    Explore(h,z);
+                    return;
+                }
                 if (t.ladder)
                 {
                     Climb(h, z.pos, 4.32f, 0);
@@ -669,27 +702,102 @@ namespace Ridge
             s.spent[z.id] = 0;
             Grant(h, z.kind == Node.Berry ? I.Berry : z.kind == Node.Sticks ? I.Stick : z.kind == Node.Fiber ? I.Fiber : z.kind == Node.Log ? I.Wood : I.Rock, z.kind == Node.Log ? 2 : 3);
         }
+        void CaveEvent(Hunter h,float dt)
+        {
+            if ((h.drip -= dt)>0) return;
+            var cave = land.CaveAt(h.p);
+            float z = h.p.Z-cave.pos.Z;
+            h.drip = 7 + 8*R();
+            var sound = land.Chamber(cave,R()<.5f?-1:1,Clip(z+R()*14-7,1,27));
+            s.Sound(z<6 ? Sfx.creak : R()<.34f ? Sfx.breath : R()<.54f ? Sfx.rasp : Sfx.step,sound);
+            if (z<6 || s.Gone(cave.id)) return;
+            s.silence=5;
+            if (!s.animals.Any(a=>a.kind==K.Burrower && D(a.p,cave.pos)<38) && (z>17 || R()<.36f))
+            {
+                var nest=land.Chamber(cave,0,z<16 ? 17 : 26);
+                if (D(nest,h.p)>4) AddAnimal(K.Burrower,nest,PI);
+            }
+        }
+        void Explore(Hunter h, Spot z)
+        {
+            if (s.Gone(z.id))
+            {
+                h.Say(z.kind + " / Picked clean");
+                return;
+            }
+            s.spent[z.id] = 0;
+            switch (z.kind)
+            {
+                case Node.Spring:
+                    h.water = 100;
+                    Grant(h,I.Water,2);
+                    s.Sound(Sfx.splash,z.pos);
+                    break;
+                case Node.Mill:
+                    Grant(h,I.Wood,14);
+                    Grant(h,I.IronAxe,1);
+                    s.Sound(Sfx.creak,z.pos);
+                    break;
+                case Node.Kiln:
+                    if (h.bag[I.Rock] >= 3)
+                    {
+                        h.bag[I.Rock] -= 3;
+                        Grant(h,I.Scrap,8);
+                    }
+                    else Grant(h,I.Scrap,3);
+                    s.Sound(Sfx.hiss,z.pos);
+                    break;
+                case Node.Apiary:
+                    h.food = Min(100,h.food+42);
+                    Grant(h,I.Tonic,2);
+                    break;
+                case Node.Infirmary:
+                    h.hp = 100;
+                    Grant(h,I.Splint,1);
+                    break;
+                case Node.Fishery:
+                    Grant(h,I.Rod,1);
+                    Grant(h,I.Jerky,3);
+                    break;
+                case Node.Shrine:
+                    s.silence = 9;
+                    s.Sound(Sfx.call,z.pos);
+                    Grant(h,I.Scrap,5);
+                    h.Say("OFFERING   /   The whistle\n\nFar away means close. When it sounds beside you,\nlook for the brim of a hat across the creek.",9);
+                    break;
+                case Node.Cave:
+                    Grant(h,I.Rock,8);
+                    Grant(h,I.Scrap,4);
+                    s.Sound(Sfx.rasp,h.p - Dir(h.yaw)*2);
+                    s.silence=6;
+                    break;
+            }
+        }
         void Chop(Hunter h, Spot z)
         {
-            if (h.cool > 0 || h.energy < 6)
+            if (h.cool > 0) return;
+            if (D(h.p,z.pos) > 2.25f) { h.Say("Step closer to the trunk",.6f); return; }
+            if (land.Below(h.p))
                 return;
-            int left = s.spent.TryGetValue(z.id, out int n) ? n : 3;
+            int left = s.spent.TryGetValue(z.id, out int n) ? n : 6;
             if (left <= 0)
                 return;
-            h.energy -= 6;
-            h.cool = .46f;
+            int power = h.held == I.SteelAxe ? 3 : h.held == I.IronAxe ? 2 : 1;
+            h.strike = z.pos + Up * Clip(h.Eye.Y - z.pos.Y - .47f, .38f, 1.55f) - Dir(Angle(z.pos-h.p)) * z.Radius;
+            h.cool = .53f - .04f * power;
             h.actionTime = .43f;
             h.noise = 2;
             s.Sound(Sfx.axe, z.pos);
-            s.spent[z.id] = --left;
+            s.spent[z.id] = left = System.Math.Max(0, left - power);
             if (left == 0)
             {
                 Grant(h, I.Stick, 2);
                 Grant(h, I.Wood, 5);
-                s.Sound(Sfx.twig, z.pos);
+                s.timber.Add(new Timber { tree = z, yaw = Angle(z.pos - h.p), at = s.elapsed + .21f });
+                s.Sound(Sfx.timber, z.pos);
             }
             else
-                h.Say("Timber    /    " + left + " more hit" + (left == 1 ? "" : "s"), 1);
+                h.Say("Timber    /    " + ((left + power - 1) / power) + " more hit" + (left <= power ? "" : "s"), 1);
         }
         void Attack(Hunter h, Controls i)
         {
@@ -697,7 +805,13 @@ namespace Ridge
                 return;
             I item = h.held;
             bool melee = Catalog.Melee(item);
-            if (melee && h.energy < 6)
+            if (item == I.Hammer)
+            {
+                Do(h, new Controls { action = Act.Salvage });
+                return;
+            }
+            if (item == I.Rod) { Fish(h); return; }
+            if (melee && !Catalog.Axe(item) && h.energy < 6)
                 return;
             if (!melee && item != I.Bow && item != I.Rifle && item != I.Shotgun)
                 return;
@@ -711,10 +825,21 @@ namespace Ridge
                 h.Say("Reload first");
                 return;
             }
-            float range = melee ? item == I.Spear ? 3.82f : 2.8f : item == I.Shotgun ? 24 : item == I.Bow ? 15 + 42 * i.draw : 120;
+            float range = melee ? item == I.Spear ? 3.82f : 2.8f : item == I.Shotgun ? 24 : 120;
             Vector3 eye = i.vr ? h.p + i.hand : h.Eye, dir = i.vr ? Dir(i.aimY, i.aimP) : Dir(h.yaw, h.pitch);
             if (i.vr && Catalog.Gun(item))
                 eye += Dir(i.aimY, i.aimP + PI / 2) * (item == I.Rifle ? .174f : .081f);
+            if (item == I.Bow)
+            {
+                h.bag[I.Arrow]--;
+                h.cool = .72f;
+                h.noise = 1.2f;
+                h.actionTime = .4f;
+                s.arrows.Add(new Shaft { owner = h.id, tip = eye, velocity = dir * (31 + 59 * i.draw) + Up * (3.05f * i.draw),
+                    remaining = 44 + 102 * i.draw, damage = 26 + 49 * i.draw });
+                s.Sound(Sfx.bow, h.p);
+                return;
+            }
             Beast hit = null;
             float close = range;
             foreach (var a in s.animals)
@@ -722,7 +847,7 @@ namespace Ridge
                 if (a.hp <= 0)
                     continue;
                 float height = a.Height;
-                var dv = a.p + Up * (height * .74f) - eye;
+                var dv = a.p + Up * (a.Lift + height * .74f) - eye;
                 float d = Vector3.Dot(dv, dir), radius = Max(.29f, Min(.84f, height * .49f));
                 if (melee)
                 {
@@ -738,7 +863,8 @@ namespace Ridge
                     hit = a;
                 }
             }
-            if (melee && hit == null && item == I.Axe)
+            if (melee && hit != null && !Visible(eye, hit.p+Up*(hit.Lift+hit.Height*.63f))) hit=null;
+            if (melee && hit == null && Catalog.Axe(item))
             {
                 var z = s.Look(h, land).s;
                 if (z.id != 0 && z.Tree)
@@ -751,31 +877,23 @@ namespace Ridge
                 h.rounds--;
             if (item == I.Shotgun)
                 h.shells--;
-            if (item == I.Bow)
-                h.bag[I.Arrow]--;
-            if (melee)
-                h.energy -= 6;
+            h.strike = Vector3.Zero;
+            if (melee && (!Catalog.Axe(item) || hit != null))
+                h.energy = Max(0,h.energy - 6);
             h.actionTime = .4f;
-            h.cool = melee ? item == I.Maul ? .92f : item == I.Axe || item == I.Spear ? .58f : .35f : .8f;
-            h.flash = melee || item == I.Bow ? 0 : .12f;
+            h.cool = melee ? item == I.Maul ? .92f : Catalog.Axe(item) || item == I.Spear ? .58f : .35f : .8f;
+            h.flash = melee ? 0 : .12f;
             h.noise = h.flash > 0 ? 8 : 1.2f;
-            s.Sound(melee ? Sfx.thud : item == I.Bow ? Sfx.bow : Sfx.gun, h.p);
+            s.Sound(melee ? Sfx.thud : Sfx.gun, h.p);
             if (hit == null)
                 return;
             if (!melee)
                 for (float t = .5f; t < close - .4f; t += .35f)
                 {
                     var p = eye + dir * t;
-                    if (land.Y(p.X, p.Z) > p.Y)
-                        return;
-                    foreach (var b in s.structures)
-                        if (b.Blocks(p, .1f) && !(b.kind == B.Window && p.Y > b.p.Y + 1 && p.Y < b.p.Y + 2.15f))
-                            return;
-                    foreach (var z in land.Near(p, 3))
-                        if ((z.Site || !s.Gone(z.id)) && Wilderness.Blocks(z, p) && p.Y < z.pos.Y + (z.Tree ? 9 : 2.6f))
-                            return;
+                    if (Impact(p)) return;
                 }
-            Damage(hit, item == I.Shotgun ? 98 : item == I.Rifle ? 88 : item == I.Bow ? 21 + 43 * i.draw : item == I.Maul ? 65 : item == I.Spear ? 36 : item == I.Saber ? 35 : item == I.Axe ? 31 : 17);
+            Damage(hit, item == I.Shotgun ? 98 : item == I.Rifle ? 88 : item == I.Maul ? 65 : item == I.Spear ? 36 : item == I.Saber ? 35 : item == I.SteelAxe ? 49 : item == I.IronAxe ? 34 : item == I.Axe ? 22 : 17);
             h.Say(hit.hp <= 0 ? hit.Monster ? "The woods fall silent" : "Game down" : "Hit", 1.3f);
         }
         void Damage(Beast a, float amount)
@@ -789,7 +907,8 @@ namespace Ridge
             if (a.hp <= 0)
             {
                 if (!a.Monster)
-                    Drop(a.p, I.Meat, a.kind == K.Elk || a.kind == K.Bear ? 5 : a.kind == K.Buck ? 3 : 1, true);
+                    s.drops.Add(new Parcel { p = a.p, item = I.Meat, carcass = true, species = a.kind, yaw = a.yaw,
+                        count = a.kind == K.Moose || a.kind == K.BrownBear ? 7 : a.kind == K.Elk || a.kind == K.BlackBear ? 5 : a.kind == K.Buck ? 3 : 1 });
                 else
                     Drop(a.p, I.Scrap, 1);
             }

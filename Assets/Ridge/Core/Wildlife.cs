@@ -10,6 +10,7 @@ namespace Ridge
         public Beast AddAnimal(K kind, Vector3 p, float yaw = 0)
         {
             var a = new Beast { id = s.serial++, kind = kind, p = p, home = p, yaw = yaw, hp = Catalog.HP(kind), think = 3 + R() * 7, urge = 12 + R() * 18 };
+            if (kind==K.Mothman) a.air=4.5f;
             s.animals.Add(a);
             return a;
         }
@@ -19,7 +20,10 @@ namespace Ridge
             var p = land.Ground(center + Dir(R() * Turn) * (18 + R() * 49));
             if (p.Y < .28f || !Clear(p))
                 return;
-            var kind = r < .29f ? K.Buck : r < .4f ? K.Elk : r < .51f ? K.Turkey : r < .65f ? K.Rabbit : r < .72f ? K.Squirrel : r < .79f ? K.Fox : r < .85f ? K.Coyote : r < .9f ? K.Boar : r < .955f ? K.Bear : K.Wolf;
+            var kind = r < .22f ? K.Buck : r < .31f ? K.Elk : r < .41f ? K.Turkey : r < .54f ? K.Rabbit :
+                r < .61f ? K.Squirrel : r < .68f ? K.Fox : r < .74f ? K.Coyote : r < .79f ? K.Boar :
+                r < .83f ? K.BlackBear : r < .86f ? K.BrownBear : r < .9f ? K.Moose : r < .94f ? K.MountainLion :
+                r < .96f ? K.Badger : K.Wolf;
             AddAnimal(kind, p, R() * Turn);
             if (kind == K.Wolf && Clear(p + Vector3.UnitX * 2))
                 AddAnimal(kind, land.Ground(p + Vector3.UnitX * 2), R() * Turn);
@@ -39,7 +43,7 @@ namespace Ridge
                         if (s.day > 4 && s.Night && s.clock > 510 && !s.animals.Any(x => x.Monster))
                             foreach (var a in land.Near(m.p, 16))
                                 if (a.kind == Node.Cave && !s.animals.Any(b => b.kind == K.Burrower && D(a.pos, b.p) < 42) && R() < .38f)
-                                    AddAnimal(K.Burrower, a.pos);
+                                    AddAnimal(K.Burrower, land.Chamber(a,0,11));
                     }
             }
             if (s.Night && (s.omen -= dt) <= 0)
@@ -78,18 +82,31 @@ namespace Ridge
             float level = Sat((s.day - 1) / 38f);
             bool first = s.encounters == 0;
             // One shared budget for the whole party. Early sounds have no physical attacker.
-            float grace = Max(65, 155 - 12 * (s.day - 1));
+            float grace = Max(32, 96 - 10 * (s.day - 1));
             if (s.clock < 360 + grace)
             {
                 s.nextEvent = 360 + grace - s.clock + R() * 24;
                 return;
             }
             int cap = s.day <= 4 ? 1 : s.day <= 12 ? 2 : 3;
-            s.nextEvent = (130 + R() * 55) * (1 - .5f * level);
+            s.nextEvent = (87 + R() * 45) * (1 - .5f * level);
             if (s.animals.Count(a => a.Monster) >= cap) return;
             float r = R();
             K k = first ? K.Watcher : s.encounters == 1 ? K.Hollow : s.encounters == 2 ? K.Whistler :
                 s.encounters == 3 ? K.Mimic : r < .25f ? K.Hollow : r < .5f ? K.Longman : r < .8f ? K.Mimic : K.Burrower;
+            // Introduce one new threat at each milestone. Later waves can mix them.
+            if (s.day > 1)
+            {
+                if (first && s.day >= 10 && (s.day == 10 || r < .4f)) k = K.Wechuge;
+                else if (first && s.day >= 6 && (s.day == 6 || r < .61f)) k = K.Wendigo;
+                else if (first && s.day >= 4 && (s.day == 4 || r < .82f)) k = K.Mothman;
+                else if (first || r < .18f) k = K.Silbon;
+                else if (s.day >= 10 && r > .87f) k = K.Wechuge;
+                else if (s.day >= 6 && r > .69f) k = K.Wendigo;
+                else if (s.day >= 4 && r > .5f) k = K.Mothman;
+                else if (r < .31f && s.day >= 3) k = K.Longman;
+                else if (r < .41f) k = K.Burrower;
+            }
             for (int attempt = 0; attempt < 32; attempt++)
             {
                 var p = land.Ground(h.p + Dir(h.yaw + (R() - .5f) * (attempt < 12 ? 1.4f : Turn)) *
@@ -97,7 +114,7 @@ namespace Ridge
                 if (p.Y < .08f || !Clear(p) || party.Any(m => D(m.p, p) < (first ? 34 : 24))) continue;
                 var a = AddAnimal(k, p, Angle(h.p - p) + (k == K.Hollow ? 1.28f : 0));
                 s.encounters++;
-                s.Sound(k == K.Mimic ? Sfx.mimic : k == K.Whistler ? Sfx.whistle : k == K.Longman ? Sfx.chime : Sfx.rustle, p);
+                s.Sound(k == K.Silbon ? Sfx.call : k == K.Mothman ? Sfx.wings : k == K.Wendigo ? Sfx.mimic : k == K.Wechuge ? Sfx.fracture : k == K.Mimic ? Sfx.mimic : k == K.Whistler ? Sfx.whistle : k == K.Longman ? Sfx.chime : Sfx.rustle, p);
                 s.visitors++;
                 if (first)
                 {
@@ -115,11 +132,12 @@ namespace Ridge
             for (float t = .5f; t < len - .3f; t += .46f)
             {
                 var point = origin + dir * t;
-                if (land.Y(point.X, point.Z) > point.Y)
+                if (land.RockAt(point))
                     return false;
                 foreach (var wall in s.structures)
-                    if (wall.kind != B.Window && wall.Blocks(point, .18f))
+                    if (wall.Slab(point) || wall.kind != B.Window && wall.Blocks(point, .18f))
                         return false;
+                if (land.Below(point)) continue;
                 foreach (var z in land.Near(point, 3.1f))
                 {
                     if (!z.Site && s.Gone(z.id))
@@ -135,6 +153,9 @@ namespace Ridge
             if (a.hp <= 0)
                 return;
             a.age += dt;
+            a.leap = Max(0,a.leap - dt);
+            a.recovery -= dt;
+            a.p.Y = a.kind==K.Mothman ? land.Y(a.p.X,a.p.Z) : Ground(a.p);
             a.think -= dt;
             a.cool -= dt;
             a.hurt -= dt;
@@ -145,6 +166,7 @@ namespace Ridge
             foreach (var h in s.players)
                 if (h.Alive && h.online)
                 {
+                    if (Abs(a.p.Y-h.p.Y)>3 && land.Below(a.p)!=land.Below(h.p)) continue;
                     float r = D(a.p, h.p);
                     if (r < d)
                     {
@@ -176,7 +198,7 @@ namespace Ridge
             if (!a.Monster)
             {
                 bool pack = a.kind == K.Wolf;
-                bool beast = pack || a.kind == K.Boar || a.kind == K.Bear || a.kind == K.Coyote;
+                bool beast = pack || a.kind == K.Boar  || a.kind == K.Coyote;
                 float scent = Max(0, Vector3.Dot(Dir(s.wind), Safe(-diff)));
                 float radius = target.noise > 3 ? 49 : target.noise > 0 ? 16 : (target.lift > .2f ? 3.4f : 6.1f) + scent * 6;
                 if (s.Wet)
@@ -185,6 +207,27 @@ namespace Ridge
                     a.alert = 4;
                 bool wasCharging = a.charging;
                 a.charging = beast && (pack && d < (s.Night ? 22 : 10) || d < 4 || a.hp < Catalog.HP(a.kind) && d < 14 || s.Night && d < 7);
+                bool wounded = a.hp < Catalog.HP(a.kind);
+                switch (a.kind)
+                {
+                    case K.BlackBear:
+                        // Usually retreats, but fights when wounded or crowded.
+                        a.charging = d < 1.8f || wounded && d < 10;
+                        if (!a.charging && d < 16) a.alert = 5;
+                        break;
+                    case K.BrownBear:
+                        a.charging = d < (wounded ? 25 : wasCharging ? 16 : 9);
+                        break;
+                    case K.Moose:
+                        a.charging = d < (wounded ? 22 : wasCharging ? 14 : 8);
+                        break;
+                    case K.Badger:
+                        a.charging = d < 2.3f || wounded && d < 5;
+                        break;
+                    case K.MountainLion:
+                        a.charging = d < (seen && !wasCharging ? 15 : 26);
+                        break;
+                }
                 if (a.charging)
                 {
                     goal = face;
@@ -193,6 +236,19 @@ namespace Ridge
                     if (pack && d > 4)
                         goal += (a.id % 2 == 0 ? 1 : -1) * .44f;
                     velocity = pack ? (d < 7 ? 7.35f : 5.51f) : a.kind == K.Boar ? 6.48f : 4.18f;
+                    if (a.kind == K.Moose || a.kind == K.BrownBear)
+                        velocity = a.kind == K.Moose ? 9.25f : 7.55f;
+                    if (a.kind == K.MountainLion)
+                    {
+                        if (d > 5) goal += .92f * Sin(5.1f * a.age);
+                        else if (d > 2 && a.recovery <= 0 && Visible(a.p + Up,target.Eye))
+                        {
+                            a.leap = .64f;
+                            a.recovery = 4;
+                            s.Sound(Sfx.grunt,a.p);
+                        }
+                        velocity = a.leap > 0 ? 10.6f : 6.3f;
+                    }
                 }
                 else if (a.alert > 0)
                 {
@@ -224,7 +280,7 @@ namespace Ridge
                 if (a.think <= 0)
                 {
                     a.think = 8 + R() * 16;
-                    s.Sound(a.kind == K.Whistler ? Sfx.whistle : a.kind == K.Mimic ? Sfx.mimic : a.kind == K.Burrower ? Sfx.twig : Sfx.breath, a.p);
+                    s.Sound(a.kind == K.Mothman ? Sfx.wings : a.kind == K.Silbon ? Sfx.call : a.kind == K.Wendigo ? Sfx.mimic : a.kind == K.Wechuge ? Sfx.fracture : a.kind == K.Whistler ? Sfx.whistle : a.kind == K.Mimic ? Sfx.mimic : a.kind == K.Burrower ? Sfx.twig : Sfx.breath, a.p);
                 }
                 switch (a.kind)
                 {
@@ -273,8 +329,14 @@ namespace Ridge
                         }
                         break;
                     case K.Whistler:
-                        if (d < 8 || a.alert > 0)
-                            a.charging = true;
+                        if (Throw(a,target,d,dt)) { rage=false; velocity=0; break; }
+                        if (d>4 && d<13 && a.age<28)
+                        {
+                            goal+=1.62f;
+                            velocity=3.6f;
+                            rage=false;
+                            break;
+                        }
                         if (d > 4)
                             goal += .63f * Sin(a.age * .89f);
                         if (a.age > 9)
@@ -314,7 +376,7 @@ namespace Ridge
                         rage |= alone;
                         break;
                     case K.Burrower:
-                        if (D(a.p, a.home) > 17)
+                        if (D(a.p, a.home) > 17 && !land.Below(a.home))
                         {
                             goal = Angle(a.home - a.p);
                             velocity = 2.6f;
@@ -326,48 +388,94 @@ namespace Ridge
                             velocity = rage ? 4.5f : 0;
                         }
                         break;
+                    case K.Silbon:
+                        // Circles unseen, throwing the whistle to the far side of the listener.
+                        if (a.recovery <= 0)
+                        {
+                            s.Sound(Sfx.call, target.p + Dir(face) * (d < 9 ? 28 : 3));
+                            a.recovery = 7;
+                        }
+                        if (d > 6) goal += 1.02f;
+                        rage = d < 7 || a.alert > 0 || a.age > 24;
+                        velocity = rage ? 7.8f : seen ? 1.1f : 4.4f;
+                        break;
+                    case K.Mothman:
+                        Swoop(a,d,dt,ref goal,out velocity,out rage);
+                        break;
+                    case K.Wendigo:
+                        rage = !seen || d < 5 || a.alert > 0 || target.noise > 0;
+                        velocity = rage ? 9.4f : .38f;
+                        if (d < 12 && !a.startled)
+                        {
+                            a.startled = true;
+                            s.Sound(Sfx.mimic,target.p - Dir(target.yaw) * 2);
+                        }
+                        break;
+                    case K.Wechuge:
+                        rage = !Throw(a,target,d,dt);
+                        velocity = !rage ? 0 : a.age % 8 < 2.5f ? 8.6f : 3.8f;
+                        break;
                     case K.Longman:
                         velocity = lit ? -2.3f : pace * .93f;
                         rage = !lit;
                         break;
                 }
-                a.charging = a.kind == K.Hollow ? rage : rage || a.kind != K.Watcher && d < 2.3f;
+                a.charging = a.kind == K.Hollow || a.kind == K.Mothman ? rage : rage || a.kind != K.Watcher && d < 2.3f;
                 if (a.age > 110 && s.day < 4 && a.alert <= 0 && !(a.kind == K.Hollow && a.raise == 0))
                 {
                     goal += PI;
                     velocity = 4;
                     a.charging = false;
                 }
-                if ((a.kind != K.Watcher || rage) && d < 6 && a.alert <= 0 && (target.sheltered || s.day < 3 && s.structures.Any(b => b.kind == B.Fire && b.fuel > 0 && D(target.p, b.p) < 3.6f)))
+                if (a.kind < K.Wendigo && (a.kind != K.Watcher || rage) && d < 6 && a.alert <= 0 && (target.sheltered || s.day < 3 && s.structures.Any(b => b.kind == B.Fire && b.fuel > 0 && D(target.p, b.p) < 3.6f)))
                 {
                     velocity = -1.2f;
                     a.charging = false;
                 }
             }
             a.yaw += Delta(a.yaw, goal) * Min(1, dt * 6.8f);
-            if (d < 1.72f && Abs(diff.Y) < 2.25f && a.charging && a.cool <= 0 && !s.structures.Any(b => b.Blocks((a.p + target.p) * .5f, d * .5f) && b.kind == B.Window) && Visible(a.p + Up * .95f, target.p + Up * .97f))
+            if (d < 1.72f && Abs(diff.Y-a.Lift) < 2.25f && a.charging && a.cool <= 0 && !s.structures.Any(b => b.Blocks((a.p + target.p) * .5f, d * .5f) && b.kind == B.Window) && Visible(a.p + Up * (.95f+a.Lift), target.p + Up * .97f))
             {
                 a.cool = 2.2f;
                 target.damageYaw = Angle(a.p - target.p);
                 s.Sound(Sfx.impact, target.Eye);
-                target.Hurt(a.kind == K.Longman ? 33 : a.Monster ? 21 + Min(12, s.day * .4f) : 13);
+                float damage = a.kind == K.Wechuge ? 48 : a.kind == K.Wendigo ? 39 : a.kind == K.Longman ? 36 :
+                    a.Monster ? 26 + Min(12,s.day * .6f) : a.kind == K.BrownBear ? 34 : a.kind == K.Moose ? 29 :
+                    a.kind == K.MountainLion ? (a.leap > 0 ? 34 : 21) : a.kind == K.BlackBear ? 19 : 13;
+                target.Hurt(damage, a.kind == K.Silbon ? "El Silbon" : a.kind.ToString());
                 s.Sound(a.Monster ? Sfx.rasp : Sfx.grunt, a.p);
             }
             if (d < 1.12f && a.charging)
                 velocity = 0;
-            var seek = land.Walk(a.p + Dir(a.yaw) * dt * velocity);
-            seek.Y = Max(seek.Y, Ground(seek));
+            Vector3 Advance()
+            {
+                var p = a.p + Dir(a.yaw) * dt * velocity;
+                p.Y = a.kind==K.Mothman ? land.Y(p.X,p.Z) : Ground(p);
+                return p;
+            }
+            bool Blocked(Vector3 p)
+            {
+                var feet=p+Up*a.Lift;
+                if (p.Y>a.p.Y+.62f || !a.Monster && p.Y<.1f || !Clear(feet)) return true;
+                foreach(var b in s.structures)
+                {
+                    float overhead=b.Top(p)-feet.Y;
+                    if(overhead>.04f && overhead<a.Height+.16f) return true;
+                }
+                return false;
+            }
+            var seek = Advance();
             foreach (var b in s.structures)
             {
-                if (b.kind == B.Snare && D(b.p, seek) < .8f && b.hp > 0)
+                if (b.kind == B.Snare && Abs(b.p.Y - seek.Y - a.Lift) < .6f && D(b.p, seek) < .8f && b.hp > 0)
                 {
                     Damage(a, 80);
                     b.hp = 0;
                     s.Sound(Sfx.axe, b.p);
                 }
-                if (b.Blocks(seek, .29f) && a.charging && a.cool <= 0)
+                if (b.Blocks(seek+Up*a.Lift, .29f) && a.charging && a.cool <= 0)
                 {
-                    b.hp -= 18 + (int)Min(20, s.day * .46f);
+                    b.hp -= (a.kind == K.Wechuge ? 60 : 22) + (int)Min(20, s.day * .46f);
                     a.cool = 1.52f;
                     s.Sound(Sfx.build, b.p);
                     if (b.kind == B.Spikes)
@@ -376,11 +484,11 @@ namespace Ridge
             }
             if (velocity == 0)
                 return;
-            if ((!a.Monster && seek.Y < .1f) || !Clear(seek))
+            if (Blocked(seek))
             {
                 a.yaw += 1.56f;
-                seek = land.Walk(a.p + Dir(a.yaw) * dt * velocity);
-                if (!Clear(seek) || !a.Monster && seek.Y < .1f)
+                seek = Advance();
+                if (Blocked(seek))
                     return;
             }
             a.p = seek;
@@ -388,6 +496,7 @@ namespace Ridge
             a.gait += dt * Abs(velocity) * 2.69f;
             if ((int)(old / 6) != (int)(a.gait / 6))
             {
+                if (a.kind==K.Mothman || a.leap>0) return;
                 if (a.Monster && d < 13 && a.kind != K.Longman)
                     s.Sound(Sfx.step, a.p);
                 if (d < 38 && s.tracks.Count < 100)

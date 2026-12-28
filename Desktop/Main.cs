@@ -111,7 +111,7 @@ namespace Ridge
             Directory.SetCurrentDirectory(AppContext.BaseDirectory);
             using var game = new Game(root);
             SetTraceLogLevel(TraceLogLevel.Warning);
-            SetConfigFlags(ConfigFlags.ResizableWindow | ConfigFlags.Msaa4xHint);
+            SetConfigFlags(ConfigFlags.ResizableWindow | ConfigFlags.Msaa4xHint | (review ? ConfigFlags.HiddenWindow : 0));
             InitWindow(1280, 720, "Hush Ridge");
             SetWindowMinSize(854, 480);
             SetExitKey(Key.Null);
@@ -130,7 +130,7 @@ namespace Ridge
             int frame = 0;
             while (!game.exit && !WindowShouldClose())
             {
-                if (review && frame > 21)
+                if (review && frame > 45)
                     break;
                 Keys k = review ? Review(game, frame) : Input(game);
                 float dt = review ? .035f : GetFrameTime();
@@ -157,10 +157,18 @@ namespace Ridge
                 }
                 EndDrawing();
                 if (review)
-                    TakeScreenshot("test" + frame + ".png");
+                    CaptureReview(frame);
                 frame++;
             }
             CloseWindow();
+        }
+        // Read the actual viewport. The Windows screenshot helper applies desktop DPI a second time.
+        static unsafe void CaptureReview(int frame)
+        {
+            int w=GetScreenWidth(), h=GetScreenHeight();
+            var shot=new Image { Width=w, Height=h, Mipmaps=1, Format=PixelFormat.UncompressedR8G8B8A8, Data=Rlgl.ReadScreenPixels(w,h) };
+            try { ExportImage(shot,"test"+frame+".png"); }
+            finally { UnloadImage(shot); }
         }
         static Keys Review(Game g, int frame)
         {
@@ -273,6 +281,73 @@ namespace Ridge
                     g.Self.p = g.session.Land.Point(0, 0);
                     g.Self.held = I.Maul;
                     g.S.structures.Add(new Piece { kind = B.Door, p = g.session.Land.Point(0, 3), open = true, hinge = 1, hp = 120 });
+                }
+                if (frame >= 22)
+                {
+                    var w = g.session.Land;
+                    g.S.animals.Clear();
+                    g.S.structures.Clear();
+                    g.Self.p = w.Point(0,0);
+                    g.Self.light = false;
+                    g.Self.held = I.Axe;
+                    g.Self.notice = g.Self.actionTime = g.Self.cool = 0;
+                    g.Self.bag[I.Hammer] = g.Self.bag[I.Rod] = g.Self.bag[I.SteelAxe] = 1;
+                    if (frame == 22) { g.page = Page.Craft; g.select = 24; }
+                    if (frame == 23) { g.page = Page.Build; g.select = (int)B.Garden; }
+                    if (frame == 24) { g.Self.p = w.Point(39,-38); g.Self.light = true; }
+                    if (frame == 25)
+                    {
+                        g.S.clock=500;
+                        g.Self.light=true;
+                        g.session.sim.AddAnimal(K.Mothman,w.Point(0,7),MathF.PI);
+                        g.pitch=.51f;
+                    }
+                    if (frame == 26)
+                    {
+                        g.S.clock=500;
+                        g.pitch=-.25f;
+                        g.S.structures.Add(new Piece {kind=B.Fire,p=w.Point(-1,3),hp=60,fuel=200});
+                        g.S.structures.Add(new Piece {kind=B.Garden,p=w.Point(1,3),hp=60,fuel=180});
+                        g.S.structures.Add(new Piece {kind=B.Gate,p=w.Point(0,4.5f),hp=60});
+                        g.S.structures.Add(new Piece {kind=B.Lantern,p=w.Point(1.4f,2),hp=50});
+                    }
+                    if (frame == 27)
+                    {
+                        g.session.sim.AddAnimal(K.BrownBear,w.Point(-2,5),MathF.PI);
+                        g.session.sim.AddAnimal(K.BlackBear,w.Point(0,5),MathF.PI);
+                        g.session.sim.AddAnimal(K.Moose,w.Point(2,5),MathF.PI);
+                    }
+                    if (frame == 28)
+                    {
+                        g.Self.p = w.Point(3.7f,1.2f);
+                        g.Self.actionTime=.245f;
+                        g.Self.strike=w.Point(3.7f,2.38f)+Up*1.18f;
+                    }
+                    if (frame == 29)
+                    {
+                        g.S.clock=500;
+                        g.Self.light=true;
+                        g.session.sim.AddAnimal(K.Wendigo,w.Point(-1.3f,5),MathF.PI);
+                        g.session.sim.AddAnimal(K.Wechuge,w.Point(1.3f,5),MathF.PI);
+                    }
+                    if (frame == 30) g.Self.p=w.Point(-132,49);
+                    if (frame == 31) { g.Self.p=w.Point(8,175); g.S.clock=490; g.Self.light=true; }
+                    if (frame >= 33)
+                    {
+                        var cave=w.Sites.Find(z=>z.kind==Node.Cave);
+                        g.Self.p=w.Chamber(cave,0,frame==33 ? 1 : frame==34 ? 11 : 24);
+                        g.Self.light=true;
+                        g.yaw=frame==34 ? MathF.PI/2 : 0;
+                        g.pitch=frame==33 ? -.44f : -.12f;
+                    }
+                    if (frame >= 36)
+                    {
+                        g.Self.light=false;
+                        g.Self.p=w.Point(-.3f,.1f+(frame-36)*.16f);
+                        g.pitch=-.12f;
+                        g.yaw=.01f*(frame-36);
+                    }
+                    if (frame == 32) { g.Self.held=I.Rod; g.Self.p=w.Point(-9,0); g.yaw=-MathF.PI/2; g.pitch=-.27f; k.click=true; }
                 }
                 if (frame == 21)
                 {

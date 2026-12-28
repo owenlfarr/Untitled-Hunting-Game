@@ -10,7 +10,7 @@ namespace Ridge.Editor
 {
     // Each .ridge file creates a native model prefab plus independently editable mesh
     // subassets. Runtime drawing and editor previews share the same geometry recipes.
-    [ScriptedImporter(1, "ridge")]
+    [ScriptedImporter(2, "ridge")]
     public sealed class RidgeModelImporter : ScriptedImporter
     {
         [Range(0, 3)] public int variant;
@@ -40,7 +40,7 @@ namespace Ridge.Editor
                 t.AddComponent<MeshFilter>().sharedMesh = mesh;
                 t.AddComponent<MeshRenderer>().sharedMaterial = mat;
             }
-            if (Enum.TryParse<K>(name, out K k))
+            if (Enum.TryParse<K>(name == "Bear" ? "BlackBear" : name, out K k))
             {
                 var r = Art.Animal(k);
                 var flip = V(-1, 1, 1);
@@ -51,6 +51,7 @@ namespace Ridge.Editor
                 Add("Left back", r.hindL, r.hip * flip);
                 Add("Right back", r.hindR, r.hip);
                 Add("Hollow jaw", r.extra, r.neck);
+                if (k==K.Mothman) Add("Wings",Art.FoldedWings(),V3.Zero);
                 root.transform.localScale = Vector3.one * r.size;
             }
             else if (name.StartsWith("World_"))

@@ -1,6 +1,6 @@
-# Hush Ridge • Playtest 2
+# Hush Ridge • Windows release candidate 3
 
-All party members need Playtest 2. This revision starts a separate world and keeps previous saves untouched. The Windows download runs the same game logic in a standalone .NET desktop client. Use this project for Unity editing, PCVR or Quest builds.
+All party members need version 3. This revision starts a separate world and keeps previous saves untouched. The Windows download runs the same game logic in a standalone .NET desktop client. Use this project for Unity editing, PCVR or Quest builds.
 
 This folder is the Unity project. You can recognize the root by the three folders named Assets, Packages and ProjectSettings. The game generates the forest, camera, interface and visible characters in Play mode. An empty-looking Scene view before pressing Play is expected.
 
@@ -15,7 +15,7 @@ This is a development build. The runtime C# was compiled against Unity reference
 
 ## Try the first night
 
-Start with the hatchet. Walk up to a tree, face its trunk, and hold the left mouse button through three hits. Look at a small rock and press E. Open B, select Campfire, click Place, aim at clear ground, and click when the preview turns green. Put the fire close to where you plan to spend the night. Use E to add timber. Six minutes of daylight are followed by ten minutes of night.
+Start with the hatchet. Walk up to a tree, face its trunk, and hold the left mouse button through six hits. Look at a small rock and press E. Open B, select Campfire, click Place, aim at clear ground, and click when the preview turns green. Put the fire close to where you plan to spend the night. Use E to add timber. Six minutes of daylight are followed by seven minutes of night.
 
 Campfire requires 3 timber and 2 stone. Workbench requires 5 timber and 2 stone. Both are in Build. Stand near the bench and press C. Select the longbow to see 3 sticks and 3 fiber. Select arrows to make six from 2 sticks and 1 stone. The button under a locked recipe takes you directly to the workbench blueprint. Open Tab to equip items. A green bar indicates a ready recipe. Red counts indicate a shortage.
 
@@ -27,6 +27,14 @@ Equip a bow with 3 or from the pack. Hold the left mouse button to draw and rele
 
 If somebody goes down, stand beside them and press E before they bleed out. Spectators return at dawn if a teammate stays alive. Every completed night adds one dawn to the result. A full wipe ends the expedition, deletes its active save and leaves the record behind.
 
+## Fieldcraft and exploration
+
+At a workbench choose **C → More** for the claw hammer, fishing rod, iron axe and steel axe. Aim a hammer at a built piece and left-click to salvage it. Empty storage first. Look down for closer placement of deployables. Use E to operate gates and lanterns, plant a blackberry, water the bed with creek water and harvest. Cast near open water and click again at the bite. Trout yields two portions for the campfire.
+
+Explore a mill, spring, apiary, kiln, infirmary, fishery and shrine. Enter the cave at E 39 / N -31 from the south. Follow either side of the underground loop to reach the deep cairn. Watch for movement behind the support posts.
+
+The new threats first appear on nights 2, 4, 6 and 10. El Silbon throws his voice, Mothman dives from above, the Wendigo follows noise and the Wechuge throws ice. Later encounters vary. Back away from a moose, give brown bears space and watch the mountain lion's leap.
+
 ## Desktop controls
 
 | Input | Action |
@@ -35,7 +43,7 @@ If somebody goes down, stand beside them and press E before they bleed out. Spec
 | Left Shift, left Ctrl, Space | Sprint, crouch, jump |
 | E | Gather, loot, harvest, revive, use or grab a ladder. Hold W or S to climb or descend. Space releases. |
 | Left mouse, right mouse | Use tool or attack, aim with optics or firearms |
-| 1–8, mouse wheel | Equip hatchet, knife, bow, rifle, shotgun, binoculars, flashlight, torch. The wheel also cycles the three new melee weapons. |
+| 1–8, mouse wheel | Equip hatchet, knife, bow, rifle, shotgun, binoculars, flashlight, torch. The wheel also cycles all owned tools. |
 | F, R | Toggle light, reload |
 | Tab, C, B, M | Pack, craft, build, map |
 | R or right click, left click, Esc | Rotate, place, cancel building |
@@ -70,8 +78,8 @@ Use the Unity Hub Android Build Support module with SDK, NDK, and OpenJDK for Qu
 
 - Assets/Ridge/Core contains the shared rules, controls, UI, models, world and network code.
 - Assets/Ridge/Client contains the Unity renderer, XR controller, camera and audio bridge.
-- Assets/Art/Models contains 63 Unity model definitions. The scripted importer builds native meshes from the same recipes used by the game. The generated model gallery is for inspection. Editing it does not change the underlying runtime geometry.
-- ArtSource/Models includes 63 Wavefront OBJ files with matching material libraries for editing outside Unity. See ARCHITECTURE.md for runtime art changes.
+- Assets/Art/Models contains 85 Unity model definitions. The scripted importer builds native meshes from the same recipes used by the game. The generated model gallery is for inspection. Editing it does not change the underlying runtime geometry.
+- ArtSource/Models includes 86 Wavefront OBJ files with matching material libraries for editing outside Unity. See ARCHITECTURE.md for runtime art changes.
 - Desktop contains a second .NET 8 rendering host for PCs. Its Windows package can run without installing Unity. It compiles the C# gameplay files in Assets/Ridge/Core directly.
 - Tests contains the automated checks and a test report. The original design brief is in GAME_DESIGN.md.
 - Tools contains the UI typography and sound-effect source scripts. The game already includes their outputs.

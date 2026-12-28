@@ -1,0 +1,141 @@
+using System.Numerics;
+using static System.MathF;
+using static Ridge.M;
+
+namespace Ridge
+{
+    public partial class Piece
+    {
+        public float Top(Vector3 at)
+        {
+            if (Abs(at.X - p.X) > 1.5f || Abs(at.Z - p.Z) > 1.5f)
+                return float.NegativeInfinity;
+            if (Catalog.Deck(kind)) return p.Y + .19f;
+            if (kind == B.Ramp) return p.Y + 1.28f + Vector3.Dot(at - p, Dir(rot * PI / 2)) * .83f;
+            if (kind == B.Stand || kind == B.Roof) return p.Y + 2.59f;
+            return float.NegativeInfinity;
+        }
+
+        public bool Slab(Vector3 at)
+        {
+            float gap = Top(at) - at.Y;
+            return gap >= 0 && gap <= (kind == B.Footing ? .56f : .21f);
+        }
+
+        Vector3 Half
+        {
+            get
+            {
+                Vector3 v = Solid ? V(1.5f, kind == B.Gate || kind == B.Spikes || kind == B.Fence ? .58f : 1.28f, .09f) :
+                    kind == B.Chest || kind == B.Bench ? V(.76f, .5f, .42f) :
+                    kind == B.Lantern ? V(.16f, .31f, .16f) :
+                    kind == B.Garden ? V(.84f, .24f, .57f) :
+                    kind == B.Fire ? V(.66f, .4f, .66f) :
+                    kind == B.Snare ? V(.32f, .13f, .36f) :
+                    kind == B.Catcher ? V(.48f, .52f, .48f) : V(1.5f, 1.28f, 1.5f);
+                return rot % 2 == 0 ? v : V(v.Z, v.Y, v.X);
+            }
+        }
+        public bool Overlaps(Piece other)
+        {
+            var size = Half;
+            var extent = other.Half + size;
+            var d = Vector3.Abs(other.p - p);
+            if (d.X >= extent.X || d.Z >= extent.Z) return false;
+            if (Catalog.Loose(other.kind) || other.Solid)
+                return p.Y + 2 * size.Y > other.p.Y && other.p.Y + 2 * other.Half.Y > p.Y;
+            if (other.kind == B.Ramp) return p.Y < other.p.Y + 2.6f && p.Y + 2 * size.Y > other.p.Y;
+            if (other.kind == B.Stand && Abs(d.X - 1.26f) < size.X + .09f && Abs(d.Z - 1.26f) < size.Z + .09f && p.Y < other.p.Y + 2.59f) return true;
+            float top = other.Top(other.p);
+            return top > p.Y + .01f && top - (other.kind == B.Footing ? .56f : .18f) < p.Y + size.Y * 2;
+        }
+        public bool Contains(Vector3 at)
+        {
+            if (Slab(at)) return true;
+            var d = Vector3.Abs(at - p);
+            if (kind == B.Stand)
+                return d.Y < 2.59f && Abs(d.X - 1.26f) <= .12f && Abs(d.Z - 1.26f) <= .12f;
+            if (!Solid && !Catalog.Loose(kind)) return false;
+            var size = Half;
+            return d.X <= size.X && d.Z <= size.Z && at.Y >= p.Y && at.Y <= p.Y + 2 * size.Y;
+        }
+    }
+
+    public partial class Run
+    {
+        public Piece Target(Hunter h)
+        {
+            Vector3 origin = h.vr ? h.p + h.hand : h.Eye;
+            Vector3 aim = h.vr ? Dir(h.aimYaw, h.aimPitch) : Dir(h.yaw, h.pitch);
+            for (float t = .04f; t <= 4; t += .045f)
+            {
+                var point = origin + aim * t;
+                foreach (var b in structures)
+                    if (b.Contains(point)) return b.site == 0 ? b : null;
+            }
+            return null;
+        }
+
+        public float Support(Vector3 at, float terrain)
+        {
+            float y = terrain;
+            foreach (var b in structures)
+            {
+                float top = b.Top(at);
+                if (top <= at.Y + .62f) y = Max(y, top);
+            }
+            return y;
+        }
+
+        Piece FreePlace(Hunter h, Wilderness w, B kind, int rot, out string error)
+        {
+            float reach = h.pitch < -.38f ? Clip((h.Eye.Y - h.p.Y) / Tan(-h.pitch), .55f, 4.1f) : 2.62f;
+            // Preserve lateral aim while sliding the footprint flush to a wall.
+            var v = h.p + Dir(h.yaw) * reach;
+            foreach (var b in structures)
+            {
+                if (!b.Solid || Abs(h.p.Y - b.p.Y) > 1.3f) continue;
+                var normal = Dir(b.rot * PI / 2);
+                var along = Dir((b.rot + 1) * PI / 2);
+                float depth = kind == B.Lantern ? .16f : kind == B.Chest || kind == B.Bench ? (rot % 2 == b.rot % 2 ? .42f : .76f) : 0;
+                if (depth == 0 || Abs(Vector3.Dot(v - b.p, along)) > 1.5f) continue;
+                float side = System.Math.Sign(Vector3.Dot(h.p - b.p, normal));
+                float gap = Vector3.Dot(v - b.p, normal) * side;
+                if (gap >= -.15f && gap < depth + .1f)
+                    v += normal * side * (depth + .1f - gap);
+            }
+            float ground = w.Surface(v);
+            v.Y = Support(v, ground);
+            var part = new Piece
+            {
+                p = v,
+                kind = kind,
+                rot = rot,
+                hp = Catalog.Plans[(int)kind].life,
+                box = kind == B.Chest ? new Bag() : null,
+                fuel = kind == B.Fire ? 425 : 0
+            };
+            error = "";
+            if (v.Y < .12f && !w.Below(v) || Abs(v.Y - h.p.Y) > 1.5f || (ground == v.Y && w.Slope(v.X, v.Z) > .42f))
+                error = "Uneven ground";
+            foreach (var b in structures)
+                if (part.Overlaps(b))
+                    error = "Space occupied";
+            for (float t = .1f; t < reach; t += .1f)
+            {
+                var point = Vector3.Lerp(h.Eye, v + Up * .2f, t / reach);
+                if (w.RockAt(point)) error = "Blocked";
+                foreach (var b in structures)
+                    if (b.Blocks(point, .01f) || b.Slab(point)) error = "Blocked";
+            }
+            if (D(h.p, v) < .44f || w.CaveWall(v)) error = "Clear the passage";
+            if (!w.Below(v)) foreach (var node in w.Near(v, 5))
+                    if (node.Site ? Wilderness.Blocks(node, v) : !Gone(node.id) && (node.Tree || node.kind == Node.Rock) &&
+                        D(v, node.pos) < node.Radius + (kind == B.Lantern ? .17f : .68f) && Abs(node.pos.Y - v.Y) < (node.Tree ? 10 : 1))
+                        error = "Clear the site";
+            var cost = BuildCost(kind, v);
+            if (!h.bag.Pay(cost, false)) error = "Need " + Catalog.Cost(cost);
+            return part;
+        }
+    }
+}

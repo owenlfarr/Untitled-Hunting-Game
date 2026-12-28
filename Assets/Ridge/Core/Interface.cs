@@ -224,9 +224,11 @@ namespace Ridge
             var h = Self;
             if (zoom && !vr && h.held == I.Rifle)
                 Scope();
-            float seconds = (S.Night ? 960 : 360) - S.clock;
+            float seconds = (S.Night ? Run.Dawn : 360) - S.clock;
             string phase = S.Night ? "NIGHT " : "DAY ";
             var sky = S.Weather.ToString().ToUpperInvariant();
+            if (h.Alive && (h.water <= 0 || h.food <= 0 || h.warm < 12))
+                Text(h.water <= 0 ? "DEHYDRATION" : h.food <= 0 ? "STARVATION" : "HYPOTHERMIA", 640, 452, 21, Red, 255, true);
             if (h.hit > 0)
             {
                 float alpha = Sat(h.hit * 1.8f);
@@ -279,6 +281,7 @@ namespace Ridge
             if (!h.Alive)
             {
                 Rect(380, 286, 520, 117, Dark, 222);
+                Text(h.cause, 640, 285, 24, Amber, 255, true);
                 Text(h.dead ? "SPECTATING  /  " + POV.name : "DOWNED   /   " + (int)h.down + "s", 640, 311, 27, Red, 255, true);
                 Text(h.dead ? "Survive to dawn to regroup" : "A teammate can revive you", 640, 356, 21, Paper, 255, true);
                 return;
@@ -330,7 +333,7 @@ namespace Ridge
                 string hint = zoom ? null : S.Hint(h, session.Land);
                 if (hint != null)
                 {
-                    var t = (h.climbing || hint.StartsWith("Swing") ? "" : vr ? "GRIP   " : "[E]   ") + hint;
+                    var t = (h.held == I.Rod || h.held == I.Hammer ? (vr ? "TRIGGER   " : "[LMB]   ") : h.climbing || hint.StartsWith("Swing") ? "" : vr ? "GRIP   " : "[E]   ") + hint;
                     float w = t.Length * 10.9f + 40;
                     Rect(640 - w * .5f, 492, w, 44, Dark, 215);
                     Text(t, 640, 503, 22, Paper, 255, true);
@@ -521,13 +524,13 @@ namespace Ridge
         void Guide()
         {
             Panel("Field guide");
-            string[] pc = { "WASD  Move    Shift  Run    Ctrl  Crouch    Space  Jump", "E  Interact / revive    LMB  Attack    RMB  Aim    R  Reload", "1-8 / Wheel  Equipment    F  Light    V  Talk    Esc  Pause", "Tab  Pack    C  Craft    B  Build    R  Rotate    LMB  Place", "H  Heal    G  Eat    T  Drink    J  Repair    U  Upgrade    M  Map" };
+            string[] pc = { "WASD  Move    Shift  Run    Ctrl  Crouch    Space  Jump", "E  Interact / revive    LMB  Attack    RMB  Aim    R  Reload", "1-8 / Wheel  Equipment    F  Light    V  Talk    Esc  Pause", "Tab  Pack    C  Craft    B  Build    R  Rotate    LMB  Place", "H  Heal   G  Eat   T  Drink   J  Repair   U  Upgrade   Delete  Dismantle   M  Map" };
             string[] xr = { "Left stick moves. Right stick turns. Menu pauses or exits.", "Grip and pull to grab. Raise and swing the axe to chop.", "B  Pack    X  Build    Y  Craft    A  Light / rotate", "Use your main hand to point and press trigger to select.", "Draw with other grip. Grip by gun, slide to reload." };
             int i = 0;
             foreach (var line in vr ? xr : pc)
                 Text(line, 212, 165 + 34 * i++, 21);
             Text("BEFORE DARK", 212, 361, 20, Amber);
-            Text("Build a fire for 3 timber and 2 stone. Cook or boil with it.\nPlace a workbench for 5 timber and 2 stone. Stand by it to craft.\nA bow needs 3 sticks and 3 fiber. Make arrows separately.", 212, 404, 21, Paper);
+            Text("Build a fire for 3 timber and 2 stone. Cook or boil with it.\nPlace a workbench for 5 timber and 2 stone. Stand by it to craft.\nRecipes > More has hammers, fishing rods and better axes.", 212, 404, 21, Paper);
             Text("AT NIGHT", 212, 503, 20, Amber);
             Text("Keep the Watcher in sight. A roof by a lit fire restores health.\nKeep a teammate standing until dawn. A wipe ends the run.", 212, 544, 21, Paper);
         }
@@ -535,6 +538,7 @@ namespace Ridge
         {
             Rect(0, 0, 1280, 720, 0x0c1512, 216);
             Text("THE RIDGE WENT QUIET", 640, 201, 48, Paper, 255, true);
+            if (!string.IsNullOrEmpty(Self.cause)) Text("Cause / " + Self.cause, 640, 262, 22, Red, 255, true);
             Text((S.day - 1) + "  DAWNS SURVIVED", 640, 303, 32, Amber, 255, true);
             Text(S.players.Count + " PLAYERS   /   SEED " + S.seed, 640, 376, 22, Ghost, 255, true);
             if (Button("RETURN TO TITLE", 488, 474, 304, 54, true))

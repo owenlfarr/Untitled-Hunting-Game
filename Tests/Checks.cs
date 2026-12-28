@@ -22,6 +22,7 @@ namespace Ridge
             try
             {
                 ReleaseScenarios();
+                FieldChecks();
                 var a = new Simulation(241);
                 var b = new Simulation(241);
                 Expect(a.land.Sites.Count > 200 && a.land.TileAt(-5, 4).SequenceEqual(b.land.TileAt(-5, 4)), "seeded site and terrain identity");
@@ -79,9 +80,9 @@ namespace Ridge
                 var tree = a.land.Near(h.p, 14).First(spt => spt.Tree);
                 a.s.spent[tree.id] = 0;
                 a.s.structures.Add(new Piece { kind = B.Floor, p = tree.pos, hp = 120 });
-                a.s.clock = 959.99f;
+                a.s.clock = Run.Dawn - .01f;
                 a.Tick(.025f);
-                Expect(!a.s.Night && a.s.day == 2 && a.s.animals.All(x => !x.Monster), "ten-minute night and dawn");
+                Expect(!a.s.Night && a.s.day == 2 && a.s.animals.All(x => !x.Monster), "seven-minute night and dawn");
                 Expect(a.s.Gone(camp.id), "looted site stays empty at dawn");
                 Expect(a.s.Gone(tree.id), "tree under a shelter stays cleared");
                 var copy = Codec.Decode<Run>(Codec.Encode(a.s));
@@ -99,7 +100,7 @@ namespace Ridge
                 var sim = new Simulation(6091);
                 var player = sim.Join("Red");
                 sim.s.structures.Add(new Piece { p = sim.land.Point(0, 2.6f), kind = B.Fire, hp = 64, fuel = 1200 });
-                for (int j = 0; j < 38420 && !sim.s.ended; j++)
+                for (int j = 0; j < Run.Dawn * 40 + 20 && !sim.s.ended; j++)
                 {
                     if (j % 400 == 0)
                     {
@@ -109,7 +110,7 @@ namespace Ridge
                     }
                     sim.Tick(.025f);
                 }
-                Expect(sim.s.day == 2 && sim.s.clock < 2, "entire 960-second simulated cycle at 40 Hz");
+                Expect(sim.s.day == 2 && sim.s.clock < 2, "entire 780-second simulated cycle at 40 Hz");
                 var dir = Path.Combine(root, "save");
                 using (var save = new Session(dir))
                 {
@@ -151,6 +152,8 @@ namespace Ridge
                     a1.p = g.session.Land.Point(0, 4);
                     g.Self.pitch = -.19f;
                     g.session.sim.Do(g.Self, new Controls { action = Act.Attack, draw = 1 });
+                    Expect(a1.hp > 0 && g.S.arrows.Count == 1,"arrow travels before impact");
+                    for (int tick=0; tick<4; tick++) g.session.sim.Tick(.025f);
                     Expect(a1.hp <= 0 && g.S.drops.Any(x => x.carcass), "full draw hits deer and creates harvestable game");
                 }
                 Console.WriteLine(passed + " checks passed");
@@ -168,6 +171,7 @@ namespace Ridge
         }
         static void Network(string root)
         {
+            ThreeHunters(Path.Combine(root,"decks"));
             using var host = new Session(Path.Combine(root, "host"));
             host.Start("Host", true, false, 412);
             Session[] clients = Enumerable.Range(0, 4).Select(i => new Session(Path.Combine(root, "guest" + i))).ToArray();
@@ -191,7 +195,7 @@ namespace Ridge
                 for (int j = 0; j < 3; j++)
                     clients[j].Connect("127.0.0.1", host.code, "Guest" + j);
                 Pump(() => clients.Take(3).All(c => c.Me != null && c.State.players.Count == 4));
-                Expect(host.State.players.Count == 4 && clients.Take(3).All(c => c.Me != null && c.State.players.Count == 4), "four actual loopback TCP participants");
+                Expect(host.State.players.Count == 4 && clients.Take(3).All(c => c.Me != null && c.State.players.Count == 4), "four actual loopback TCP participants" + (host.State.players.Count == 4 ? "" : " / " + string.Join(", ", clients.Take(3).Select(c => c.error))));
                 clients[3].Connect("127.0.0.1", host.code, "Extra");
                 Pump(() => clients[3].error != "");
                 Expect(clients[3].error != "" && clients[3].Me == null, "fifth participant rejected");

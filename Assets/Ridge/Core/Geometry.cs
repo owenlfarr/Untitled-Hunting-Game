@@ -125,14 +125,14 @@ namespace Ridge
         public static Rig Animal(K k)
         {
             Rig r = new Rig { size = Catalog.Size(k) };
-            bool buck = k == K.Hollow || k == K.Elk || k == K.Buck, bear = k == K.Bear || k == K.Boar, wolf = k == K.Coyote || k == K.Wolf || k == K.Fox, small = k == K.Squirrel || k == K.Rabbit;
+            bool buck = k == K.Hollow || k == K.Elk || k == K.Buck || k == K.Moose, bear = k == K.BlackBear || k == K.BrownBear || k == K.Boar, wolf = k == K.MountainLion || k == K.Badger || k == K.Coyote || k == K.Wolf || k == K.Fox, small = k == K.Squirrel || k == K.Rabbit;
             if (k == K.Turkey)
                 return Turkey(r);
             if (!buck && !bear && !wolf && !small)
                 return Horror(k, r);
             var g = r.core;
             var h = r.head;
-            int c = k == K.Wolf ? 0x626160 : k == K.Fox ? 0xbb5928 : k == K.Boar ? 0x4f3c31 : bear ? 0x392f29 : wolf ? 0x90765c : k == K.Elk ? 0x97704c : small ? 0x906647 : 0x996044;
+            int c = k == K.Moose ? 0x503728 : k == K.BlackBear ? 0x231f21 : k == K.BrownBear ? 0x795239 : k == K.MountainLion ? 0xb7895b : k == K.Badger ? 0x565453 : k == K.Wolf ? 0x626160 : k == K.Fox ? 0xbb5928 : k == K.Boar ? 0x4f3c31 : bear ? 0x392f29 : wolf ? 0x90765c : k == K.Elk ? 0x97704c : small ? 0x906647 : 0x996044;
             int light = bear ? 0x4a3e35 : 0xd1b895, dark = bear ? 0x2b2624 : 0x55392c;
             r.neck = V(0, 1.06f, .39f);
             r.hip = V(.129f, .95f, -.46f);
@@ -156,6 +156,28 @@ namespace Ridge
             }
             else
                 g.Ball(V(0, .97f, -.69f), .11f, .11f, .11f, light);
+            if (k == K.Moose)
+            {
+                h.Ball(V(0,.39f,.52f),.13f,.165f,.18f,c);
+                h.Tube(V(0,.29f,.3f), V(0,-.06f,.29f),.106f,.023f,dark);
+                for (int j = -1; j <= 1; j += 2)
+                {
+                    h.Ball(V(.54f*j,.79f,.21f),.39f,.125f,.22f,0xae9167);
+                    for (int i = 0; i < 6; i++)
+                        h.Tube(V(j*(.26f+i*.116f),.8f,.25f),V(j*(.31f+i*.13f),.97f+i*.034f,.29f),.061f,.012f,Bone);
+                }
+            }
+            if (k == K.BrownBear) g.Ball(V(0,1.14f,.33f),.33f,.32f,.39f,c);
+            if (k == K.MountainLion)
+            {
+                h.Ball(V(0,.14f,.24f),.179f,.16f,.19f,c);
+                g.Tube(V(0,.53f,-1.38f),V(.26f,.78f,-1.66f),.046f,.043f,Ink);
+            }
+            if (k == K.Badger)
+            {
+                h.Tube(V(0,.22f,.11f),V(0,.16f,.48f),.07f,.04f,Bone);
+                g.Ball(V(0,.77f,0),.41f,.39f,.78f,c);
+            }
             if (k == K.Fox)
             {
                 g.Tube(V(0, .84f, -.68f), V(0, .86f, -1.24f), .108f, .215f, c);
@@ -198,7 +220,7 @@ namespace Ridge
                 var ear = V(.081f * d, y + .061f, .17f);
                 var tip = ear + V((buck ? .195f : .088f) * d, small ? .48f : .178f, -.089f);
                 if (bear)
-                    h.Ball(tip, .078f, .079f, .068f, c);
+                    h.Ball(ear + V(.05f*d,.113f,-.017f), .078f, .079f, .068f, c);
                 else
                 {
                     h.Tube(ear, Vector3.Lerp(ear, tip, .58f), .036f, .07f, c);

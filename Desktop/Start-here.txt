@@ -1,4 +1,4 @@
-HUSH RIDGE   /   PLAYTEST 2
+HUSH RIDGE   /   3   /   WINDOWS RELEASE CANDIDATE
 Windows x64   •   Private co-op for up to four players
 
 START
@@ -10,7 +10,7 @@ F11 toggles fullscreen. Esc goes back. Options includes a shorter view distance.
 
 FIRST DAY
 
-1. Start a solo run. Face a tree and hold the left mouse button for three strikes.
+1. Start a solo run. Face a tree and hold the left mouse button for six strikes.
    Press E near loose stone, sticks and fiber. Pick berries when low on food.
 2. Press B. Select Campfire, then Place. You need 3 timber and 2 stone.
    Aim at a clear spot and left-click when the preview is green.
@@ -23,8 +23,27 @@ FIRST DAY
 5. Press M. Look for the tent a few steps north. Aim at the cache and
    press E, select a picture, then TAKE ONE. Aiming at paper reads a note.
    A roof by a burning fire restores health. Bigger roofs need scrap.
-6. Night begins after six minutes and lasts ten. Carry a light. Watch
+6. Night begins after six minutes and lasts seven minutes. Carry a light. Watch
    the tree line when the birds go quiet.
+
+FIELDCRAFT
+
+At the workbench press C, then MORE for the new tools. Iron axes take three
+strikes and steel takes two. Use the claw hammer with left click to take down
+a piece, or aim and press Delete. Empty a cache before dismantling it.
+
+Aim lower to bring a cache or lantern closer. R rotates it. Walls and floors
+still snap to the base grid. Use E to open gates and switch lanterns on or off.
+Build a berry bed, use E with one berry, then harvest after three minutes.
+Rain speeds growth. Each serving of creek water saves another minute.
+
+With a fishing rod equipped, face the water within eight metres and click.
+Click again when the float jerks and BITE appears. Roast the two portions
+at a lit campfire. A full bow draw flies farther. Aim high on distant shots.
+
+Enter the cave southeast of spawn from the south. Carry a light and follow
+the orange bands back to the ramp. Both side passages reach the lower room.
+When a creature raises a glowing shard, move sideways or find solid cover.
 
 CONTROLS
 
@@ -64,11 +83,9 @@ Use the same profile and host to reclaim a seat after a disconnect.
 SAVES AND TEST STATUS
 
 Windows data lives under %LOCALAPPDATA%\NorthFork\HushRidge.
-This version uses expedition-v2.json and records-v2.json. The old files stay
-in place. A new run can overwrite your current Playtest 2 save.
+This version uses expedition-v3.json and records-v3.json. The old files stay
+in place. A new run can overwrite your current version 3 save.
 
-This is a cross-compiled desktop playtest build. The desktop game ran under
-Linux. The Windows executable, microphones and physical Quest sessions still
-need testing on their target hardware. The separate Unity project includes
-the OpenXR code and build commands. This Windows client is for keyboard
-and mouse.
+This build is for keyboard and mouse. Everyone in a party needs version 3.
+Before release, play a full night on separate PCs and check sound, voice,
+performance and reconnects on your target hardware.

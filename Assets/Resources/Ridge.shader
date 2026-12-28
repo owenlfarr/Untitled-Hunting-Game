@@ -13,19 +13,20 @@ SubShader {
     #pragma target 3.5
     #include "UnityCG.cginc"
     struct INP { float4 vertex:POSITION; float3 normal:NORMAL; float4 color:COLOR; UNITY_VERTEX_INPUT_INSTANCE_ID };
-    struct Vary { float4 pos:SV_POSITION; float3 wp:TEXCOORD0; float3 no:TEXCOORD1; float3 col:COLOR; UNITY_VERTEX_OUTPUT_STEREO };
+    struct Vary { float4 pos:SV_POSITION; float3 wp:TEXCOORD0; float3 localPos:TEXCOORD2; float3 no:TEXCOORD1; float3 col:COLOR; UNITY_VERTEX_OUTPUT_STEREO };
     Vary vert(INP v){
         Vary o;
         UNITY_SETUP_INSTANCE_ID(v);
         UNITY_INITIALIZE_OUTPUT(Vary,o);
         UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(o);
         o.pos=UnityObjectToClipPos(v.vertex);
+        o.localPos=v.vertex.xyz;
         o.wp=mul(unity_ObjectToWorld,v.vertex).xyz;
         o.no=UnityObjectToWorldNormal(v.normal);
         o.col=v.color.rgb;
         return o;
     }
-float3 uEye,uMist,uSky,uSun,uBeam,uOrigin;
+float3 uEye,uMist,uSky,uSun,uBeam,uOrigin,uLantern;
 float4 uParams,uFire;
 float uMode;
 float noiseCell(float3 p) {
@@ -33,7 +34,17 @@ float noiseCell(float3 p) {
     p += dot(p,p.yzx + 33.33);
     return frac((p.x+p.y)*p.z);
 }
-float3 shade(float3 w,float3 N,float3 base){
+float grainNoise(float3 coord) {
+    float3 p=floor(coord), t=frac(coord);
+    t=t*t*(3.-2.*t);
+    float3 x=float3(1.,0.,0.), y=float3(0.,1.,0.), z=float3(0.,0.,1.);
+    float a=lerp(noiseCell(p),noiseCell(p+x),t.x);
+    float b=lerp(noiseCell(p+y),noiseCell(p+x+y),t.x);
+    float c=lerp(noiseCell(p+z),noiseCell(p+x+z),t.x);
+    float d=lerp(noiseCell(p+y+z),noiseCell(p+x+y+z),t.x);
+    return lerp(lerp(a,b,t.y),lerp(c,d,t.y),t.z)-.5;
+}
+float3 shade(float3 w,float3 N,float3 base,float3 localPos){
     float3 v=w-uEye;
     float d=length(v); v/=max(d,.00001);
     float f=uParams.x,t=uParams.y,reach=uParams.z,heavy=uParams.w;
@@ -69,34 +80,41 @@ float3 shade(float3 w,float3 N,float3 base){
     if(uMode==7)return float3(1.,.21,.13);
     N=normalize(N+float3(.00001,.00001,.00001));
     if(dot(N,v)>0.)N=-N;
-    float3 pix=floor(w*14.);
-    float tex=.81+.27*noiseCell(pix)+.14*noiseCell(floor(pix*.25));
+    // Keep grain attached to the mesh. Fade frequencies smaller than a pixel.
+    float3 qMat=uMode==2 ? w : localPos;
+    float footprint=length(fwidth(qMat));
+    float fine=1.-smoothstep(.012,.05,footprint);
+    float broad=1.-smoothstep(.05,.19,footprint);
+    float grainA=grainNoise(qMat*13.);
+    float grainB=grainNoise(qMat*3.25);
+    float tex=1.+.165*fine*grainA+.114*broad*grainB;
     float3 key=normalize(float3(.56,.79,.34));
     float diffuse=max(0.,dot(N,key));
     float shadeTree=smoothstep(-.74,.64,sin(w.x*1.12+w.z*.34)+sin(w.z*.87-w.x*.71)+.42*sin(w.z*4.2+w.x*7.1));
-    float3 skyLight=lerp(float3(.067,.092,.169),float3(.56,.63,.68),f);
-    float3 beam=lerp(float3(.074,.103,.173),float3(.82,.73,.49),f);
+    float3 skyLight=lerp(float3(.042,.061,.104),float3(.56,.63,.68),f);
+    float3 beam=lerp(float3(.05,.068,.112),float3(.82,.73,.49),f);
     float3 light=skyLight*(.84+.16*N.y)+beam*(.3+.7*shadeTree)*diffuse;
     light+=sunset*float3(.29,.095,.004)*(.4+diffuse);
     if(uMode==2){
-        float rip=sin(w.z*12.+t*1.36+sin(w.x*.73+t*.55))+.3*noiseCell(pix);
-        base=lerp(base,horizon,.16+.21*step(.91,rip));
+        float rip=sin(w.z*12.+t*1.36+sin(w.x*.73+t*.55))+.13*grainB*broad;
+        base=lerp(base,horizon,.16+.21*smoothstep(.79,1.04,rip)*broad);
     }
     float r=length(w-uFire.xyz);
     light+=float3(2.36,.91,.28)*uFire.w*clamp(1.-r/8.,0.,1.)/(1.+r*.2);
+    float lamp=length(w-uLantern);
+    light+=float3(.74,.5,.21)*clamp(1.-lamp/6.,0.,1.)/(1.+lamp*.24);
     float spot=smoothstep(.867,.959,dot(normalize(w-uOrigin),uBeam));
     light+=float3(1.58,1.42,1.09)*spot*heavy/(1.+d*d*.007);
     float a=clamp(d/reach,0.,1.);
     float3 c=base*tex*light;
     if(uMode==8)c+=float3(.52,.07,.05);
     c=lerp(c,horizon,(.22*a+.78*a*a)*.965);
-    float dither=noiseCell(floor(w*43.))-.5;
-    return floor(max(c,float3(0.,0.,0.))*63.+.5+dither*.84)/63.;
+    return max(c,float3(0.,0.,0.));
 }
     fixed4 frag(Vary i):SV_Target{
         UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(i);
-        float alpha=uMode==9?.115:uMode==4?.235:(uMode==6||uMode==7?.43:1.);
-        return float4(shade(i.wp,i.no,i.col),alpha);
+        float alpha=uMode>=10?(19.5-uMode)*.1:uMode==9?.115:uMode==4?.235:(uMode==6||uMode==7?.43:1.);
+        return float4(shade(i.wp,i.no,i.col,i.localPos),alpha);
     }
     ENDCG
   }

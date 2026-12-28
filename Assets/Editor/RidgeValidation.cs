@@ -32,14 +32,14 @@ namespace Ridge.Editor
                 Check(obj != null && obj.GetComponentsInChildren<MeshFilter>().Length > 0, "Model import failed: " + file);
                 models++;
             }
-            Check(models == 63, "Expected 63 study models");
+            Check(models == 85, "Expected 85 study models");
             var sim = new Simulation(7524);
             var host = sim.Join("Maple");
             var guest = sim.Join("Birch");
             guest.Hurt(150);
             sim.Do(host, new Controls { action = Act.Use });
             Check(guest.Alive, "Revival failed");
-            sim.s.clock = 959.99f;
+            sim.s.clock = Run.Dawn - .01f;
             sim.Tick(.025f);
             var copy = Codec.Decode<Run>(Codec.Encode(sim.s));
             Check(copy.players.Count == 2 && copy.day == 2, "Save and dawn check failed");

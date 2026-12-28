@@ -52,6 +52,7 @@ namespace Ridge
             foreach (var k in Enum.GetValues<K>())
             {
                 var r = Art.Animal(k);
+                if (k == K.Mothman) r.core.Join(Art.FoldedWings(),Matrix4x4.Identity);
                 Vector3 left = V(-1, 1, 1);
                 Save(k.ToString(), ("Chest", r.core, Vector3.Zero), ("Head", r.head, r.neck), ("Fore_L", r.left, r.shoulder * left), ("Fore_R", r.right, r.shoulder), ("Hind_L", r.hindL, r.hip * left), ("Hind_R", r.hindR, r.hip), ("Reveal", r.extra, r.neck));
             }
@@ -61,6 +62,8 @@ namespace Ridge
                 Save("Tool_" + k, ("Gear", Art.Tool(k), Vector3.Zero));
             for (Node k = Node.Pine; k <= Node.Stash; k++)
                 Save("World_" + k, ("Site", k >= Node.Cabin ? Art.Site(k) : Art.Plant(k, 2, false, 0), Vector3.Zero));
+            for (Node k = Node.Mill; k <= Node.Shrine; k++)
+                Save("World_" + k, ("Site", Art.Site(k), Vector3.Zero));
             Save("Pack", ("Backpack", Art.Pack(), Vector3.Zero));
             Console.WriteLine("Exported " + Directory.GetFiles(directory, "*.obj").Length + " models");
         }

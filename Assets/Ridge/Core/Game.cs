@@ -250,7 +250,7 @@ namespace Ridge
                 }
             }
         }
-        public static I[] Quick = { I.Axe, I.Knife, I.Bow, I.Rifle, I.Shotgun, I.Glass, I.Lamp, I.Torch, I.Spear, I.Maul, I.Saber };
+        public static I[] Quick = { I.Axe, I.Knife, I.Bow, I.Rifle, I.Shotgun, I.Glass, I.Lamp, I.Torch, I.Spear, I.Maul, I.Saber, I.Hammer, I.Rod, I.IronAxe, I.SteelAxe };
         void Play(float dt)
         {
             var h = Self;

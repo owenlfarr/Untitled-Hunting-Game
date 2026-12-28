@@ -80,6 +80,7 @@ namespace Ridge
             Set("uSun", Flip(v.star));
             Set("uOrigin", Flip(v.beamOrigin));
             Set("uBeam", Flip(v.beam));
+            Set("uLantern", Flip(v.lantern));
             Set4("uFire", new Vector4(Flip(v.fire), v.firePower));
             Set4("uParams", new Vector4(v.light, v.time, v.fog, v.flash));
             mode = -1;

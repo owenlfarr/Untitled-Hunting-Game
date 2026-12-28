@@ -21,18 +21,8 @@ namespace Ridge
             // support area the free foot is accelerated towards a new contact.
             float FloorAt(Vector3 p)
             {
-                float y = Max(land.Y(p.X, p.Z), -.67f);
-                foreach (var b in state.structures)
-                {
-                    if (Abs(b.p.X - p.X) > 1.5f || Abs(b.p.Z - p.Z) > 1.5f)
-                        continue;
-                    if (Catalog.Deck(b.kind))
-                        y = Max(y, b.p.Y + .19f);
-                    else if (b.kind == B.Ramp)
-                        y = Max(y, b.p.Y + 1.28f + Vector3.Dot(p - b.p, Dir(b.rot * PI / 2)) * .83f);
-                    else if ((b.kind == B.Roof || b.kind == B.Stand) && h.p.Y > b.p.Y + 2.2f)
-                        y = Max(y, b.p.Y + 2.59f);
-                }
+                p.Y = h.p.Y;
+                float y = state.Support(p, land.Surface(p));
                 return y + .074f;
             }
             home.Y = Max(FloorAt(home), h.p.Y + .07f);
@@ -91,7 +81,7 @@ namespace Ridge
                 velocities[id] += ((target - soles[id]) * 680 - velocities[id] * 49) * h;
                 soles[id] += velocities[id] * h;
             }
-            soles[id].Y = Max(soles[id].Y, land.Y(soles[id].X, soles[id].Z) + .062f);
+            soles[id].Y = Max(soles[id].Y, land.Surface(soles[id]) + .062f);
             return soles[id];
         }
         public bool leftHand, blur; Matrix4x4 lastPose; I prior;
@@ -125,6 +115,8 @@ namespace Ridge
             eye = menu ? V(-1.44f, 2.94f, .41f) : h.Eye + Up * (h.Alive ? 0 : -.99f);
             dir = menu ? Dir(.035f * Sin(time * .063f), .034f) : Dir(h.yaw, h.pitch);
             light = menu ? .51f : Sat(run.Light + Max(0, run.lightning) * 2.8f);
+            float depth = menu || !map.Below(h.p) ? 0 : Sat((map.Y(h.p.X,h.p.Z)-h.p.Y)/4.5f);
+            light *= 1-depth;
             clock = run.clock;
             fov = zoom ? (h.held == I.Glass ? 19 : h.held == I.Rifle ? 18 : 37) : 67;
             float over = run.Wet || run.Weather == Sky.Snow ? .7f : run.Weather == Sky.Mist ? .57f : 0;
@@ -135,13 +127,18 @@ namespace Ridge
             haze = RGB(horizon);
             star = Safe(V(.397f, .194f + .44f * (menu ? 0 : Abs(Sin(clock * .0087f))), .9f));
             fog = (quest ? 91 : 157) * (.53f + .47f * light) * (run.Weather == Sky.Mist ? .41f : run.Wet ? .69f : 1);
+            fog=Mix(fog,19,depth);
+            haze=Vector3.Lerp(haze,V(.009f,.013f,.021f),depth);
             fire = V(0, -1000, 0);
+            lantern = fire;
             firePower = 0;
             foreach (var b in run.structures)
-                if (b.kind == B.Fire && b.fuel > 0 && Vector3.Distance(b.p, eye) < Vector3.Distance(fire, eye))
+                if (b.kind == B.Lantern && !b.open && Vector3.Distance(b.p,eye)<Vector3.Distance(lantern,eye))
+                    lantern=b.p+Up*.47f;
+                else if (b.kind==B.Fire && b.fuel > 0 && Vector3.Distance(b.p,eye)<Vector3.Distance(fire,eye))
                 {
                     fire = b.p + Up * .72f;
-                    firePower = 1.12f + .084f * Sin(now * 13);
+                    firePower = .42f + .026f * Sin(now * 13);
                 }
             flash = !menu && h.light ? 1 : 0;
             beam = dir;
@@ -184,15 +181,34 @@ namespace Ridge
             float recoil = Sat(h.flash / .12f);
             pos.Y += Sin(h.walk * 3.3f) * .008f + .004f * Sin(time * 2.1f) - load * .127f;
             pos.X += Cos(h.walk * 1.65f) * .008f;
-            float arc = Catalog.Melee(h.held) ? Sin(hit * PI) : 0;
+            float arc = (Catalog.Melee(h.held) || h.held == I.Hammer) ? Sin(hit * PI) : 0;
             if (spear)
                 pos.Z += .39f * arc;
             else
                 pos.X -= arc * .214f;
             if (gun)
                 pos.Z -= recoil * .086f;
-            float pitch = gun ? -recoil * .119f : bow ? 0 : spear ? -.08f : Catalog.Melee(h.held) || h.held == I.Torch ? .31f + arc * .94f : 0;
+            float pitch = gun ? -recoil * .119f : bow ? 0 : spear ? -.08f : Catalog.Melee(h.held) || h.held == I.Hammer || h.held == I.Torch ? .31f + arc * .94f : 0;
             var mat = TR(pos, gun || spear ? -.126f : bow ? .074f : -.25f, pitch, bow ? -.17f : -.045f - load * .94f + .2f * arc) * head;
+            if (!h.vr && Catalog.Axe(h.held) && hit > 0)
+            {
+                float u = 1-hit;
+                float windup = Sin(PI * Sat(u / .46f));
+                float contact = Ease(Sat((u-.17f)/.31f)) * (1-Ease(Sat((u-.58f)/.42f)));
+                var gripPoint = Vector3.Transform(V(.29f+.21f*windup,-.27f+.3f*windup,.49f-.19f*windup),head);
+                var target = h.strike == Vector3.Zero ? eye + dir * 1.26f - Up*.23f : h.strike;
+                var rotation = TR(Vector3.Zero,h.yaw+.57f*windup-.22f*contact,.31f-h.pitch-.93f*windup+contact*.99f,-.42f*windup+.31f*contact);
+                var handle = target - Vector3.TransformNormal(V(0,.405f,.25f),rotation);
+                rotation.Translation = Vector3.Lerp(gripPoint,handle,contact);
+                mat = rotation;
+                if (h.strike != Vector3.Zero && u > .48f)
+                    for (int n=0;n<8;n++)
+                    {
+                        float t = (u-.48f)*.67f;
+                        var chip = target + (Dir(n*2.4f)*2 - dir*1.26f + Up*(1+n*.31f))*t - Up*(7*t*t);
+                        Blob(chip,Art.Honey,.014f,.033f,.01f);
+                    }
+            }
             bool dominantLeft = h.vr ? leftHand : bow;
             if (h.vr)
             {
@@ -212,7 +228,13 @@ namespace Ridge
             if (!free)
             {
                 Draw(tool(h.held), mat);
-                if (blur && prior == h.held && frameDt < .07f)
+                if (h.held == I.Rod && h.bite > 0)
+                {
+                    var bob = h.bobber + Up * (state.elapsed >= h.bite ? .08f*Sin(time*23) : .018f*Sin(time*4));
+                    Rod(Vector3.Transform(V(0,.63f,1.74f),mat),bob,.004f,Art.Bone);
+                    Blob(bob,0xff4d26,.06f,.082f,.06f,5);
+                }
+                if (blur && (h.actionTime > 0 || h.reload > 0) && prior == h.held && frameDt < .07f)
                 {
                     float travel = Vector3.DistanceSquared(mat.Translation, lastPose.Translation);
                     if ((travel > .0011f || Abs(mat.M21 - lastPose.M21) > .13f) && travel < .09f)
@@ -327,7 +349,7 @@ namespace Ridge
                 var hip = At(j * .104f, tall - .774f, -.057f);
                 var foot = At(.14f * j, .097f, swing * .243f);
                 if (!m.vr)
-                    foot.Y = Max(foot.Y - .062f, land.Y(foot.X, foot.Z) + .062f) + Max(0, Cos(m.walk * 2.78f) * j) * .082f;
+                    foot.Y = Max(foot.Y - .062f, land.Surface(foot) + .062f) + Max(0, Cos(m.walk * 2.78f) * j) * .082f;
                 if (m.vr)
                     foot = Foot(m.id * 2 + (j == 1 ? 1 : 0), foot, m);
                 var knee = Bend(hip, foot, Dir(m.yaw), .47f, .455f);

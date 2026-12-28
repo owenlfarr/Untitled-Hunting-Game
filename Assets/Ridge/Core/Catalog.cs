@@ -34,19 +34,19 @@ namespace Ridge
     }
     public enum I
     {
-        None, Axe, Bow, Knife, Rifle, Shotgun, Glass, Torch, Arrow, Round, Shell, Wood, Rock, Stick, Fiber, Berry, Hide, Scrap, Cloth, Meat, Steak, Water, Dirty, Wrap, Coat, Battery, Lamp, Trap, Canteen, Spear, Maul, Saber, Jerky, Tonic, Vest, Splint, Count
+        None, Axe, Bow, Knife, Rifle, Shotgun, Glass, Torch, Arrow, Round, Shell, Wood, Rock, Stick, Fiber, Berry, Hide, Scrap, Cloth, Meat, Steak, Water, Dirty, Wrap, Coat, Battery, Lamp, Trap, Canteen, Spear, Maul, Saber, Jerky, Tonic, Vest, Splint, Hammer, Rod, IronAxe, SteelAxe, Count
     }
     public enum B
     {
-        Fire, Floor, Wall, Window, Door, Roof, Ramp, Fence, Chest, Bench, Catcher, Spikes, Stand, Snare, Footing, Frame
+        Fire, Floor, Wall, Window, Door, Roof, Ramp, Fence, Chest, Bench, Catcher, Spikes, Stand, Snare, Footing, Frame, Gate, Lantern, Garden
     }
     public enum K
     {
-        Buck, Elk, Bear, Coyote, Turkey, Rabbit, Squirrel, Wolf, Fox, Boar, Hollow, Whistler, Watcher, Mimic, Burrower, Longman
+        Buck, Elk, BlackBear, Coyote, Turkey, Rabbit, Squirrel, Wolf, Fox, Boar, BrownBear, Moose, MountainLion, Badger, Hollow, Whistler, Watcher, Mimic, Burrower, Longman, Silbon, Mothman, Wendigo, Wechuge
     }
     public enum Node
     {
-        Pine, Oak, Birch, Rock, Berry, Sticks, Fiber, Log, Cabin, Tower, Camp, Cave, Marker, Ranger, Shed, Chapel, Relay, Graveyard, Stash, Drop, Carcass
+        Pine, Oak, Birch, Rock, Berry, Sticks, Fiber, Log, Cabin, Tower, Camp, Cave, Marker, Ranger, Shed, Chapel, Relay, Graveyard, Stash, Drop, Carcass, Mill, Spring, Apiary, Kiln, Infirmary, Fishery, Shrine
     }
     public enum Act
     {
@@ -58,7 +58,7 @@ namespace Ridge
     }
     public enum Sfx
     {
-        step, axe, thud, splash, bow, gun, load, pick, build, whistle, scream, twig, grunt, thunder, howl, breath, mimic, chirp, hiss, roar, fracture, impact, chime, creak, rasp, pulse, latch, rustle
+        step, axe, thud, splash, bow, gun, load, pick, build, whistle, scream, twig, grunt, thunder, howl, breath, mimic, chirp, hiss, roar, fracture, impact, chime, creak, rasp, pulse, latch, rustle, timber, wings, call
     }
     public class Recipe
     {
@@ -84,7 +84,7 @@ namespace Ridge
     }
     public static class Catalog
     {
-        static readonly string[] items = { "Empty", "Hatchet", "Longbow", "Field knife", "Rifle", "Shotgun", "Binoculars", "Pitch torch", "Arrow", "Cartridge", "Shell", "Timber", "Stone", "Stick", "Fiber", "Blackberry", "Pelt", "Scrap", "Cloth", "Raw meat", "Roast", "Drinking water", "Creek water", "Bandage", "Hide coat", "Battery", "Flashlight", "Jaw trap", "Canteen", "Hunting spear", "War hammer", "Machete", "Dried venison", "Berry cordial", "Plate vest", "Trauma kit" };
+        static readonly string[] items = { "Empty", "Hatchet", "Longbow", "Field knife", "Rifle", "Shotgun", "Binoculars", "Pitch torch", "Arrow", "Cartridge", "Shell", "Timber", "Stone", "Stick", "Fiber", "Blackberry", "Pelt", "Scrap", "Cloth", "Raw meat", "Roast", "Drinking water", "Creek water", "Bandage", "Hide coat", "Battery", "Flashlight", "Jaw trap", "Canteen", "Hunting spear", "War hammer", "Machete", "Dried venison", "Berry cordial", "Plate vest", "Trauma kit", "Claw hammer", "Fishing rod", "Iron axe", "Steel axe" };
         public static string Name(I i) => items[(int)i];
         public static string Cost(int[] c)
         {
@@ -106,7 +106,9 @@ namespace Ridge
         new Recipe(I.Jerky,2,true,(int)I.Steak,1,(int)I.Berry,2),
         new Recipe(I.Tonic,1,true,(int)I.Berry,4,(int)I.Water,1),new Recipe(I.Splint,1,true,(int)I.Wrap,2,t,2,c,1),
         new Recipe(I.Lamp,1,true,m,3,(int)I.Battery,1),new Recipe(I.Round,4,true,m,3,r,2),new Recipe(I.Shell,3,true,m,2,r,3),
-        new Recipe(I.Rifle,1,true,m,14,w,5,(int)I.Glass,1,h,2),new Recipe(I.Shotgun,1,true,m,10,w,5,h,1)
+        new Recipe(I.Rifle,1,true,m,14,w,5,(int)I.Glass,1,h,2),new Recipe(I.Shotgun,1,true,m,10,w,5,h,1),
+        new Recipe(I.Hammer,1,true,w,1,r,2),new Recipe(I.Rod,1,true,t,3,f,4),
+        new Recipe(I.IronAxe,1,true,w,2,m,3),new Recipe(I.SteelAxe,1,true,(int)I.IronAxe,1,m,5,h,1)
     };
         public static Blueprint[] Plans ={
         new Blueprint("Campfire",70,w,3,r,2),new Blueprint("Floor",180,w,6),new Blueprint("Wall",160,w,5),
@@ -115,7 +117,8 @@ namespace Ridge
         new Blueprint("Workbench",145,w,5,r,2),new Blueprint("Rain barrel",90,w,2,c,1),
         new Blueprint("Stakes",120,w,2,t,3),new Blueprint("Hunting stand",180,w,14,f,2),
         new Blueprint("Jaw trap",50,(int)I.Trap,1),new Blueprint("Foundation",240,r,6,w,4),
-        new Blueprint("Doorframe",145,w,2)
+        new Blueprint("Doorframe",145,w,2), new Blueprint("Fence gate",100,w,4,t,1),
+        new Blueprint("Oil lantern",50,m,1,f,2), new Blueprint("Berry bed",80,w,3,f,2)
     };
         public static string[] Notes ={
         "WARDEN LOG    /    06 OCT\n\nThree deer on the salt lick. Four reflections in the creek.\nI broke camp before the sun went down.",
@@ -127,15 +130,17 @@ namespace Ridge
         "FIELD TAPE    /    SIDE B\n\nThe animal made no tracks until it stood up. After that\nit wore the same boots as my father.",
         "PENCIL ON A BEAM\n\nKeep the fire fed. When the birds go quiet, count the legs."
     };
-        static readonly int[] Health = { 44, 76, 118, 39, 19, 12, 9, 55, 22, 92, 116, 78, 95, 84, 98, 156 };
-        static readonly float[] Sizes = { 1, 1.33f, 1.1f, .68f, .66f, .34f, .22f, .88f, .51f, .77f, 1, 1, 1, 1, 1, 1 };
+        static readonly int[] Health = { 44, 76, 105, 39, 19, 12, 9, 55, 22, 92, 210, 154, 89, 36, 148, 104, 126, 115, 130, 189, 145, 182, 228, 295 };
+        static readonly float[] Sizes = { 1, 1.33f, .92f, .68f, .66f, .34f, .22f, .88f, .51f, .77f, 1.39f, 1.53f, .83f, .39f, 1, 1, 1, 1, 1, 1, 1.14f, 1.09f, 1.34f, 1.5f };
         public static int HP(K k) => Health[(int)k];
         public static float Size(K k) => Sizes[(int)k];
-        public static bool Melee(I i) => i == I.Axe || i == I.Knife || i >= I.Spear && i <= I.Saber;
-        public static bool Tool(I i) => i > I.None && i <= I.Torch || i == I.Lamp || Melee(i);
+        public static bool Axe(I i) => i == I.Axe || i == I.IronAxe || i == I.SteelAxe;
+        public static bool Melee(I i) => Axe(i) || i == I.Knife || i >= I.Spear && i <= I.Saber;
+        public static bool Tool(I i) => i > I.None && i <= I.Torch || i == I.Lamp || i == I.Hammer || i == I.Rod || Melee(i);
         public static bool Food(I i) => i == I.Berry || i == I.Water || i == I.Steak || i == I.Jerky || i == I.Tonic;
         public static bool Gun(I i) => i == I.Rifle || i == I.Shotgun;
-        public static bool Edge(B b) => b == B.Door || b == B.Frame || b == B.Fence || b == B.Window || b == B.Wall || b == B.Spikes;
+        public static bool Edge(B b) => b == B.Gate || b == B.Door || b == B.Frame || b == B.Fence || b == B.Window || b == B.Wall || b == B.Spikes;
+        public static bool Loose(B b) => !Edge(b) && !Deck(b) && b != B.Stand && b != B.Ramp && b != B.Roof;
         public static bool Deck(B b) => b == B.Floor || b == B.Footing;
     }
     public class Bag

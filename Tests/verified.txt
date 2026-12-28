@@ -11,6 +11,8 @@ PASS  downslope deck inherits exact height
 PASS  wall shares floor datum
 PASS  door swings through intermediate angles
 PASS  doorway clears but frame remains solid
+PASS  recover from embedded frame
+PASS  door reverses on occupied threshold
 PASS  bench recipe Longbow
 PASS  bench recipe Arrow x6
 PASS  bench recipe Bandage
@@ -35,6 +37,10 @@ PASS  bench recipe Cartridge x4
 PASS  bench recipe Shell x3
 PASS  bench recipe Rifle
 PASS  bench recipe Shotgun
+PASS  bench recipe Claw hammer
+PASS  bench recipe Fishing rod
+PASS  bench recipe Iron axe
+PASS  bench recipe Steel axe
 PASS  held model Axe
 PASS  held model Knife
 PASS  held model Bow
@@ -46,6 +52,10 @@ PASS  held model Torch
 PASS  held model Spear
 PASS  held model Maul
 PASS  held model Saber
+PASS  held model Hammer
+PASS  held model Rod
+PASS  held model IronAxe
+PASS  held model SteelAxe
 PASS  roof hardware cost scales locally
 PASS  healing in warm roofed shelter
 PASS  shelter bonus ends with fuel
@@ -61,8 +71,82 @@ PASS  visible intermediate deer transformation
 PASS  deer lunges after reveal
 PASS  close attack damage and impact cue
 PASS  varied encounters during first night
+PASS  window scare before attack
+PASS  window blocks melee
 PASS  tracked wrists and finite VR rendering
 PASS  recoil returns to neutral and stops
+PASS  unsnapped cache beside wall below deck
+PASS  wall alignment uses chest depth
+PASS  hammer protects stored gear
+PASS  hammer selects near cache
+PASS  hammer removes wall
+PASS  wolf stays on upper deck
+PASS  wolf stays below deck
+PASS  hammer reaches overhead deck
+PASS  jump at zero energy
+PASS  axe progression Axe
+PASS  axe progression IronAxe
+PASS  axe progression SteelAxe
+PASS  cast into creek
+PASS  reel in trout once
+PASS  plant a berry
+PASS  harvest and reset
+PASS  gate opens between solid posts
+PASS  walk into cave
+PASS  ramp descends beneath intact terrain
+PASS  reach lower cave through eastern branch <0, -10.607717, 27.934008>
+PASS  lower cairn has loot
+PASS  western return passage climbs back to forest
+PASS  interact with Mill
+PASS  interact with Spring
+PASS  interact with Apiary
+PASS  interact with Kiln
+PASS  interact with Infirmary
+PASS  interact with Fishery
+PASS  interact with Shrine
+PASS  model Fire
+PASS  model Floor
+PASS  model Wall
+PASS  model Window
+PASS  model Door
+PASS  model Roof
+PASS  model Ramp
+PASS  model Fence
+PASS  model Chest
+PASS  model Bench
+PASS  model Catcher
+PASS  model Spikes
+PASS  model Stand
+PASS  model Snare
+PASS  model Footing
+PASS  model Frame
+PASS  model Gate
+PASS  model Lantern
+PASS  model Garden
+PASS  first encounter night 2
+PASS  first encounter night 4
+PASS  first encounter night 6
+PASS  first encounter night 10
+PASS  response at four metres BlackBear
+PASS  response at four metres BrownBear
+PASS  response at four metres Moose
+PASS  response at four metres MountainLion
+PASS  thirst death without attack indicator
+PASS  hunger death without attack indicator
+PASS  Whistler signals before throwing
+PASS  Whistler visible projectile before damage
+PASS  Whistler projectile hits
+PASS  Whistler throw stopped by wall
+PASS  Wechuge signals before throwing
+PASS  Wechuge visible projectile before damage
+PASS  Wechuge projectile hits
+PASS  Wechuge throw stopped by wall
+PASS  full draw flies beyond old 57 metre range
+PASS  arrow hits wall without tunnelling
+PASS  Mothman flies above fence height
+PASS  Mothman dives
+PASS  Mothman breaks off attack
+Night 10 / 19 creatures / simulation 0.072 ms per tick / CPU scene submission 0.524 ms per frame / 617 calls (no GPU)
 PASS  seeded site and terrain identity
 PASS  gathered items cannot be taken twice
 PASS  workbench enforced by host
@@ -75,15 +159,17 @@ PASS  water purification
 PASS  one player down
 PASS  cooperative revival
 PASS  six minutes to nightfall
-PASS  scripted first anomaly
-PASS  ten-minute night and dawn
+PASS  quiet dusk
+PASS  one distant watcher for both players
+PASS  party cap
+PASS  seven-minute night and dawn
 PASS  looted site stays empty at dawn
 PASS  tree under a shelter stays cleared
 PASS  save round trip
 PASS  party wipe
 PASS  mesh Buck
 PASS  mesh Elk
-PASS  mesh Bear
+PASS  mesh BlackBear
 PASS  mesh Coyote
 PASS  mesh Turkey
 PASS  mesh Rabbit
@@ -91,16 +177,27 @@ PASS  mesh Squirrel
 PASS  mesh Wolf
 PASS  mesh Fox
 PASS  mesh Boar
+PASS  mesh BrownBear
+PASS  mesh Moose
+PASS  mesh MountainLion
+PASS  mesh Badger
 PASS  mesh Hollow
 PASS  mesh Whistler
 PASS  mesh Watcher
 PASS  mesh Mimic
 PASS  mesh Burrower
 PASS  mesh Longman
-PASS  entire 960-second simulated cycle at 40 Hz
+PASS  mesh Silbon
+PASS  mesh Mothman
+PASS  mesh Wendigo
+PASS  mesh Wechuge
+PASS  entire 780-second simulated cycle at 40 Hz
 PASS  resume after process close
 PASS  only completed dawns recorded
 PASS  wipe reset with no equipment carried
+PASS  night arrival has an independent seat
+PASS  guest crosses between posts below floor without moving peers
+PASS  three-player dawn replication
 PASS  four actual loopback TCP participants
 PASS  fifth participant rejected
 PASS  guest moves on render frames between packets
@@ -116,5 +213,6 @@ PASS  title pointer starts a run
 PASS  backpack menu
 PASS  input moves character
 PASS  map and terrain contours
+PASS  arrow travels before impact
 PASS  full draw hits deer and creates harvestable game
-119 checks passed
+216 checks passed

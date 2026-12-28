@@ -6,6 +6,54 @@ namespace Ridge
     {
         void Icon(int id, float x, float y, float size, int alpha = 255)
         {
+            if (id >= 36 && id <= 39 || id >= 56)
+            {
+                float unit=size/24;
+                void Block(int u,int v,int w,int h,int c) => Rect(x+u*unit,y+v*unit,w*unit,h*unit,c,alpha);
+                const int wood=0xb26b3a, steel=0x9caeb7, edge=0xf2e5be;
+                if (id==36 || id==38 || id==39)
+                {
+                    for (int j=0;j<15;j++) Block(3+j,19-j,3,3,wood);
+                    for (int j=0;j<10;j++) Block(9+j,3+j,4,3,id==39 ? Sea : steel);
+                    Block(13,6,3,3,id==39 ? Amber : Dark);
+                    if (id==36) { Block(18,10,4,6,edge); Block(7,4,5,2,steel); Block(6,5,2,3,steel); }
+                    else
+                    {
+                        for (int j=0;j<7;j++) Block(12+j,12+j/2,3,3,edge);
+                        if (id==39) { Block(6,2,7,3,edge); Block(5,4,4,4,edge); }
+                    }
+                }
+                else if (id==37)
+                {
+                    for(int j=0;j<15;j++) Block(3+j,19-j,2,2,j<6 ? wood : Amber);
+                    Block(8,16,4,4,steel); Block(18,5,2,2,Amber);
+                    Block(19,7,1,9,edge); Block(18,15,3,3,Red); Block(18,18,3,2,edge);
+                }
+                else if(id==56)
+                {
+                    for (int j=0;j<6;j++) Block(3+j*3,5,2,15,wood);
+                    Block(2,7,19,2,Amber); Block(2,16,19,2,Amber);
+                    for(int j=0;j<16;j++) Block(4+j,16-j/2,2,2,edge);
+                    Block(18,10,4,3,steel);
+                }
+                else if(id==57)
+                {
+                    Block(8,2,8,6,steel); Block(10,3,4,4,Dark);
+                    Block(6,7,12,14,steel); Block(7,9,10,10,Amber); Block(10,10,4,8,edge);
+                    Block(5,6,14,3,wood); Block(5,19,14,3,wood);
+                }
+                else
+                {
+                    Block(3,12,18,8,wood); Block(2,12,20,2,Amber); Block(4,16,16,2,0x653221);
+                    for(int j=0;j<3;j++)
+                    {
+                        Block(6+5*j,6,2,6,0x89be68);
+                        Block(4+5*j,4,3,4,0x62984c);
+                        Block(7+5*j,7,3,3,0xce4962);
+                    }
+                }
+                return;
+            }
             Quad(x, y, size, size, 616 + (id % 8) * 48, 80 + (id / 8) * 48, 48, 48, 0xffffff, alpha);
         }
         static string NotesFor(I i)
@@ -17,7 +65,11 @@ namespace Ridge
                 case I.Arrow:
                     return "Ammunition for your longbow.";
                 case I.Axe:
-                    return "Three good strikes fell a tree.";
+                    return "Six strikes to fell a tree.";
+                case I.IronAxe: return "Fells a tree in three strikes.";
+                case I.SteelAxe: return "Fells a tree in two strikes.";
+                case I.Hammer: return "Aim and click to dismantle.";
+                case I.Rod: return "Click to cast by water.\nClick on a bite to reel in.";
                 case I.Knife:
                     return "Quick close-range strikes.";
                 case I.Spear:
@@ -82,7 +134,7 @@ namespace Ridge
         }
         static string[] plansInfo ={
     "Cook, boil and keep warm.","Snaps to the next floor.","Blocks attacks.","Shoot through the opening.","Open and close with interact.","Shelter over a fire heals you.",
-    "Reach the roof of your base.","A low barrier.","Store extra supplies.","Unlocks every recipe nearby.","Collect clean water.","Hurts attackers.","A raised lookout with a ladder.","Triggers once on contact.","Reinforced stone base.","Leave a passage open."};
+    "Reach the roof of your base.","A low barrier.","Store extra supplies.","Unlocks every recipe nearby.","Collect clean water.","Hurts attackers.","A raised lookout with a ladder.","Triggers once on contact.","Reinforced stone base.","Leave a passage open.","A hinged fence section.","Interact to toggle the light.","Plant berries. Rain speeds growth."};
 
         void Inventory()
         {
@@ -122,11 +174,17 @@ namespace Ridge
             else
                 select = 0;
             Text(build ? "SELECT A BLUEPRINT" : craft ? "SELECT A RECIPE" : cache ? "CACHE CONTENTS" : bag.Slots + " / 24 SLOTS", 212, 213, 17, Paper);
-            Text(build || craft ? "Green = ready" : "Numbers show quantity", 516, 213, 16, Ghost);
-            int cols = 6;
-            for (int i = 0; i < 24; i++)
+            Text(total > 24 ? "" : build || craft ? "Green = ready" : "Numbers show quantity", 516, 213, 16, Ghost);
+            int start = select / 24 * 24;
+            if (total > 24 && Button(start == 0 ? "MORE >" : "< BACK", 580, 205, 90, 31, false, 16))
             {
-                int x = 212 + i % cols * 78, y = 243 + i / cols * 78;
+                select = start == 0 ? 24 : 0;
+                return;
+            }
+            int cols = 6;
+            for (int i = start; i < start + 24; i++)
+            {
+                int x = 212 + i % cols * 78, y = 243 + (i - start) / cols * 78;
                 bool hover = Hover(x, y, 73, 73) && i < total;
                 if (hover && k.click)
                     select = i;

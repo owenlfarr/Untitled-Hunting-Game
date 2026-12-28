@@ -16,7 +16,7 @@ namespace Ridge.UnityClient
             public Mesh mesh; public Material mat; public Matrix4x4[] data = new Matrix4x4[8]; public int count;
         }
         readonly Dictionary<(Geo, int), Batch> batches = new Dictionary<(Geo, int), Batch>();
-        readonly Material[] mats = new Material[10];
+        readonly Material[] mats = new Material[20];
         readonly Material letters;
         readonly Mesh hud;
         readonly List<Vector3> vertices = new List<Vector3>();
@@ -38,7 +38,7 @@ namespace Ridge.UnityClient
             {
                 var m = mats[i] = new Material(shader) { enableInstancing = true };
                 m.SetFloat("uMode", i);
-                if (i == 4 || i == 6 || i == 7 || i == 9)
+                if (i == 4 || i == 6 || i == 7 || i >= 9)
                 {
                     m.SetFloat("_ZWrite", 0);
                     m.renderQueue = 3000;
@@ -128,6 +128,7 @@ namespace Ridge.UnityClient
                 m.SetVector("uBeam", U(v.beam));
                 m.SetVector("uOrigin", U(v.beamOrigin));
                 m.SetVector("uParams", new Vector4(v.light, v.time, v.fog, v.flash));
+                m.SetVector("uLantern", U(v.lantern));
                 m.SetVector("uFire", new Vector4(v.fire.X, v.fire.Y, v.fire.Z, v.firePower));
             }
             game.Paint();

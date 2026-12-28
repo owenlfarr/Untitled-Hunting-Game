@@ -1,18 +1,21 @@
 # Verification
 
-## Executed here
+## Windows x64 candidate 3
 
-- Compiled the Unity runtime source in Assets/Ridge against .NET Standard 2.1 and UnityEngine module reference assemblies from version 2021.3.33. The compiler reported zero warnings and errors. This checks C# type usage against that reference surface. The project targets Unity 6 and still requires Editor import and a player build.
-- Compiled the .NET 8 desktop client, ran the test harness and reviewed the rendered menu, forest, flashlight, inventory, building, map and encounter views with a software OpenGL display. Tests/verified.txt contains the actual 119-check report.
-- Tested LAN logic using one in-process host and three separate TCP clients on loopback. A fourth guest was rejected. Rejoining, item ownership, voice packet transport, guest actions, downing, revival, party wipe and single score creation were exercised. A synthetic OpenXR pose and finger value were replicated to the host and a second guest. Tests also covered movement between snapshots, ordered equip and flashlight commands, out-of-range voice exclusion and reconnecting. No microphone device or external network was tested.
-- Ran 38,420 fixed simulation steps with periodically replenished player health and supplies to isolate the day boundary and director scheduling. This was a time progression check, not a difficulty or endurance playtest.
-- Published a self-contained x64 Windows package. Windows execution remains untested. The short encounter preview uses the desktop renderer with a controlled camera, staged Hollow Deer, accelerated daylight and a mix of the game's own audio. It does not represent measured Quest performance.
+The self-contained Windows ZIP was extracted and the packaged executable ran all 216 checks. See Tests/verified.txt for the captured output. Five additional runs of --network-test passed after correcting the join order. The networking checks use real TCP connections on one Windows machine. They cover a host with two guests crossing dusk and dawn, a night arrival, guest movement beneath a raised deck, a four-person party, a rejected extra guest, ownership, reconnect, synthetic voice and pose data, revival and a wipe.
+
+The fixed-step test runs a 780-second cycle with replenished supplies and health. The night 10 profile times simulation and CPU render submission with a dummy draw callback. Neither measures player difficulty or GPU frame rate. The Windows --review run rendered 46 staged frames including a moving camera, new tools, the cave and night encounters. The exact reported texture issue needs confirmation on the affected PC.
+
+The runtime C# compiled against local Unity 6000.0.32f1 reference assemblies. The compiler emitted CS1701 about the Newtonsoft.Json reference to .NET Standard 2.0 versus the 2.1 reference set. No Unity Editor import, headset run or Unity shader compilation was performed. The standalone Windows client uses its own renderer.
+
+Before public distribution, check one uninterrupted co-op night on separate PCs, reconnect while inside the cave, try voice with real microphones and assess frame time and encounter difficulty on target hardware.
 
 ## Repeat the desktop checks
 
 Install the .NET 8 SDK. Run from the project root.
 
-    dotnet run --project Desktop -- --test\n    dotnet run --project Desktop -- --network-test
+    dotnet run --project Desktop -- --test
+    dotnet run --project Desktop -- --network-test
     dotnet run --project Desktop
 
 Use the following command to build a Windows folder.

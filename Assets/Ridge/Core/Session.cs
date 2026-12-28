@@ -191,8 +191,8 @@ namespace Ridge
         public List<Record> scores = new List<Record>();
         public Action<Speech> audio;
         public readonly string root;
-        public string path => Path.Combine(root, ranked ? "ranked-v2.json" : "expedition-v2.json");
-        public string boardPath => Path.Combine(root, ranked ? "standings-v2.json" : "records-v2.json");
+        public string path => Path.Combine(root, ranked ? "ranked-v3.json" : "expedition-v3.json");
+        public string boardPath => Path.Combine(root, ranked ? "standings-v3.json" : "records-v3.json");
         public string Identity
         {
             get; private set;
@@ -200,7 +200,7 @@ namespace Ridge
         public Archive save;
         readonly ConcurrentQueue<(Link peer, Request msg)> pending = new ConcurrentQueue<(Link, Request)>();
         readonly ConcurrentQueue<Frame> incoming = new ConcurrentQueue<Frame>();
-        readonly ConcurrentQueue<Link> connections = new ConcurrentQueue<Link>();
+        readonly ConcurrentQueue<TcpClient> connections = new ConcurrentQueue<TcpClient>();
         readonly Dictionary<Link, int> members = new Dictionary<Link, int>();
         readonly Dictionary<int, Queue<byte[]>> echoes = new Dictionary<int, Queue<byte[]>>();
         TcpListener server;
@@ -272,18 +272,8 @@ namespace Ridge
                 while (!quit)
                 {
                     var c = server.AcceptTcpClient();
-                    var link = new Link(c, 32768, _ => { }, (l, str) =>
-                    {
-                        if (pending.Count > 240)
-                        {
-                            l.Dispose();
-                            return;
-                        }
-                        var req = Codec.Decode<Request>(str);
-                        if (req != null)
-                            pending.Enqueue((l, req));
-                    });
-                    connections.Enqueue(link);
+                    if (quit || connections.Count >= 8) c.Dispose();
+                    else connections.Enqueue(c);
                 }
             }
             catch (Exception) { if (!quit) error = "Lobby stopped"; }
@@ -317,7 +307,7 @@ namespace Ridge
                         if (msg != null)
                             incoming.Enqueue(msg);
                     });
-                    client.Write(Pack(new Request { protocol = 2, who = Clean(name), key = Identity, code = pin }));
+                    client.Write(Pack(new Request { protocol = 3, who = Clean(name), key = Identity, code = pin }));
                 }
                 catch (Exception) { error = "Cannot reach that host"; }
             })
@@ -377,12 +367,24 @@ namespace Ridge
         }
         void Pump()
         {
-            while (connections.TryDequeue(out var l))
+            // Only start reading a socket in the pump that registers its seat.
+            // An early join must never be drained before the link is in members.
+            while (connections.TryDequeue(out var socket))
             {
-                if (members.Count < 8)
-                    members[l] = 0;
-                else
-                    l.Dispose();
+                if (members.Count >= 8) { socket.Dispose(); continue; }
+                try
+                {
+                    var link = new Link(socket, 32768, _ => { }, (peer, str) =>
+                    {
+                        if (pending.Count > 240) { peer.Dispose(); return; }
+                        var req = Codec.Decode<Request>(str);
+                        if (req != null) pending.Enqueue((peer, req));
+                    });
+                    members[link] = 0;
+                }
+                catch (IOException) { socket.Dispose(); }
+                catch (SocketException) { socket.Dispose(); }
+                catch (InvalidOperationException) { socket.Dispose(); }
             }
             foreach (var k in members.Keys.Where(x => x.closed).ToArray())
             {
@@ -404,9 +406,9 @@ namespace Ridge
                     continue;
                 if (slot == 0)
                 {
-                    if (req.protocol != 2)
+                    if (req.protocol != 3)
                     {
-                        link.Write(Pack(new Frame { fail = "Everyone needs Hush Ridge 2" }));
+                        link.Write(Pack(new Frame { fail = "Everyone needs Hush Ridge 3" }));
                         members[link] = -1;
                         continue;
                     }
@@ -495,7 +497,9 @@ namespace Ridge
                 if (delta.LengthSquared() < 2.25f && Vector3.DistanceSquared(current.p, before.p) < 6.25f)
                 {
                     correction = delta;
-                    current.p = before.p;
+                    // Interpolate horizontally only. Predicted heights must not select a different storey.
+                    correction.Y = 0;
+                    current.p = new Vector3(before.p.X, current.p.Y, before.p.Z);
                     current.walk = before.walk;
                     current.lift = before.lift;
                 }
@@ -558,7 +562,7 @@ namespace Ridge
             for (int n = 0; n < history.Length; n++)
                 if (history[n].seq >= me.ack)
                     history[n].p += shift;
-            if (c.action == Act.Jump && me.fall == 0 && me.energy >= 9)
+            if (c.action == Act.Jump && me.fall == 0)
                 me.fall = 5.3f;
             while (dt > .00001f)
             {
@@ -674,6 +678,7 @@ namespace Ridge
             quit = true;
             client?.Dispose();
             server?.Stop();
+            while (connections.TryDequeue(out var socket)) socket.Dispose();
             foreach (var l in members.Keys)
                 l.Dispose();
             echoes.Clear();

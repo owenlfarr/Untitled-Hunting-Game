@@ -10,7 +10,7 @@ namespace Ridge
     {
         public Action<Geo, Matrix4x4, int> draw;
         public Action<Geo> release;
-        public Vector3 eye, dir, fire, sky, haze, star, beam, beamOrigin;
+        public Vector3 eye, dir, lantern, fire, sky, haze, star, beam, beamOrigin;
         public float light, clock, time, fog, fov, firePower, flash;
         public bool title, mobile, mergeTrees;
         public float impact;
@@ -81,6 +81,7 @@ namespace Ridge
                 for (int j = 0; j < 24; j += step)
                 {
                     int x = a * 24 + i, z = b * 24 + j;
+                    if (!far && land.Portal(V(x+.5f,0,z+.5f))) continue;
                     var p = land.Point(x, z);
                     var q = land.Point(x + step, z);
                     var t = land.Point(x, z + step);
@@ -204,11 +205,20 @@ namespace Ridge
                             continue;
                         if (!s.Site && !s.Tree && dist > 32)
                             continue;
-                        if (!mobile && dist > 8 && Vector3.Dot(dir, Safe(s.pos + Up * 2 - eye)) < -.11f)
+                        if (!mobile && s.kind != Node.Cave && dist > 8 && Vector3.Dot(dir, Safe(s.pos + Up * 2 - eye)) < -.11f)
                             continue;
                         if (s.Site)
                         {
                             Put(home(s.kind), s.pos);
+                            if (s.kind==Node.Cave && dist<54)
+                            {
+                                Draw(Get("passage"+land.seed+"/"+s.id,()=>land.Passage(s)),Matrix4x4.Identity);
+                                if (!state.Gone(s.id))
+                                {
+                                    var cache=land.Chamber(s,0,28);
+                                    for (int rock=-1;rock<=1;rock++) Blob(cache+V(rock*.26f,.56f,.17f),0x82a19a,.11f,.18f,.14f,5);
+                                }
+                            }
                             if (s.Cache && !state.Gone(s.id))
                                 Put(part(B.Chest, false), s.Chest);
                             if (s.kind == Node.Relay && Sin(time * 3) > 0)
@@ -217,11 +227,34 @@ namespace Ridge
                         else
                         {
                             Put(plant(s, dist > (mobile ? 17 : 30)), s.pos, s.yaw, s.scale);
-                            if (dist < 32)
-                                Shadow(s.pos, s.Tree ? s.scale * 1.68f : .55f, s.Tree ? s.scale * 1.39f : .4f);
+                            if (!s.Tree && dist < 32) Shadow(s.pos, .55f, .4f);
                         }
                     }
                 }
+            foreach (var t in state.timber)
+            {
+                float age = Max(0,state.elapsed - t.at);
+                float u = Sat(age/1.65f);
+                float tilt = 1.49f*u*u - .087f*Sin(PI*Sat((age-1.65f)*3.6f));
+                var tree = t.tree;
+                var pivot = TR(Vector3.Zero,tree.yaw-t.yaw,0,0,tree.scale) * TR(tree.pos,t.yaw,tilt);
+                Draw(plant(tree,false),pivot,age < 2.7f ? 0 : 10+(int)(Sat((age-2.7f)/1.3f)*9));
+            }
+            foreach (var shard in state.shards)
+            {
+                var trail=Safe(shard.velocity);
+                Blob(shard.p,shard.ice ? 0x81baca : Art.Bone,.16f,.19f,.16f,5);
+                Rod(shard.p,shard.p-trail*.74f,.059f,shard.ice ? 0x427282 : Art.Cloth);
+            }
+            foreach (var a in state.arrows)
+            {
+                var axis = Safe(a.velocity);
+                var tail = a.tip-axis*.84f;
+                Rod(tail,a.tip,.017f,Art.Honey);
+                Rod(a.tip-axis*.105f,a.tip,.024f,Art.Iron);
+                Blob(tail,0xffad43,.042f,.042f,.042f,5);
+                if (a.stuck <= 0) Rod(tail-axis*.75f,tail,.012f,Art.Bone);
+            }
             if (tiles.Count > (mobile ? 112 : 280))
             {
                 discard.Clear();
@@ -239,7 +272,18 @@ namespace Ridge
                     tiles.Remove(key);
                 }
             }
-            Put(Get("water", () => { var g = new Geo(); g.Quad(V(-180, 0, -180), V(-180, 0, 180), V(180, 0, 180), V(180, 0, -180), 0x477b7a); return g; }), V(eye.X, 0, eye.Z), 0, 1, 2);
+            var cave=land.CaveAt(eye);
+            if(cave.id!=0)
+                Put(Get("waterAroundCave",()=>{
+                    var g=new Geo();
+                    void Water(float x,float z,float u,float v) => g.Quad(V(x,0,z),V(x,0,v),V(u,0,v),V(u,0,z),0x477b7a);
+                    Water(-240,-240,-10,240);
+                    Water(10,-240,240,240);
+                    Water(-10,-240,10,-3);
+                    Water(-10,31,10,240);
+                    return g;
+                }),V(cave.pos.X,0,cave.pos.Z),0,1,2);
+            else Put(Get("water", () => { var g = new Geo(); g.Quad(V(-180, 0, -180), V(-180, 0, 180), V(180, 0, 180), V(180, 0, -180), 0x477b7a); return g; }), V(eye.X, 0, eye.Z), 0, 1, 2);
             Put(Get("sky", () => { var g = new Geo(); g.Box(Vector3.Zero, 580, 580, 580, 0xffffff); return g; }), eye, 0, 1, 1);
             Put(Get("ridge", RidgeLine), eye, 0, 1, 3);
             foreach (var b in state.structures)
@@ -248,7 +292,22 @@ namespace Ridge
                     continue;
                 bool door = b.kind == B.Door, chest = b.kind == B.Chest;
                 float yaw = b.rot * PI / 2;
-                Put(part(b.kind, door || chest), b.p, yaw);
+                Put(part(b.kind, door || chest || b.kind == B.Gate), b.p, yaw);
+                if (b.kind == B.Gate)
+                {
+                    var gate = Get("gateLeaf", () => Art.GateLeaf());
+                    Draw(gate,TR(V(-1.35f,0,0),-1.58f*Ease(b.hinge))*TR(b.p,yaw));
+                }
+                if (b.kind == B.Lantern && !b.open)
+                    Blob(b.p+Up*.32f,0xffc46a,.104f,.154f,.104f,5);
+                if (b.kind == B.Garden && b.fuel > 0)
+                {
+                    float size = .14f + .64f*Sat(b.fuel/180);
+                    for (int j=-1;j<=1;j++)
+                        Put(Get("sprout",()=>Art.Plant(Node.Fiber,1,false,0)), b.p+Dir(yaw+PI/2)*(.5f*j)+Up*.22f,j,size);
+                    if (b.fuel >= 180)
+                        for(int j=0;j<9;j++) Blob(b.p+Dir(j*2.4f)*.42f+Up*.54f,0xb43055,.066f,.069f,.067f);
+                }
                 if (door || chest)
                 {
                     var swing = Ease(b.hinge);
@@ -272,9 +331,8 @@ namespace Ridge
             {
                 if (d.carcass)
                 {
-                    var p = d.p + Up * .18f;
-                    Blob(p, 0x764a38, .32f, .21f, .51f);
-                    Blob(p + V(.17f, .08f, .43f), 0x5e402d, .163f, .177f, .242f);
+                    if (D(d.p,eye) < 85)
+                        Creature(new Beast { p=d.p, kind=d.species, yaw=d.yaw }, Ease(Sat((920-d.time)/.78f)));
                 }
                 else
                 {
@@ -330,12 +388,12 @@ namespace Ridge
             for (int j = 0; j < 6; j++)
             {
                 float h = .38f + Sin(time * 10 + j * 3.77f) * .124f;
-                Blob(p + Dir(j * 2.39f) * .183f + Up * h, j % 2 == 0 ? 0xff6814 : 0xffc34a, .122f, h * .82f, .137f, 5);
+                Blob(p + Dir(j * 2.39f) * .183f + Up * h, j % 2 == 0 ? 0xce4914 : 0xe99039, .122f, h * .82f, .137f, 5);
             }
             for (int j = 0; j < 7; j++)
                 Blob(p + Dir(j * 1.28f + time) * .31f + Up * (.46f + (time + j * .65f) % 1.31f), 0xffba51, .012f, .034f, .014f, 5);
         }
-        void Creature(Beast a)
+        void Creature(Beast a,float collapse = 0)
         {
             if (!animals.TryGetValue(a.kind, out var r))
             {
@@ -345,7 +403,22 @@ namespace Ridge
             int fx = a.hurt > 0 ? 8 : 0;
             float rear = Ease(a.raise), lean = rear * 1.215f, gait = Sin(a.gait) * .43f, breath = .013f * Sin(time * 2 + a.id);
             Shadow(a.p, r.size * .47f, r.size * .72f);
-            var root = TR(a.p, a.yaw, 0, 0, r.size);
+            float lift = a.Lift;
+            if (a.windup>0)
+            {
+                bool ice=a.kind==K.Wechuge;
+                var raised=a.p+Up*(a.Height*.86f)+Dir(a.yaw+1)*.49f;
+                Blob(raised,ice ? 0xacebff : 0xff9b56,.18f,.23f,.18f,5);
+                for (int n=0;n<7;n++)
+                    Blob(raised+Dir(time*6+n*Turn/7)*(.15f+.35f*a.windup),Art.Bone,.026f,.037f,.026f,5);
+            }
+            var root = TR(a.p + Up*(lift + collapse*.29f*r.size), a.yaw, 0, collapse*1.51f, r.size);
+            if (a.kind == K.Mothman)
+                for (int j=-1;j<=1;j+=2)
+                {
+                    var wing = Get("mothWing",Art.Wing);
+                    Draw(wing,TR(V(j*.14f,1.6f,-.07f), (j<0 ? PI : 0) + j*(.47f+.62f*Sin(time*7)),0,j*.14f)*root);
+                }
             var body = TR(V(0, -.96f, .465f)) * Matrix4x4.CreateRotationX(-lean) * TR(V(0, .96f + breath, -.465f)) * root;
             Draw(r.core, body, fx);
             float headTurn = .074f * Sin(time * .86f + a.id);
@@ -377,7 +450,8 @@ namespace Ridge
                 for (int sign = -1; sign <= 1; sign += 2)
                 {
                     var point = Vector3.Transform(V(.065f * sign, .112f, .185f), head);
-                    Blob(point, a.kind == K.Watcher ? 0xb7e8cb : 0xef955f, .012f, .008f, .012f, 5);
+                    if (a.kind == K.Mothman) Blob(point+Dir(a.yaw)*.045f,0xff2717,.045f,.063f,.041f,5);
+                    else Blob(point, a.kind == K.Watcher ? 0xb7e8cb : 0xef955f, .012f, .008f, .012f, 5);
                 }
             }
             if (rear > .41f)
@@ -399,7 +473,7 @@ namespace Ridge
                 shoulder.X *= j;
                 var hip = r.hip;
                 hip.X *= j;
-                var fore = TR(shoulder, 0, gait * j + lean * .74f + breath * 3, j * rear * .31f) * body;
+                var fore = TR(shoulder, 0, (a.windup > 0 && j>0 ? -2.52f : gait * j) + lean * .74f + breath * 3, j * rear * .31f) * body;
                 Draw(j < 0 ? r.left : r.right, fore, fx);
                 if (rear > .33f)
                 {

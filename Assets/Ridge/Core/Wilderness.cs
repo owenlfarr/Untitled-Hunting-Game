@@ -18,13 +18,13 @@ namespace Ridge
             yaw = y;
         }
         public bool Tree => kind <= Node.Birch;
-        public bool Site => kind >= Node.Cabin && kind <= Node.Stash;
+        public bool Site => kind >= Node.Cabin && kind <= Node.Stash || kind >= Node.Mill;
         public bool Hut => kind == Node.Cabin || kind == Node.Shed || kind == Node.Ranger || kind == Node.Chapel;
         public bool Cache => Hut || kind == Node.Camp || kind == Node.Stash || kind == Node.Relay || kind == Node.Graveyard || kind == Node.Tower;
         public Vector3 Chest => pos + (Hut ? V(-1.28f, .12f, 1.53f) : kind == Node.Camp ? V(1.68f, .01f, -.93f) : kind == Node.Tower ? V(.48f, 4.32f, .75f) : kind == Node.Stash ? Vector3.Zero : V(1.24f, .05f, 0));
         public float Radius => Tree ? .28f * scale : kind == Node.Rock ? .43f * scale : Hut ? 2.6f : kind == Node.Tower ? 1.5f : kind == Node.Cave ? 2.2f : .25f;
     }
-    public sealed class Wilderness
+    public sealed partial class Wilderness
     {
         public readonly int seed;
         public const int Span = 24, Border = 4608;
@@ -79,17 +79,28 @@ namespace Ridge
             Site(Node.Relay, -104, -51);
             Site(Node.Graveyard, 83, -86);
             Site(Node.Stash, 8, 16);
+            Site(Node.Mill, -132, 56);
+            Site(Node.Spring, 99, 121);
+            Site(Node.Apiary, 139, -32);
+            Site(Node.Kiln, -95, -151);
+            Site(Node.Infirmary, 42, -165);
+            Site(Node.Fishery, -77, 68);
+            Site(Node.Shrine, 8, 182);
             for (int a = -25; a < 25; a++)
                 for (int b = -25; b < 25; b++)
                 {
                     float x = (a + Rand(a, b, seed + 45) * .68f + .16f) * 184, z = (b + Rand(a, b, seed + 48) * .7f + .15f) * 184;
-                    if (x * x + z * z < 125 * 125 || Shore(x, z) < 10)
+                    if (x * x + z * z < 230 * 230 || Shore(x, z) < 10 || Rand(a,b,seed+55) < .24f)
                         continue;
                     if (Slope(x, z) < .23f)
-                        Site((Node)((int)Node.Cabin + Hash(a, b, seed + 2) % 10), x, z);
-                    for (int j = 0; j < 3; j++)
                     {
-                        float u = x + Rand(a, b, seed + 75 + j) * 117 - 58, v = z + Rand(a, b, seed + 85 + j) * 117 - 58;
+                        int pick = Hash(a,b,seed+2) % 17;
+                        var kind = pick < 10 ? Node.Cabin + pick : Node.Mill + (pick - 10);
+                        if (kind == Node.Fishery && Shore(x,z) > 30) kind = Node.Mill;
+                        Site(kind,x,z);
+                    }
+                    {
+                        float u = x + Rand(a, b, seed + 75) * 117 - 58, v = z + Rand(a, b, seed + 85) * 117 - 58;
                         if (Shore(u, v) > 4 && Abs(u) < Border && Abs(v) < Border && D(V(x, 0, z), V(u, 0, v)) > 15 && Slope(u, v) < .35f)
                             Site(Node.Stash, u, v);
                     }
@@ -98,8 +109,15 @@ namespace Ridge
         public float Slope(float x, float z) => Max(Abs(Y(x + 2, z) - Y(x - 2, z)), Abs(Y(x, z + 2) - Y(x, z - 2))) * .25f;
         void Site(Node k, float x, float z)
         {
+            if (k==Node.Cave)
+            {
+                x=Round(x); z=Round(z);
+                for (int dz=0;dz<=32;dz+=4)
+                    if (Shore(x,z+dz)<13 || Slope(x,z+dz)>.36f) return;
+            }
             var spot = new Spot(-1000 - Sites.Count, k, Point(x, z));
             Sites.Add(spot);
+            if (k==Node.Cave) IndexCave(spot);
             for (int i = Tile(x - 6); i <= Tile(x + 6); i++)
                 for (int j = Tile(z - 6); j <= Tile(z + 6); j++)
                 {
@@ -141,7 +159,7 @@ namespace Ridge
                             blocked = true;
                             break;
                         }
-                if (blocked)
+                if (blocked || Portal(V(x,0,z)) || Portal(V(x,0,z-1)))
                     continue;
                 float r = Rand(slot, 2, seed), h = Noise(x * .035f, z * .035f, 72);
                 Node k = r < .47f ? (h < .41f ? Node.Pine : r < .35f ? Node.Oak : Node.Birch) : r < .575f ? Node.Rock : r < .64f ? Node.Berry : r < .725f ? Node.Sticks : r < .82f ? Node.Fiber : r < .85f ? Node.Log : Node.Drop;
@@ -180,7 +198,8 @@ namespace Ridge
             if (s.Hut)
                 return ((Abs(x - 2.6f) < .31f && Abs(z) < 2.5f) || (x < 2.85f && (Abs(z - 2.25f) < .35f || Abs(z + 2.25f) < .35f && x > .64f)));
             if (s.kind == Node.Cave)
-                return (x < 2.7f && x > 1.42f && Abs(z) < 2.6f) || (x < 2.3f && Abs(z - 2) < .53f);
+                return x < 3.4f && x > 1.62f && Abs(z)<3.45f;
+            if (s.kind >= Node.Mill) return x < 1.58f && z > .13f && z < 1.86f;
             return (s.Tree || s.kind == Node.Rock) && D(p, s.pos) < s.Radius + .17f;
         }
     }

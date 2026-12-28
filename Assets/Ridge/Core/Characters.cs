@@ -9,13 +9,48 @@ namespace Ridge
         static Rig Horror(K k, Rig r)
         {
             bool longman = k == K.Longman, mimic = k == K.Mimic, watch = k == K.Watcher, burrow = k == K.Burrower;
-            int c = longman ? 0x272324 : watch ? 0x393e32 : mimic ? 0x784432 : burrow ? 0x533832 : 0xb5a78d;
+            int c = k == K.Mothman ? 0x1a171e : k == K.Wendigo ? 0x524941 : k == K.Wechuge ? 0x354654 : k == K.Silbon ? 0x553930 : longman ? 0x272324 : watch ? 0x393e32 : mimic ? 0x784432 : burrow ? 0x533832 : 0xb5a78d;
             int pale = watch ? 0x76745c : 0xcabc99;
             r.neck = V(0, 1.83f, .09f);
             r.shoulder = V(.249f, 1.63f, .03f);
             r.hip = V(.116f, .99f, 0);
             var g = r.core;
             var h = r.head;
+            if (k == K.Silbon)
+            {
+                h.Tube(Up*.23f, Up*.26f, .46f,.44f,0x70532e,14);
+                h.Tube(Up*.26f, Up*.45f, .24f,.14f,0x876946,10);
+                g.Ball(V(.21f,1.36f,-.21f),.24f,.43f,.21f,Bark);
+                for (int j=0;j<4;j++)
+                    g.Tube(V(.2f,1.4f,-.19f), V(.11f*j,1.91f-.08f*j,-.37f),.035f,.044f,Bone);
+            }
+            if (k == K.Mothman)
+            {
+                pale = Ink;
+                for (int j=-1;j<=1;j+=2)
+                {
+                    h.Tube(V(.06f*j,.15f,0),V(.29f*j,.52f,-.08f),.025f,.004f,Ink);
+                    h.Ball(V(.078f*j,.105f,.155f),.079f,.091f,.055f,0xa4120c);
+                }
+            }
+            if (k == K.Wendigo || k == K.Wechuge)
+            {
+                bool ice = k == K.Wechuge;
+                pale = ice ? 0x8facb5 : 0x928471;
+                if (ice) g.Ball(V(0,1.54f,-.12f),.47f,.49f,.29f,c,8,5,.3f);
+                for (int j=-1;j<=1;j+=2)
+                {
+                    h.Tube(V(j*.082f,.03f,.12f),V(j*.053f,-.28f,.18f),.044f,.019f,pale);
+                    for (int n=0;n<6;n++)
+                    {
+                        var basePt = ice ? V(.073f*j*n,1.69f,-.13f) : V(.08f*j,.19f,0);
+                        var tip = ice ? basePt + V(.21f*j,.66f-.067f*n,-.13f) : V(j*(.24f+.056f*n),.51f-.05f*n,-.13f);
+                        var geo = ice ? g : h;
+                        geo.Tube(basePt,tip,ice ? .12f : .048f,.012f,pale,5);
+                        if (!ice) h.Tube(tip,tip+V(j*.09f,.22f,.053f),.022f,0,Bone);
+                    }
+                }
+            }
             if (burrow)
             {
                 r.neck = V(0, .57f, .44f);
@@ -175,7 +210,21 @@ namespace Ridge
                 g.Tube(V(0, .068f, 0), V(0, .48f, .046f), .031f, .057f, 0x929a9b, 4);
                 g.Tube(V(0, .48f, .046f), V(0, .581f, .013f), .057f, 0, 0xbccac3, 4);
             }
-            else if (item == I.Axe || item == I.Torch)
+            else if (item == I.Hammer)
+            {
+                g.Tube(-Up*.16f,Up*.37f,.032f,.023f,Bark,9);
+                g.Box(Up*.355f,.09f,.087f,.22f,Iron);
+                g.Tube(V(0,.355f,.1f),V(0,.355f,.15f),.042f,.062f,0xa7a498);
+                for (int j=-1;j<=1;j+=2) g.Tube(V(.018f*j,.37f,-.08f),V(.032f*j,.33f,-.214f),.03f,.009f,Iron);
+            }
+            else if (item == I.Rod)
+            {
+                g.Tube(V(0,-.14f,-.16f),V(0,.14f,.18f),.03f,.025f,Honey);
+                g.Tube(V(0,.14f,.18f),V(0,.63f,1.74f),.024f,.007f,Bark);
+                g.Tube(V(-.056f,-.03f,.09f),V(.056f,-.03f,.09f),.067f,.067f,Brass,10);
+                for (int i=0;i<5;i++) g.Ball(V(0,.14f+.115f*i,.19f+.366f*i),.02f,.02f,.02f,Iron);
+            }
+            else if (Catalog.Axe(item) || item == I.Torch)
             {
                 g.Tube(V(0, -.22f, 0), V(0, .49f, .072f), .027f, .021f, Honey, 9);
                 for (int i = 0; i < 14; i++)
@@ -187,6 +236,12 @@ namespace Ridge
                 }
                 else
                 {
+                    if (item != I.Axe)
+                    {
+                        g.Tube(V(0,.22f,.044f),V(0,.4f,.063f),.034f,.032f,item == I.SteelAxe ? Brass : Iron);
+                        g.Box(V(0,.422f,-.069f),.087f,.113f,.14f,Iron);
+                        if (item == I.SteelAxe) g.Box(V(0,.41f,-.147f),.053f,.18f,.04f,0xbdcace);
+                    }
                     g.Box(V(0, .428f, .032f), .079f, .095f, .139f, Iron);
                     for (int i = -1; i <= 1; i += 2)
                     {

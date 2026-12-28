@@ -30,7 +30,8 @@ namespace Ridge
         public float aimYaw, aimPitch; public int ack; public float climbBase, damageYaw; public int fingers, support;
         public Vector3 p, hand, off, eye;
         public float yaw, pitch, hp = 100, food = 90, water = 90, warm = 72, energy = 100, cell = 100, down, cool, flash, walk, fall, notice, hit, lift, noise, reload, actionTime;
-        public string message = "";
+        public string message = "", cause = "";
+        public float bite, drip; public Vector3 bobber, strike;
         public Bag bag = new Bag();
         public int rounds, shells;
         public I held = I.Axe;
@@ -41,12 +42,13 @@ namespace Ridge
             message = msg;
             notice = len;
         }
-        public void Hurt(float x)
+        public void Hurt(float x, string reason = "", bool directional = true)
         {
             if (!Alive)
                 return;
             hp = Max(0, hp - x * (bag[I.Vest] > 0 && x >= 5 ? .72f : 1));
-            hit = .46f;
+            cause = reason;
+            hit = directional ? .46f : 0;
             if (hp <= 0)
             {
                 down = 55;
@@ -58,23 +60,27 @@ namespace Ridge
     public class Beast
     {
         public bool startled;
+        public float leap, recovery, air, windup;
+        public Vector3 aim;
+        public float Lift => kind == K.Mothman ? air : leap > 0 ? Sin(PI * Sat(leap / .64f)) * 1.12f : 0;
         public int id; public K kind; public Vector3 p, home;
         public float yaw, hp, think, speed, urge, cool, gait, raise, alert, age, hurt, gaze, reveal;
         public bool charging, grazing;
         public bool Monster => kind >= K.Hollow;
-        public float Height => kind == K.Longman ? 3.25f : kind == K.Hollow ? 1.15f + raise * 1.54f : Monster ? kind == K.Burrower ? .8f : 1.92f : Catalog.Size(kind) * 1.2f;
+        public float Height => kind == K.Longman ? 3.25f : kind == K.Hollow ? 1.15f + raise * 1.54f : Monster ? kind == K.Burrower ? .8f : 1.92f * Catalog.Size(kind) : Catalog.Size(kind) * 1.2f;
     }
-    public class Piece
+    public partial class Piece
     {
         public Vector3 p; public B kind; public int rot, hp, level; public float fuel;
         public bool open; public Bag box; public float hinge; public int site;
+        public bool Door => kind == B.Door || kind == B.Gate;
         public bool Solid => Catalog.Edge(kind);
         public bool Blocks(Vector3 v, float extra = .22f, bool closed = false)
         {
-            if (!Solid || v.Y > p.Y + (kind == B.Fence || kind == B.Spikes ? 1.02f : 2.54f) || v.Y < p.Y - 1.0f)
+            if (!Solid || v.Y > p.Y + (kind == B.Gate || kind == B.Fence || kind == B.Spikes ? 1.02f : 2.54f) || v.Y < p.Y - 1.0f)
                 return false;
             float x = Abs(p.X - v.X), z = Abs(p.Z - v.Z);
-            if ((kind == B.Frame || kind == B.Door && !closed && open && hinge > .57f) && (rot % 2 == 0 ? x : z) < .75f - extra && v.Y < p.Y + 2.3f)
+            if ((kind == B.Frame || Door && !closed && open && hinge > .57f) && (rot % 2 == 0 ? x : z) < (kind == B.Gate ? 1.33f : .75f) - extra && v.Y < p.Y + 2.3f)
                 return false;
             return (rot % 2 == 0 ? x < 1.52f + extra && z < .09f + extra : x < .09f + extra && z < 1.52f + extra);
         }
@@ -82,7 +88,7 @@ namespace Ridge
     }
     public class Parcel
     {
-        public Vector3 p; public I item; public int count; public float time = 920; public bool carcass;
+        public K species; public float yaw; public Vector3 p; public I item; public int count; public float time = 920; public bool carcass;
     }
     public class Trail
     {
@@ -96,7 +102,7 @@ namespace Ridge
     {
         public string label; public Spot s; public Hunter mate; public Piece piece; public Parcel loot; public bool creek, ladder;
     }
-    public class Run
+    public partial class Run
     {
         public int encounters; public float omen;
         public int seed, day = 1, serial = 1, peak, weather, visitors;
@@ -111,8 +117,9 @@ namespace Ridge
         public Dictionary<int, int> spent = new Dictionary<int, int>();
         public int Season => ((day - 1) / 6) % 4;
         public Sky Weather => (Sky)weather;
+        public const int Dawn = 780;
         public bool Night => clock >= 360;
-        public float Light => Min(Ease(Sat((clock + 22) / 51)) + Ease(Sat((clock - 935) / 47)), 1 - Ease(Sat((clock - 305) / 77)) + Ease(Sat((clock - 935) / 47)));
+        public float Light => Min(Ease(Sat((clock + 22) / 51)) + Ease(Sat((clock - (Dawn - 25)) / 47)), 1 - Ease(Sat((clock - 305) / 77)) + Ease(Sat((clock - (Dawn - 25)) / 47)));
         public bool Wet => Weather == Sky.Storm || Weather == Sky.Rain;
         public void Sound(Sfx s, Vector3 p)
         {
@@ -137,6 +144,13 @@ namespace Ridge
         }
         public string Hint(Hunter h, Wilderness w)
         {
+            if (h.held == I.Hammer)
+            {
+                var part = Target(h);
+                return part == null ? "Aim at a built piece" : "Dismantle " + Catalog.Plans[(int)part.kind].name;
+            }
+            if (h.held == I.Rod)
+                return h.bite == 0 ? "Cast into water" : elapsed < h.bite ? "Wait for a bite" : "BITE! Reel in";
             var focus = Look(h, w);
             if (h.vr)
             {
@@ -146,7 +160,7 @@ namespace Ridge
                     return "Swing axe at " + focus.s.kind;
                 if (focus.s.id != 0 && !focus.s.Site)
                     return "Pull to collect " + focus.s.kind;
-                if (focus.piece?.kind == B.Door)
+                if (focus.piece?.Door == true)
                     return "Pull to " + (focus.piece.open ? "close" : "open");
                 if (focus.piece?.kind == B.Chest)
                     return "Pull to open cache";
@@ -197,7 +211,7 @@ namespace Ridge
                 if (Catalog.Deck(part) || part == B.Roof || part == B.Ramp)
                     continue;
                 float q = Score(b.p, Catalog.Edge(part) ? .19f : .36f);
-                if (part == B.Chest || part == B.Bench)
+                if (Catalog.Loose(part))
                 {
                     var delta = b.p + Up * .56f - h.Eye;
                     float distance = delta.Length();
@@ -205,18 +219,29 @@ namespace Ridge
                     if (distance < 3.55f && (align > .8f || D(h.p, b.p) < 1.25f || h.vr && q < 3))
                         q = distance * (1 - align) - .88f;
                 }
-                if (part == B.Door && q < 4)
+                if (Abs(b.p.Y - org.Y) > 2 && part != B.Stand) continue;
+                if (b.Door && q < 4)
                     q -= .65f;
                 if (part == B.Stand && D(h.p, b.p - Dir(b.rot * PI / 2) * 1.56f) < 1.76f)
                     q = -1;
                 if (q < best)
                 {
                     best = q;
-                    string t = part == B.Door ? b.open ? "Close door" : "Open door" :
+                    string t = part == B.Garden ? b.fuel == 0 ? "Plant a blackberry" : b.fuel >= 180 ? "Harvest berries" : "Water bed / " + (int)(b.fuel / 1.8f) + "%" :
+                  part == B.Lantern ? (b.open ? "Light lantern" : "Extinguish lantern") :
+                  part == B.Gate ? b.open ? "Close gate" : "Open gate" :
+                  b.Door ? b.open ? "Close door" : "Open door" :
                   part == B.Fire ? h.bag[I.Meat] > 0 && b.fuel > 0 ? "Roast meat" : h.bag[I.Dirty] > 0 && b.fuel > 0 ? "Boil water" : "Feed fire  /  " + (int)b.fuel + "s" :
                   part == B.Catcher ? "Draw water" : part == B.Stand ? "Climb stand" : part == B.Chest ? "Open cache" : part == B.Bench ? "Use workbench" : Catalog.Plans[(int)part].name + "  " + b.hp + " HP";
                     f = new Focus { piece = b, label = t };
                 }
+            }
+            if (w.Below(org))
+            {
+                var cave = w.CaveAt(org);
+                if (!Gone(cave.id) && D(org,w.Chamber(cave,0,28))<2.65f && best>0)
+                    return new Focus { s=cave, label="Search the bone cairn" };
+                return f;
             }
             foreach (var s in w.Near(org, 6))
             {
@@ -230,6 +255,7 @@ namespace Ridge
                     f = new Focus { s = s, ladder = true, label = org.Y > s.pos.Y + 4 ? "Climb down" : "Climb ladder" };
                     continue;
                 }
+                if (s.kind == Node.Cave || s.kind >= Node.Mill && Gone(s.id)) continue;
                 var mark = s.Site ? s.pos + V(.15f, .09f, -1) : s.pos;
                 float q = Score(mark, s.Site ? .15f : s.Radius);
                 if (s.Site && s.Cache)
@@ -240,7 +266,7 @@ namespace Ridge
                 }
                 if (q >= best)
                     continue;
-                string label = s.Site ? (s.Cache || Gone(s.id) ? "Read note" : "Search " + s.kind) : s.Tree ? "Chop " + s.kind : s.kind == Node.Rock ? "Gather stone" : s.kind == Node.Berry ? "Pick berries" : s.kind == Node.Fiber ? "Gather fiber" : "Collect " + s.kind;
+                string label = s.kind == Node.Kiln && h.bag[I.Rock]>=3 ? "Smelt 3 stone for 8 scrap" : s.Site ? (s.Cache || Gone(s.id) ? "Read note" : "Search " + s.kind) : s.Tree ? "Chop " + s.kind : s.kind == Node.Rock ? "Gather stone" : s.kind == Node.Berry ? "Pick berries" : s.kind == Node.Fiber ? "Gather fiber" : "Collect " + s.kind;
                 best = q;
                 f = new Focus { s = s, label = label };
             }
@@ -250,6 +276,7 @@ namespace Ridge
         }
         public Piece Preview(Hunter h, Wilderness w, B b, int r, out string error)
         {
+            if (Catalog.Loose(b)) return FreePlace(h, w, b, r, out error);
             var v = h.p + Dir(h.yaw) * (Catalog.Edge(b) ? 1.65f : 2.62f);
             Vector3 axis = Dir(r * PI / 2);
             if (Catalog.Edge(b))
@@ -296,6 +323,7 @@ namespace Ridge
             error = "";
             if (v.Y < .15f || D(v, h.p) > 5 || Abs(v.Y - h.p.Y) > 3.2f || height - ground > 6 || ground > height + .28f)
                 error = "Uneven ground";
+            if (w.Below(h.p) || w.Portal(v)) error = "Keep the cave entrance clear";
             if (mismatch)
                 error = "Cannot bridge two base heights";
             if (b == B.Roof && !anchored)
@@ -305,6 +333,7 @@ namespace Ridge
                     error = "Clear the site";
             foreach (var a in structures)
             {
+                if (Catalog.Loose(a.kind) && a.Overlaps(p)) error = "Space occupied";
                 if (D(a.p, v) > .5f)
                     continue;
                 if (a.kind == b || a.kind != B.Roof && b != B.Roof && Catalog.Deck(a.kind) == Catalog.Deck(b))
