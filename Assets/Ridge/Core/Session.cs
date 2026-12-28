@@ -167,7 +167,7 @@ namespace Ridge
                 r.date < 0 || r.date > DateTime.MaxValue.Ticks))) return false;
             if (run == null) return true;
             if (run.players == null || run.players.Count < 1 || run.players.Count > 4 ||
-                run.day < 1 || run.weather < 0 || run.weather > (int)Sky.Snow ||
+                run.day < 1 || run.weather < 0 || run.weather > (int)Sky.Quake ||
                 !(run.clock >= 0 && run.clock <= Run.Dawn + 1) || run.spent == null) return false;
             for (int i = 0; i < run.players.Count; i++)
             {
@@ -179,12 +179,12 @@ namespace Ridge
                     !(Math.Abs(h.yaw) < 100000 && Math.Abs(h.pitch) < 2)) return false;
             }
             return run.animals != null && run.animals.Count <= 1024 &&
-                run.animals.All(a => a != null && a.kind >= K.Buck && a.kind <= K.Wechuge && Position(a.p)) &&
+                run.animals.All(a => a != null && a.kind >= K.Buck && a.kind <= K.Tempest && Position(a.p)) &&
                 run.structures != null && run.structures.Count <= 16384 &&
                 run.structures.All(b => b != null && (uint)b.kind < Catalog.Plans.Length && Position(b.p) &&
                     (b.kind != B.Chest || Inventory(b.box))) &&
                 run.drops != null && run.drops.All(d => d != null && d.item >= I.None && d.item < I.Count &&
-                    d.species >= K.Buck && d.species <= K.Wechuge && Position(d.p)) &&
+                    d.species >= K.Buck && d.species <= K.Tempest && Position(d.p)) &&
                 run.sounds != null && run.sounds.All(s => s != null && s.sound >= Sfx.step && s.sound <= Sfx.call && Position(s.p)) &&
                 run.tracks != null && run.tracks.All(t => t != null && Position(t.p)) &&
                 run.arrows != null && run.arrows.All(a => a != null && Position(a.tip)) &&
@@ -334,7 +334,7 @@ namespace Ridge
                     if (hostKey != null)
                         using (var mac = new System.Security.Cryptography.HMACSHA256(Encoding.UTF8.GetBytes(Identity)))
                             token = BitConverter.ToString(mac.ComputeHash(Encoding.ASCII.GetBytes(hostKey)), 0, 16).Replace("-", "");
-                    client.Write(Pack(new Request { protocol = 3, who = Clean(name), key = token, code = pin }));
+                    client.Write(Pack(new Request { protocol = 4, who = Clean(name), key = token, code = pin }));
                 }
                 catch (Exception) { error = "Cannot reach that host"; }
             })
@@ -433,9 +433,9 @@ namespace Ridge
                     continue;
                 if (slot == 0)
                 {
-                    if (req.protocol != 3)
+                    if (req.protocol != 4)
                     {
-                        link.Write(Pack(new Frame { fail = "Everyone needs Hush Ridge 3" }));
+                        link.Write(Pack(new Frame { fail = "Everyone needs Hush Ridge 4" }));
                         members[link] = -1;
                         continue;
                     }

@@ -10,7 +10,8 @@ namespace Ridge
         public Beast AddAnimal(K kind, Vector3 p, float yaw = 0)
         {
             var a = new Beast { id = s.serial++, kind = kind, p = p, home = p, yaw = yaw, hp = Catalog.HP(kind), think = 3 + R() * 7, urge = 12 + R() * 18 };
-            if (kind==K.Mothman) a.air=4.5f;
+            if (kind==K.Mothman || kind==K.Tempest) a.air=4.5f;
+            if (a.Monster) a.hp *= 1 + .054f*(s.day-1) + .15f*Max(0,s.players.Count(h=>h.online)-1);
             s.animals.Add(a);
             return a;
         }
@@ -88,8 +89,8 @@ namespace Ridge
                 s.nextEvent = 360 + grace - s.clock + R() * 24;
                 return;
             }
-            int cap = s.day <= 4 ? 1 : s.day <= 12 ? 2 : 3;
-            s.nextEvent = (87 + R() * 45) * (1 - .5f * level);
+            int cap = Math.Min(7,1+(s.day-1)/3+(party.Length-1)/2);
+            s.nextEvent = (74 + R() * 33) * Max(.38f, 1 - 1.6f * level);
             if (s.animals.Count(a => a.Monster) >= cap) return;
             float r = R();
             K k = first ? K.Watcher : s.encounters == 1 ? K.Hollow : s.encounters == 2 ? K.Whistler :
@@ -107,6 +108,7 @@ namespace Ridge
                 else if (r < .31f && s.day >= 3) k = K.Longman;
                 else if (r < .41f) k = K.Burrower;
             }
+            k = ExtraEncounter(s.day,first,r,k);
             for (int attempt = 0; attempt < 32; attempt++)
             {
                 var p = land.Ground(h.p + Dir(h.yaw + (R() - .5f) * (attempt < 12 ? 1.4f : Turn)) *
@@ -155,7 +157,7 @@ namespace Ridge
             a.age += dt;
             a.leap = Max(0,a.leap - dt);
             a.recovery -= dt;
-            a.p.Y = a.kind==K.Mothman ? land.Y(a.p.X,a.p.Z) : Ground(a.p);
+            a.p.Y = a.kind==K.Mothman || a.kind==K.Tempest ? land.Y(a.p.X,a.p.Z) : Ground(a.p);
             a.think -= dt;
             a.cool -= dt;
             a.hurt -= dt;
@@ -284,6 +286,9 @@ namespace Ridge
                 }
                 switch (a.kind)
                 {
+                    case K.Raker: case K.Bellwether: case K.Widow: case K.Warden: case K.Tempest:
+                        NewThreat(a,target,d,dt,ref goal,ref velocity,ref rage);
+                        break;
                     case K.Hollow:
                         // The decoy has no automatic stand-up timer. Hold the stare,
                         // then turn the skull before unfolding and launching.
@@ -442,6 +447,7 @@ namespace Ridge
                 float damage = a.kind == K.Wechuge ? 48 : a.kind == K.Wendigo ? 39 : a.kind == K.Longman ? 36 :
                     a.Monster ? 26 + Min(12,s.day * .6f) : a.kind == K.BrownBear ? 34 : a.kind == K.Moose ? 29 :
                     a.kind == K.MountainLion ? (a.leap > 0 ? 34 : 21) : a.kind == K.BlackBear ? 19 : 13;
+                if (a.Monster) damage = damage*1.15f + Min(18,s.day*1.4f) + (a.kind==K.Warden?12:0);
                 target.Hurt(damage, a.kind == K.Silbon ? "El Silbon" : a.kind.ToString());
                 s.Sound(a.Monster ? Sfx.rasp : Sfx.grunt, a.p);
             }
@@ -450,7 +456,7 @@ namespace Ridge
             Vector3 Advance()
             {
                 var p = a.p + Dir(a.yaw) * dt * velocity;
-                p.Y = a.kind==K.Mothman ? land.Y(p.X,p.Z) : Ground(p);
+                p.Y = a.kind==K.Mothman || a.kind==K.Tempest ? land.Y(p.X,p.Z) : Ground(p);
                 return p;
             }
             bool Blocked(Vector3 p)
@@ -475,7 +481,7 @@ namespace Ridge
                 }
                 if (b.Blocks(seek+Up*a.Lift, .29f) && a.charging && a.cool <= 0)
                 {
-                    b.hp -= (a.kind == K.Wechuge ? 60 : 22) + (int)Min(20, s.day * .46f);
+                    b.hp -= (a.kind == K.Wechuge ? 77 : a.kind == K.Warden ? 112 : a.Monster ? 43 : 22) + (int)Min(35, s.day * 1.4f);
                     a.cool = 1.52f;
                     s.Sound(Sfx.build, b.p);
                     if (b.kind == B.Spikes)
@@ -496,7 +502,7 @@ namespace Ridge
             a.gait += dt * Abs(velocity) * 2.69f;
             if ((int)(old / 6) != (int)(a.gait / 6))
             {
-                if (a.kind==K.Mothman || a.leap>0) return;
+                if (a.kind==K.Mothman || a.kind==K.Tempest || a.leap>0) return;
                 if (a.Monster && d < 13 && a.kind != K.Longman)
                     s.Sound(Sfx.step, a.p);
                 if (d < 38 && s.tracks.Count < 100)

@@ -24,6 +24,7 @@ namespace Ridge
                 Vector3 v = Solid ? V(1.5f, kind == B.Gate || kind == B.Spikes || kind == B.Fence ? .58f : 1.28f, .09f) :
                     kind == B.Chest || kind == B.Bench ? V(.76f, .5f, .42f) :
                     kind == B.Lantern ? V(.16f, .31f, .16f) :
+                    kind == B.Furnace ? V(.65f,.84f,.65f) :
                     kind == B.Garden ? V(.84f, .24f, .57f) :
                     kind == B.Fire ? V(.66f, .4f, .66f) :
                     kind == B.Snare ? V(.32f, .13f, .36f) :

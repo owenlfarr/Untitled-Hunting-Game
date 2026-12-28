@@ -226,6 +226,11 @@ namespace Ridge
                         }
                         else
                         {
+                            if (s.Tree && dist < 15)
+                            {
+                                var root = s.pos - Up*.12f;
+                                Blob(root, 0x524729, s.scale*.46f,.155f,s.scale*.44f);
+                            }
                             Put(plant(s, dist > (mobile ? 17 : 30)), s.pos, s.yaw, s.scale);
                             if (!s.Tree && dist < 32) Shadow(s.pos, .55f, .4f);
                         }
@@ -404,7 +409,25 @@ namespace Ridge
             float rear = Ease(a.raise), lean = rear * 1.215f, gait = Sin(a.gait) * .43f, breath = .013f * Sin(time * 2 + a.id);
             Shadow(a.p, r.size * .47f, r.size * .72f);
             float lift = a.Lift;
-            if (a.windup>0)
+            if (a.windup>0 && (a.kind==K.Widow || a.kind==K.Tempest))
+            {
+                bool lightning=a.kind==K.Tempest;
+                float radius=lightning ? 2.6f : 1.7f;
+                for(int i=0;i<22;i++)
+                {
+                    var p=a.aim+Dir(i*Turn/22)*radius;
+                    p.Y=Max(land.Surface(p),a.aim.Y)+.085f;
+                    Rod(p,p+Up*(.09f+.12f*Sin(i+time*12)),.034f,lightning?0x7fd0ff:0xefdda9);
+                }
+                if (lightning)
+                    for(int i=0;i<5;i++)
+                    {
+                        var p=a.aim+Up*(i+1);
+                        Rod(p,p+V(.14f*Sin(time*19+i),.96f,-.12f),.039f,0x8fd8fe);
+                    }
+                else Rod(a.p+Up*1.35f,a.aim+Up*.14f,.018f,0xd8d3b8);
+            }
+            else if (a.windup>0)
             {
                 bool ice=a.kind==K.Wechuge;
                 var raised=a.p+Up*(a.Height*.86f)+Dir(a.yaw+1)*.49f;
@@ -413,7 +436,7 @@ namespace Ridge
                     Blob(raised+Dir(time*6+n*Turn/7)*(.15f+.35f*a.windup),Art.Bone,.026f,.037f,.026f,5);
             }
             var root = TR(a.p + Up*(lift + collapse*.29f*r.size), a.yaw, 0, collapse*1.51f, r.size);
-            if (a.kind == K.Mothman)
+            if (a.kind == K.Mothman || a.kind == K.Tempest)
                 for (int j=-1;j<=1;j+=2)
                 {
                     var wing = Get("mothWing",Art.Wing);

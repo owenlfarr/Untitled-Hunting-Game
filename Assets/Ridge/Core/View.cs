@@ -135,7 +135,7 @@ namespace Ridge
             foreach (var b in run.structures)
                 if (b.kind == B.Lantern && !b.open && Vector3.Distance(b.p,eye)<Vector3.Distance(lantern,eye))
                     lantern=b.p+Up*.47f;
-                else if (b.kind==B.Fire && b.fuel > 0 && Vector3.Distance(b.p,eye)<Vector3.Distance(fire,eye))
+                else if ((b.kind==B.Fire || b.kind==B.Furnace) && b.fuel > 0 && Vector3.Distance(b.p,eye)<Vector3.Distance(fire,eye))
                 {
                     fire = b.p + Up * .72f;
                     firePower = .42f + .026f * Sin(now * 13);
@@ -190,16 +190,17 @@ namespace Ridge
                 pos.Z -= recoil * .086f;
             float pitch = gun ? -recoil * .119f : bow ? 0 : spear ? -.08f : Catalog.Melee(h.held) || h.held == I.Hammer || h.held == I.Torch ? .31f + arc * .94f : 0;
             var mat = TR(pos, gun || spear ? -.126f : bow ? .074f : -.25f, pitch, bow ? -.17f : -.045f - load * .94f + .2f * arc) * head;
-            if (!h.vr && Catalog.Axe(h.held) && hit > 0)
+            if (!h.vr && (Catalog.Axe(h.held) || h.held==I.Pickaxe || h.held==I.Sickle) && hit > 0)
             {
                 float u = 1-hit;
-                float windup = Sin(PI * Sat(u / .46f));
-                float contact = Ease(Sat((u-.17f)/.31f)) * (1-Ease(Sat((u-.58f)/.42f)));
-                var gripPoint = Vector3.Transform(V(.29f+.21f*windup,-.27f+.3f*windup,.49f-.19f*windup),head);
+                float windup = Sin(PI * Sat(u / .51f));
+                float follow = Sin(PI * Sat((u-.49f)/.51f));
+                float contact = Ease(Sat((u-.17f)/.32f)) * (1-Ease(Sat((u-.57f)/.43f)));
+                var gripPoint = Vector3.Transform(V(.29f+.21f*windup,-.27f+.3f*windup,.49f-.19f*windup-.06f*follow),head);
                 var target = h.strike == Vector3.Zero ? eye + dir * 1.26f - Up*.23f : h.strike;
                 var rotation = TR(Vector3.Zero,h.yaw+.57f*windup-.22f*contact,.31f-h.pitch-.93f*windup+contact*.99f,-.42f*windup+.31f*contact);
                 var handle = target - Vector3.TransformNormal(V(0,.405f,.25f),rotation);
-                rotation.Translation = Vector3.Lerp(gripPoint,handle,contact);
+                rotation.Translation = Vector3.Lerp(gripPoint,handle,contact) - Up*(.084f*follow) - dir*(follow*.039f);
                 mat = rotation;
                 if (h.strike != Vector3.Zero && u > .48f)
                     for (int n=0;n<8;n++)
@@ -250,7 +251,7 @@ namespace Ridge
             float side = dominantLeft ? -1 : 1;
             var grip = TR(gripLocal, 0, gun ? .125f : spear ? 0 : -.45f, side * (gun ? .69f : 1.28f)) * mat;
             if (!free || h.vr)
-                Draw(Glove(dominantLeft, h.vr ? .35f + .65f * squeeze : 1, h.vr ? h.fingers : 0), grip);
+                Draw(Glove(dominantLeft, h.vr ? .35f + .65f * squeeze : 1, h.vr ? h.fingers & 15 : 0), grip);
             var nock = Vector3.Transform(V(.021f, .022f, -.278f - (h.vr ? .374f : .254f) * drawStrength), mat);
             var aux = TR(gun ? V(-.017f, -.017f + load * .08f, .347f - load * .24f) : spear ? V(-.012f, -.026f, .32f) : V(-.07f, -.01f, 0), 0, 0, -1.68f) * mat;
             if (bow)
@@ -264,7 +265,7 @@ namespace Ridge
             }
             bool twoHands = gun || bow || spear || h.held == I.Glass;
             if (twoHands && !free || h.vr)
-                Draw(Glove(!dominantLeft, h.vr ? auxSqueeze : .82f, h.vr ? h.support : 0), aux);
+                Draw(Glove(!dominantLeft, h.vr ? auxSqueeze : .82f, h.vr ? h.support & 15 : 0), aux);
             if (bow && !free)
             {
                 for (int sign = -1; sign <= 1; sign += 2)
@@ -282,9 +283,9 @@ namespace Ridge
                 Muzzle(mat, h);
             if (!h.vr && !free)
             {
-                Rod(Vector3.Transform(V(.33f * side, -.36f, .14f), head), grip.Translation, .069f, Art.Pine);
+                Rod(Vector3.Transform(V(.33f * side, -.36f, .14f), head), grip.Translation, .069f, Sleeve(h));
                 if (twoHands)
-                    Rod(Vector3.Transform(V(-.32f * side, -.402f, .12f), head), aux.Translation, .065f, Art.Pine);
+                    Rod(Vector3.Transform(V(-.32f * side, -.402f, .12f), head), aux.Translation, .065f, Sleeve(h));
             }
         }
         void Muzzle(Matrix4x4 mat, Hunter h)
@@ -306,16 +307,24 @@ namespace Ridge
                 }
             }
         }
+        public void MenuRay(Vector3 start, Vector3 end)
+        {
+            Rod(start, end, .0019f, 0xffb354);
+            Blob(start, Art.Ink, .035f,.04f,.047f);
+        }
+        static int Sleeve(Hunter h) => h.bag[I.Coat] > 0 ? 0x92613a : h.id % 2 == 0 ? Art.Pine : Art.Rust;
         void Rain()
         {
             bool snow = state.Weather == Sky.Snow;
             for (int j = 0; j < (mobile ? 46 : 142); j++)
             {
                 var p = eye + V((Rand(j, 8, 45) - .5f) * 16, 4.9f - (Rand(j, 12, 5) * 10 + time * (snow ? 1.72f : 14)) % 10, (Rand(11, j, 5) - .5f) * 16);
-                if (snow)
+                if (state.Weather==Sky.Hail)
+                    Blob(p,0xade0ff,.043f,.045f,.043f);
+                else if (snow)
                     Blob(p, 0xeae7df, .021f, .025f, .021f);
                 else
-                    Rod(p, p + V(.063f, .41f, .041f), .008f, 0x9caeb4);
+                    Rod(p, p + (state.Weather==Sky.Hurricane ? Up*.36f-Dir(state.wind)*.56f : V(.063f,.41f,.041f)), .008f, 0x9caeb4);
             }
         }
         void Rod(Vector3 a, Vector3 b, float radius, int color)
@@ -329,7 +338,7 @@ namespace Ridge
         }
         void Body(Hunter m, bool self = false)
         {
-            int jacket = m.id % 2 == 0 ? Art.Pine : Art.Rust;
+            int jacket = Sleeve(m);
             var origin = m.p + (m.vr ? V(m.eye.X, 0, m.eye.Z) : Vector3.Zero);
             var frame = TR(origin, m.yaw, m.Alive ? 0 : 1.38f);
             Vector3 At(float x, float y, float z) => Vector3.Transform(V(x, y, z), frame);
@@ -340,9 +349,33 @@ namespace Ridge
                 Blob(At(0, tall - .045f, 0), 0xab7b54, .154f, .189f, .161f);
                 Blob(At(0, tall + .081f, 0), Art.Pine, .171f, .122f, .18f);
                 Blob(At(0, tall + .047f, .173f), Art.Pine, .172f, .024f, .111f);
+                for (int side = -1; side <= 1; side += 2)
+                {
+                    Blob(At(.059f*side, tall-.039f,.143f), Art.Bone,.032f,.018f,.021f);
+                    Blob(At(.059f*side, tall-.038f,.157f), Art.Ink,.016f,.018f,.015f);
+                    Rod(At(.095f*side,tall-.002f,.129f), At(.031f*side,tall-.012f,.157f), .012f, Art.Bark);
+                    Blob(At(.145f*side,tall-.062f,0),0xaa714b,.025f,.04f,.032f);
+                }
+                Blob(At(0,tall-.076f,.164f),0xbf8559,.026f,.041f,.029f);
+                Blob(At(0,tall-.156f,.05f),0x543623,.124f,.083f,.092f);
+                Rod(At(-.04f,tall-.122f,.148f),At(.04f,tall-.122f,.148f),.009f,Art.Ink);
                 Draw(Get("pack", Art.Pack), TR(At(0, tall - .401f, -.242f), m.yaw));
             }
             Rod(At(0, tall - .79f, -.09f), shoulder, .219f, jacket);
+            if (m.bag[I.Coat] > 0)
+            {
+                Rod(At(0,tall-.86f,-.07f),shoulder,.25f,jacket);
+                Blob(At(0,tall-.287f,-.064f),0xd7bd8c,.285f,.089f,.218f);
+                Rod(At(0,tall-.82f,.183f),At(0,tall-.335f,.172f),.015f,Art.Bark);
+            }
+            if (m.bag[I.Vest] > 0)
+            {
+                Draw(Get("cuirass",()=>{var g=new Geo();g.Box(Vector3.Zero,.442f,.414f,.118f,0x353d3a);
+                    for(int r=0;r<3;r++)g.Box(V(0,r*.12f-.12f,.07f),.378f,.09f,.033f,0x64706b);
+                    return g;}),TR(At(0,tall-.522f,.188f),m.yaw));
+                for(int side=-1;side<=1;side+=2)
+                    Rod(At(side*.14f,tall-.25f,-.16f),At(side*.14f,tall-.35f,.24f),.047f,0x333832);
+            }
             for (int j = -1; j <= 1; j += 2)
             {
                 float swing = m.vr ? 0 : Sin(m.walk * 2.78f) * j * (m.moving ? .99f : .1f);
@@ -374,7 +407,13 @@ namespace Ridge
                 Blob(elbow, jacket, .078f, .082f, .078f);
                 if (!self)
                 {
-                    Blob(hand, Art.Bark, .061f, .068f, .064f);
+                    if (m.vr)
+                    {
+                        bool primary = (j == 1) ^ m.left;
+                        int bits = primary ? m.fingers : m.support;
+                        Draw(Glove(j < 0, ((bits >> 4) & 7) / 4f, bits & 15), TR(hand,primary ? m.aimYaw : m.yaw, primary ? -m.aimPitch : 0));
+                    }
+                    else Blob(hand, Art.Bark, .061f, .068f, .064f);
                     if ((j == 1) ^ m.left)
                     {
                         var pose = TR(hand, m.vr ? m.aimYaw : m.yaw, m.vr ? -m.aimPitch : -m.pitch);

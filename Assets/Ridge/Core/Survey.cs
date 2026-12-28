@@ -57,8 +57,35 @@ namespace Ridge
             for (int i = 0; i < 14; i++)
                 Rect(u - 1 + Sin(yaw) * i * 1.68f, v - 1 - Cos(yaw) * i * 1.68f, 3, 3, Amber);
             Rect(u - 5, v - 5, 10, 10, Paper);
+            if (settings.pinSeed != S.seed)
+            {
+                settings.pinned = new bool[3];
+                settings.pinSeed = S.seed;
+            }
+            if (k.click && Hover(209,165,623,468))
+            {
+                int slot = settings.pinIndex;
+                settings.pins[slot] = w.Point(origin.X+(k.mx-u)/scale,origin.Z-(k.my-v)/scale);
+                settings.pinned[slot] = true;
+                Codec.Save(config,settings);
+            }
+            for (int i=0;i<3;i++)
+            {
+                if (settings.pinned[i]) Marker(settings.pins[i],(i+1).ToString(),i==settings.pinIndex?Amber:Sea);
+                if (Button((i+1).ToString(),858+i*66,450,59,38,settings.pinIndex==i,18))
+                {
+                    settings.pinIndex=i;
+                    Codec.Save(config,settings);
+                }
+            }
+            if (Button("CLEAR PIN",858,496,191,36,false,18))
+            {
+                settings.pinned[settings.pinIndex]=false;
+                Codec.Save(config,settings);
+            }
+            Text("Select a slot and tap the map", 210, 635, 17, Sea);
             Text("FIELD KEY", 859, 181, 21, Amber);
-            Text("+  Landmark\n\nC  Campsite\n\nT  Lookout\n\n?  Cave\n\nF  Your fire\n\no  Teammate\n\n!  Downed", 859, 232, 19);
+            Text("+  Landmark\n\nC  Campsite\n\nT  Lookout\n\n?  Cave\n\nF  Your fire\n\no  Teammate\n\n!  Downed", 859, 207, 16);
             Text("E " + (int)origin.X + " / N " + (int)origin.Z, 859, 538, 18, Sea);
             Rect(855, 598, 77, 3, Paper);
             Text("50 m", 955, 587, 19);

@@ -116,7 +116,7 @@ namespace Ridge.UnityClient
                     Graphics.DrawMesh(b.mesh, b.data[i], b.mat, 0, camera, 0, null, ShadowCastingMode.Off, false, null, LightProbeUsage.Off);
             b.count = 0;
         }
-        public void Frame()
+        public void Frame(Matrix4x4? panel = null)
         {
             View v = game.view;
             foreach (var m in mats)
@@ -134,9 +134,9 @@ namespace Ridge.UnityClient
             game.Paint();
             foreach (var b in batches.Values)
                 Flush(b);
-            Panel();
+            Panel(panel);
         }
-        void Panel()
+        void Panel(Matrix4x4? fixedPose)
         {
             vertices.Clear();
             coords.Clear();
@@ -173,7 +173,14 @@ namespace Ridge.UnityClient
             float z = game.vr ? 1.39f : .32f;
             float h = game.vr ? 1.04f : 2 * z * Mathf.Tan(camera.fieldOfView * Mathf.Deg2Rad * .5f);
             float w = game.vr ? 1.8488889f : h * camera.aspect;
-            var matrix = Matrix4x4.TRS(cam.position + cam.forward * z, cam.rotation, new Vector3(w, h, 1));
+            var matrix = fixedPose ?? Matrix4x4.TRS(cam.position + cam.forward * z, cam.rotation, new Vector3(w, h, 1));
+            if (fixedPose.HasValue && game.k.mx >= 0 && game.k.mx < 1280 && game.k.my >= 0 && game.k.my < 720)
+            {
+                var hand = U(game.k.hand) + (game.Live ? U(game.Self.p) : cam.position - U(game.k.eye));
+                var hit = matrix.MultiplyPoint3x4(new Vector3(game.k.mx / 1280 - .5f, .5f - game.k.my / 720, 0));
+                game.view.MenuRay(N(hand), N(hit));
+                foreach (var b in batches.Values) Flush(b);
+            }
             Graphics.DrawMesh(hud, matrix, letters, 0, camera, 0, null, ShadowCastingMode.Off, false, null, LightProbeUsage.Off);
         }
         public void Dispose()

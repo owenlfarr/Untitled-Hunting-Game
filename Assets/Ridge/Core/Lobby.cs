@@ -22,7 +22,11 @@ namespace Ridge
             public bool lan;
             public long seen;
         }
+#if UNITY_ANDROID && !UNITY_EDITOR
+        readonly QuestLobby worker;
+#else
         readonly Process worker;
+#endif
         readonly ConcurrentQueue<Event> events = new ConcurrentQueue<Event>();
         public readonly List<Event> rooms = new List<Event>();
         public string status = "Finding lobbies...";
@@ -34,6 +38,9 @@ namespace Ridge
 
         public Lobby()
         {
+#if UNITY_ANDROID && !UNITY_EDITOR
+            worker = new QuestLobby(events);
+#else
             string folder = Path.Combine(AppContext.BaseDirectory, "Lobby");
 #if UNITY_EDITOR
             folder = Path.Combine(Directory.GetCurrentDirectory(), "Lobby");
@@ -70,6 +77,7 @@ namespace Ridge
             worker.Start();
             worker.BeginOutputReadLine();
             worker.BeginErrorReadLine();
+#endif
         }
         static byte[] RandomBytes(int n)
         {
@@ -84,9 +92,13 @@ namespace Ridge
         void Send(object cmd)
         {
             if (failed) return;
+#if UNITY_ANDROID && !UNITY_EDITOR
+            worker.Write(JsonConvert.SerializeObject(cmd));
+#else
             try { worker.StandardInput.WriteLine(JsonConvert.SerializeObject(cmd)); }
             catch (IOException) { failed = true; }
             catch (InvalidOperationException) { failed = true; }
+#endif
         }
         public void Browse() => Send(new { type = "browse" });
         public void Refresh()
@@ -150,7 +162,9 @@ namespace Ridge
         {
             // EOF also closes the helper after a crash. Let a host withdraw
             // its announcement without delaying the render thread.
+#if !UNITY_ANDROID || UNITY_EDITOR
             try { worker.StandardInput.Close(); } catch (IOException) { }
+#endif
             worker.Dispose();
         }
     }

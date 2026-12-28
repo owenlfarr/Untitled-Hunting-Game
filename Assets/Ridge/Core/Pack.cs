@@ -6,6 +6,14 @@ namespace Ridge
     {
         void Icon(int id, float x, float y, float size, int alpha = 255)
         {
+            if(id>=100) id-=60;
+            else if(id>=40)
+            {
+                Rect(x+6,y+7,size-12,size-14,0x35413a);
+                string[] glyphs={"PX","SK","Fe","S","BAR","TR","G.T","F","R.F","V","S.V","ST"};
+                Text(glyphs[id-40],x+size*.5f,y+size*.31f,size*.35f,id==43?Amber:Paper,alpha,true);
+                return;
+            }
             if (id >= 36 && id <= 39 || id >= 56)
             {
                 float unit=size/24;
@@ -35,6 +43,11 @@ namespace Ridge
                     Block(2,7,19,2,Amber); Block(2,16,19,2,Amber);
                     for(int j=0;j<16;j++) Block(4+j,16-j/2,2,2,edge);
                     Block(18,10,4,3,steel);
+                }
+                else if(id==59)
+                {
+                    Block(4,9,16,12,steel);Block(7,6,10,4,steel);Block(10,2,4,5,wood);
+                    Block(7,13,10,7,Dark);Block(9,15,6,4,Amber);
                 }
                 else if(id==57)
                 {
@@ -66,6 +79,8 @@ namespace Ridge
                     return "Ammunition for your longbow.";
                 case I.Axe:
                     return "Six strikes to fell a tree.";
+                case I.Pickaxe: return "Strike rock for ore and sulfur.";
+                case I.Sickle: return "Reap more berries and fiber.";
                 case I.IronAxe: return "Fells a tree in three strikes.";
                 case I.SteelAxe: return "Fells a tree in two strikes.";
                 case I.Hammer: return "Aim and click to dismantle.";
@@ -135,7 +150,7 @@ namespace Ridge
         static int PlanId(int slot) => slot >= (int)B.Roof ? slot + 1 : slot;
         static string[] plansInfo ={
     "Cook, boil and keep warm.","Aim up to build a ceiling.","Blocks attacks.","Shoot through the opening.","Open and close with interact.","Shelter over a fire heals you.",
-    "Leave the ramp top open.","A low barrier.","Store extra supplies.","Unlocks every recipe nearby.","Collect clean water.","Hurts attackers.","A raised lookout with a ladder.","Triggers once on contact.","Reinforced stone base.","Leave a passage open.","A hinged fence section.","Interact to toggle the light.","Plant berries. Rain speeds growth."};
+    "Leave the ramp top open.","A low barrier.","Store extra supplies.","Unlocks every recipe nearby.","Collect clean water.","Hurts attackers.","A raised lookout with a ladder.","Triggers once on contact.","Reinforced stone base.","Leave a passage open.","A hinged fence section.","Interact to toggle the light.","Plant berries. Rain speeds growth.","Smelt iron ore using timber."};
 
         void Inventory()
         {
@@ -195,7 +210,7 @@ namespace Ridge
                 if (i >= total)
                     continue;
                 var it = craft ? Catalog.Recipes[i].item : build ? I.None : src.At(i);
-                Icon(build ? 40 + PlanId(i) : (int)it, x + 9, y + 6, 54);
+                Icon(build ? 100 + PlanId(i) : (int)it, x + 9, y + 6, 54);
                 if (build || craft)
                 {
                     var cost = build ? S.BuildCost((B)PlanId(i), h.p) : Catalog.Recipes[i].cost;
@@ -222,7 +237,7 @@ namespace Ridge
             }
             I item = craft ? Catalog.Recipes[select].item : build ? I.None : src.At(select);
             string name = craft ? Catalog.Recipes[select].Label : build ? Catalog.Plans[PlanId(select)].name : Catalog.Name(item);
-            Icon(build ? 40 + PlanId(select) : (int)item, 715, 250, 64);
+            Icon(build ? 100 + PlanId(select) : (int)item, 715, 250, 64);
             Text(name, 793, 262, 25, Paper);
             Text(build ? "BLUEPRINT" : craft ? bag[item] + " IN PACK" : cache ? src[item] + " IN CACHE" : src[item] + " IN PACK", 793, 292, 16, Sea);
             Rect(721, 324, 320, 1, 0x485a50);

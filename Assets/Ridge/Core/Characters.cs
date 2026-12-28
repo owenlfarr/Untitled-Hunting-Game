@@ -16,6 +16,54 @@ namespace Ridge
             r.hip = V(.116f, .99f, 0);
             var g = r.core;
             var h = r.head;
+            if (k>=K.Raker)
+            {
+                c=k==K.Warden?0x554637:k==K.Raker?0x682e21:k==K.Widow?0x281c30:k==K.Tempest?0x263257:0x46382e;
+                pale=k==K.Tempest?0x99c9dd:k==K.Widow?0xd1c2ad:0xba966c;
+                for(int side=-1;side<=1;side+=2)
+                {
+                    if(k==K.Warden)
+                    {
+                        g.Box(V(side*.295f,1.59f,0),.36f,.33f,.55f,0x665947);
+                        g.Tube(V(side*.32f,1.76f,0),V(side*.61f,2.01f,-.13f),.155f,.025f,Iron);
+                        for(int j=0;j<4;j++)g.Box(V(0,1.18f+j*.114f,.19f),.59f,.098f,.11f,0x40362b);
+                        h.Box(V(0,.067f,.135f),.32f,.175f,.1f,0x514436);
+                    }
+                    if(k==K.Widow)
+                    {
+                        for(int j=0;j<4;j++)
+                        {
+                            var knee=V(side*(.78f+j*.049f),1.71f-.25f*j,-.53f+.32f*j);
+                            g.Tube(V(0,1.27f,-.17f),knee,.084f,.045f,0x442a38);
+                            g.Tube(knee,knee+V(side*.32f,-.99f,.46f),.048f,.009f,pale);
+                            h.Ball(V(.046f*side,.016f+j*.054f,.178f),.032f,.032f,.032f,0xc72121);
+                        }
+                    }
+                    if(k==K.Raker)
+                    {
+                        var hand=side<0?r.left:r.right;
+                        for(int j=0;j<4;j++)hand.Tube(V(side*.054f*j,-.72f,.12f),V(side*.077f*j,-1.18f,.56f),.033f,.004f,Bone,5);
+                        h.Tube(V(side*.125f,.12f,0),V(side*.34f,.28f,-.34f),.08f,0,Ink);
+                    }
+                    if(k==K.Bellwether)
+                    {
+                        for(int j=0;j<9;j++)
+                        {
+                            Vector3 Horn(float f)=>V(side*(.21f+.165f*Cos(f)),.17f+.196f*Sin(f),-.04f+f*.043f);
+                            h.Tube(Horn(j*.61f),Horn((j+1)*.61f),.084f-j*.008f,.076f-j*.008f,pale);
+                        }
+                        g.Tube(V(0,1.55f,.24f),V(0,1.33f,.26f),.073f,.18f,Brass);
+                        g.Ball(V(0,1.31f,.27f),.046f,.072f,.046f,Ink);
+                    }
+                    if(k==K.Tempest)
+                        for(int j=0;j<7;j++)
+                        {
+                            var tip=V(side*(.16f+j*.068f),.49f+.24f*Cos(j*1.1f),-.24f);
+                            h.Tube(V(.06f*side,.135f,0),tip,.067f,.004f,pale,5);
+                            g.Tube(V(.1f*side,.92f,-.1f),V(side*(.19f+j*.06f),.12f+.19f*Sin(j),-.39f),.067f,.008f,c);
+                        }
+                }
+            }
             if (k == K.Silbon)
             {
                 h.Tube(Up*.23f, Up*.26f, .46f,.44f,0x70532e,14);
@@ -186,7 +234,21 @@ namespace Ridge
         public static Geo Tool(I item)
         {
             var g = new Geo();
-            if (item == I.Spear)
+            if (item == I.Pickaxe || item == I.Sickle)
+            {
+                g.Tube(V(0,-.21f,0),Up*.46f,.033f,.041f,Honey,9);
+                if(item==I.Pickaxe)
+                {
+                    g.Box(Up*.43f,.115f,.109f,.14f,Iron);
+                    for(int j=-1;j<=1;j+=2)g.Tube(Up*.46f,V(0,.33f,j*.41f),.068f,.009f,0x7b8189,5);
+                }
+                else for(int j=0;j<11;j++)
+                {
+                    Vector3 Edge(float a)=>V(0,.42f+.21f*Sin(a),.19f-.19f*Cos(a));
+                    g.Tube(Edge(j*.34f),Edge((j+1)*.34f),.042f-.003f*j,.039f-.003f*j,0xb7c1c9,5);
+                }
+            }
+            else if (item == I.Spear)
             {
                 g.Tube(V(0, 0, -.62f), V(0, 0, 1.06f), .022f, .017f, Honey, 9);
                 for (int n = 0; n < 9; n++)

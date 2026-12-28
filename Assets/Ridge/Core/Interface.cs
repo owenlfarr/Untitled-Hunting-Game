@@ -244,6 +244,16 @@ namespace Ridge
             Text(((int)seconds / 60).ToString("00") + ":" + ((int)seconds % 60).ToString("00"), 158, 35, 21, Amber);
             Text(new[] { "Summer", "Autumn", "Winter", "Spring" }[S.Season] + " / " + sky, 46, 67, 17, Ghost);
             string[] compass = { "N", "NE", "E", "SE", "S", "SW", "W", "NW" };
+            if (settings.pinSeed == S.seed && settings.pinned[settings.pinIndex])
+            {
+                var pin = settings.pins[settings.pinIndex];
+                float difference = Delta(yaw,Angle(pin-h.p));
+                float distance = D(pin,h.p);
+                string hint = distance < 4 ? "ARRIVED" : ((int)distance + " m");
+                float px = 640+Clip(difference*237,-318,318);
+                Rect(px-70,66,140,27,Dark,191);
+                Text((difference<-.09f ? "< " : "")+"P"+(settings.pinIndex+1)+"  "+hint+(difference>.09f ? " >" : ""),px,69,17,Amber,255,true);
+            }
             int cardinal = ((int)Round(yaw * 4 / PI) % 8 + 8) % 8;
             Rect(578, 24, 124, 33, Dark, 151);
             Text(compass[cardinal] + "  " + (((int)(yaw * 180 / PI) % 360 + 360) % 360).ToString("000"), 640, 29, 21, Paper, 255, true);
@@ -492,9 +502,9 @@ namespace Ridge
             foreach (var line in vr ? xr : pc)
                 Text(line, 212, 165 + 34 * i++, 21);
             Text("BEFORE DARK", 212, 361, 20, Amber);
-            Text("Build a fire for 3 timber and 2 stone. Cook or boil with it.\nPlace a workbench for 5 timber and 2 stone. Stand by it to craft.\nRecipes > More has hammers, fishing rods and better axes.", 212, 404, 21, Paper);
+            Text("Build a fire for 3 timber and 2 stone. Cook or boil with it.\nPlace a workbench for 5 timber and 2 stone. Stand by it to craft.\nRecipes > More has picks and sickles. Mine rocks. Smelt ore in a furnace.", 212, 404, 21, Paper);
             Text("AT NIGHT", 212, 503, 20, Amber);
-            Text("Keep the Watcher in sight. A roof by a lit fire restores health.\nKeep a teammate standing until dawn. A wipe ends the run.", 212, 544, 21, Paper);
+            Text("Keep the Watcher in sight. A roof by a lit fire restores health.\nStep out of strike circles. Stop the Warden before it breaches your walls.", 212, 544, 21, Paper);
         }
         void Results()
         {

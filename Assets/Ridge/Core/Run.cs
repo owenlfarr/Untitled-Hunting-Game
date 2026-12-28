@@ -31,7 +31,7 @@ namespace Ridge
         public Vector3 p, hand, off, eye;
         public float yaw, pitch, hp = 100, food = 90, water = 90, warm = 72, energy = 100, cell = 100, down, cool, flash, walk, fall, notice, hit, lift, noise, reload, actionTime;
         public string message = "", cause = "";
-        public float bite, drip; public Vector3 bobber, strike;
+        public float bite, drip, web; public Vector3 bobber, strike;
         public Bag bag = new Bag();
         public int rounds, shells;
         public I held = I.Axe;
@@ -62,7 +62,7 @@ namespace Ridge
         public bool startled;
         public float leap, recovery, air, windup;
         public Vector3 aim;
-        public float Lift => kind == K.Mothman ? air : leap > 0 ? Sin(PI * Sat(leap / .64f)) * 1.12f : 0;
+        public float Lift => kind == K.Mothman || kind == K.Tempest ? air : leap > 0 ? Sin(PI * Sat(leap / .64f)) * 1.12f : 0;
         public int id; public K kind; public Vector3 p, home;
         public float yaw, hp, think, speed, urge, cool, gait, raise, alert, age, hurt, gaze, reveal;
         public bool charging, grazing;
@@ -121,7 +121,7 @@ namespace Ridge
     }
     public partial class Run
     {
-        public int encounters; public float omen;
+        public int encounters; public float omen, aftershock;
         public int seed, day = 1, serial = 1, peak, weather, visitors;
         public float clock, elapsed, wind, nextWeather = 215, nextEvent = 36, silence, lightning, spawn = 22;
         public bool ended;
@@ -137,7 +137,7 @@ namespace Ridge
         public const int Dawn = 780;
         public bool Night => clock >= 360;
         public float Light => Min(Ease(Sat((clock + 22) / 51)) + Ease(Sat((clock - (Dawn - 25)) / 47)), 1 - Ease(Sat((clock - 305) / 77)) + Ease(Sat((clock - (Dawn - 25)) / 47)));
-        public bool Wet => Weather == Sky.Storm || Weather == Sky.Rain;
+        public bool Wet => Weather == Sky.Storm || Weather == Sky.Rain || Weather == Sky.Hurricane || Weather == Sky.Hail;
         public void Sound(Sfx s, Vector3 p)
         {
             sounds.Add(new Cue { id = serial++, sound = s, p = p, at = elapsed });
@@ -175,6 +175,8 @@ namespace Ridge
                     return "Hold to revive " + focus.mate.name;
                 if (focus.s.id != 0 && focus.s.Tree)
                     return "Swing axe at " + focus.s.kind;
+                if (focus.s.id != 0 && (focus.s.kind==Node.Rock && h.held==I.Pickaxe ||
+                    (focus.s.kind==Node.Berry || focus.s.kind==Node.Fiber) && h.held==I.Sickle)) return "Swing to harvest";
                 if (focus.s.id != 0 && !focus.s.Site)
                     return "Pull to collect " + focus.s.kind;
                 if (focus.piece?.Door == true)
@@ -244,11 +246,12 @@ namespace Ridge
                 if (q < best)
                 {
                     best = q;
-                    string t = part == B.Garden ? b.fuel == 0 ? "Plant a blackberry" : b.fuel >= 180 ? "Harvest berries" : "Water bed / " + (int)(b.fuel / 1.8f) + "%" :
+                    string t = part == B.Furnace ? (b.fuel > 0 ? "Smelting  /  " + (int)Ceiling(b.fuel) + "s" : b.open ? "Collect iron bar" : "Smelt 2 ore + 2 timber") :
+                        part == B.Garden ? b.fuel == 0 ? "Plant a blackberry" : b.fuel >= 180 ? "Harvest berries" : "Water bed / " + (int)(b.fuel / 1.8f) + "%" :
                   part == B.Lantern ? (b.open ? "Light lantern" : "Extinguish lantern") :
                   part == B.Gate ? b.open ? "Close gate" : "Open gate" :
                   b.Door ? b.open ? "Close door" : "Open door" :
-                  part == B.Fire ? h.bag[I.Meat] > 0 && b.fuel > 0 ? "Roast meat" : h.bag[I.Dirty] > 0 && b.fuel > 0 ? "Boil water" : "Feed fire  /  " + (int)b.fuel + "s" :
+                  part == B.Fire ? Catalog.Raw(h.bag) != I.None && b.fuel > 0 ? "Roast meat" : h.bag[I.Dirty] > 0 && b.fuel > 0 ? "Boil water" : "Feed fire  /  " + (int)b.fuel + "s" :
                   part == B.Catcher ? "Draw water" : part == B.Stand ? "Climb stand" : part == B.Chest ? "Open cache" : part == B.Bench ? "Use workbench" : Catalog.Plans[(int)part].name + "  " + b.hp + " HP";
                     f = new Focus { piece = b, label = t };
                 }
@@ -283,7 +286,7 @@ namespace Ridge
                 }
                 if (q >= best)
                     continue;
-                string label = s.kind == Node.Kiln && h.bag[I.Rock]>=3 ? "Smelt 3 stone for 8 scrap" : s.Site ? (s.Cache || Gone(s.id) ? "Read note" : "Search " + s.kind) : s.Tree ? "Chop " + s.kind : s.kind == Node.Rock ? "Gather stone" : s.kind == Node.Berry ? "Pick berries" : s.kind == Node.Fiber ? "Gather fiber" : "Collect " + s.kind;
+                string label = s.kind == Node.Kiln && h.bag[I.Rock]>=3 ? "Smelt 3 stone for 8 scrap" : s.Site ? (s.Cache || Gone(s.id) ? "Read note" : "Search " + s.kind) : s.Tree ? "Chop " + s.kind : s.kind == Node.Rock ? (h.held == I.Pickaxe ? "Swing to mine ore" : "Gather stone") : s.kind == Node.Berry ? "Pick berries" : s.kind == Node.Fiber ? "Gather fiber" : "Collect " + s.kind;
                 best = q;
                 f = new Focus { s = s, label = label };
             }

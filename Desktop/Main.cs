@@ -117,21 +117,29 @@ namespace Ridge
                 Gallery.Export(args.Length > 1 ? args[1] : "Gallery");
                 return;
             }
+            bool store = args.Length > 1 && args[0] == "--store";
+            string storePath = store ? Path.GetFullPath(args[1]) : null;
             bool film = args.Length > 1 && args[0] == "--film";
-            bool review = film || args.Length > 0 && args[0] == "--review";
+            bool review = store || film || args.Length > 0 && args[0] == "--review";
             if (review)
                 root = Path.Combine(Path.GetTempPath(), "HushQA-" + Guid.NewGuid().ToString("N"));
             Directory.SetCurrentDirectory(AppContext.BaseDirectory);
             using var game = new Game(root);
             SetTraceLogLevel(TraceLogLevel.Warning);
             SetConfigFlags(ConfigFlags.ResizableWindow | ConfigFlags.Msaa4xHint | (review ? ConfigFlags.HiddenWindow : 0));
-            InitWindow(1280, 720, "Hush Ridge");
+            InitWindow(store ? 1920 : 1280, store ? 1080 : 720, "Hush Ridge");
             SetWindowMinSize(854, 480);
             SetExitKey(Key.Null);
             SetTargetFPS(75);
             var render = new DesktopDraw(game.view);
             var print = LoadTexture("Print.png");
             SetTextureFilter(print, TextureFilter.Bilinear);
+            if (store)
+            {
+                StoreGallery.Capture(game, render, storePath);
+                CloseWindow();
+                return;
+            }
             if (film)
             {
                 Encounter.Film(game, render, print, args[1]);

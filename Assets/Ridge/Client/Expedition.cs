@@ -123,7 +123,7 @@ namespace Ridge.UnityClient
                 cam.fieldOfView = game.view.fov;
             }
             audioRig.Frame();
-            scene.Frame();
+            scene.Frame(xr && !game.Captured ? motion.Menu(game) : null);
             if (xr && game.Live && game.Self.Alive)
                 DriveSkeleton();
         }
@@ -162,7 +162,15 @@ namespace Ridge.UnityClient
         }
         Quaternion handPose;
         bool trigger, grip, aux, a, b, x, y, cancel, thumb, reset, ready;
-        bool latched, cycle;
+        bool latched, cycle, menuActive;
+        Vector3 panelCenter;
+        Quaternion panelRotation;
+        public Matrix4x4? Menu(Game g)
+        {
+            if (!menuActive) return null;
+            var feet = g.Live && g.POV == g.Self ? U(g.Self.p) : U(g.view.eye) - headPos;
+            return Matrix4x4.TRS(feet + panelCenter, panelRotation, new Vector3(1.8488889f,1.04f,1));
+        }
         float lastSwing;
         Vector3 origin; float height;
         static bool Get(InputDevice d, InputFeatureUsage<bool> key) => d.TryGetFeatureValue(key, out bool value) && value;
@@ -189,6 +197,7 @@ namespace Ridge.UnityClient
             var raw = PositionOf(head);
             if (!ready || Edge(Get(r, CommonUsages.primary2DAxisClick) && Get(l, CommonUsages.primary2DAxisClick), ref reset))
             {
+                menuActive = false;
                 origin = raw;
                 ready = head.isValid;
                 height = raw.y;
@@ -204,6 +213,7 @@ namespace Ridge.UnityClient
             }
             if (Mathf.Abs(rs.x) < .25f)
                 latched = false;
+            if (g.Captured) menuActive = false;
             if (g.Captured)
                 heading = Quaternion.Euler(0, turn, 0) * heading;
             Vector3 Local(Vector3 v) => heading * (v - origin) + Vector3.up * (prefs.height + (prefs.seated ? 1.55f : height > 1 ? height : 1.67f));
@@ -212,7 +222,17 @@ namespace Ridge.UnityClient
             var forward = headPose * Vector3.forward;
             k.yaw = Mathf.Atan2(forward.x, forward.z);
             k.tilt = Mathf.Asin(Mathf.Clamp(forward.y, -1, 1));
-            k.eye = N(headPos);
+            // Bound room-scale offsets without discarding tracked input when
+            // the player steps away from the original standing position.
+            if (new Vector2(headPos.x,headPos.z).sqrMagnitude>1.44f)
+            {
+                var shift = new Vector3(headPos.x,0,headPos.z);
+                shift -= shift.normalized * 1.18f;
+                origin += Quaternion.Inverse(heading) * shift;
+                headPos -= shift;
+                panelCenter -= shift;
+            }
+            k.eye = N(Vector3.ClampMagnitude(headPos, 2.99f));
             float dt = Mathf.Clamp(Time.unscaledDeltaTime, .004f, .06f);
             float blend = !tracked || Mathf.Abs(turn) > 9 ? 1 : 1 - Mathf.Exp(-dt * 48);
             var rawMain = Local(PositionOf(main));
@@ -229,8 +249,8 @@ namespace Ridge.UnityClient
             k.click = Edge(on, ref trigger);
             k.held = on;
             k.attackUp = prior && !on;
-            k.hand = N(mainPosition);
-            k.other = N(other);
+            k.hand = N(Vector3.ClampMagnitude(mainPosition,2.99f));
+            k.other = N(Vector3.ClampMagnitude(other,2.99f));
             bool grab = Get(main, CommonUsages.gripButton), two = Get(off, CommonUsages.gripButton);
             main.TryGetFeatureValue(CommonUsages.grip, out k.squeeze);
             off.TryGetFeatureValue(CommonUsages.grip, out k.auxSqueeze);
@@ -277,13 +297,24 @@ namespace Ridge.UnityClient
             }
             if (!g.Captured)
             {
-                var o = Quaternion.Inverse(headPose) * (mainPosition - headPos);
-                var ray = Quaternion.Inverse(headPose) * handPose * Vector3.forward;
-                var point = o + ray * ((1.39f - o.z) / Mathf.Max(.01f, ray.z));
+                if (!menuActive)
+                {
+                    panelRotation = Quaternion.Euler(0, headPose.eulerAngles.y, 0);
+                    panelCenter = headPos + panelRotation * Vector3.forward * 1.39f - Vector3.up * .08f;
+                    menuActive = ready;
+                }
+                var inv = Quaternion.Inverse(panelRotation);
+                var o = inv * (mainPosition - panelCenter);
+                var ray = inv * handPose * Vector3.forward;
+                float depth = -o.z / Mathf.Max(.01f, ray.z);
+                var point = o + ray * depth;
                 k.mx = 640 + point.x / 1.8488889f * 1280;
                 k.my = 360 - point.y / 1.04f * 720;
-                if (ray.z < .06f)
+                if (!main.isValid || ray.z < .06f || depth < 0 || depth > 4)
+                {
                     k.mx = -100;
+                    k.click = false;
+                }
                 if (g.page != Page.Pack && g.page != Page.Play && k.tab)
                 {
                     k.back = true;
@@ -466,7 +497,8 @@ namespace Ridge.UnityClient
         public void Position(Game g, Camera cam)
         {
             var view = g.view;
-            var p = g.Live && g.POV == g.Self ? U(g.Self.p) + headPos : U(view.eye);
+            var p = g.Live ? (g.POV == g.Self ? U(g.Self.p) + headPos : U(view.eye))
+                : U(view.eye) + headPos - Vector3.up * (g.settings.height + (g.settings.seated ? 1.55f : height > 1 ? height : 1.67f));
             cam.transform.SetPositionAndRotation(p, headPose);
             view.eye = N(p);
             view.dir = N(headPose * Vector3.forward);

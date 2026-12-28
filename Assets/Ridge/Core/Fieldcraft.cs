@@ -83,7 +83,7 @@ namespace Ridge
                 if (s.elapsed < h.bite) h.Say("Too soon / Cast again");
                 else if (D(h.p, h.bobber) <= 10 && s.elapsed < h.bite + 2.8f)
                 {
-                    Grant(h, I.Meat, 2);
+                    Grant(h, I.Fish, 2);
                     h.Say("Trout / Two portions to roast");
                     s.Sound(Sfx.splash, h.bobber);
                 }

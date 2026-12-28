@@ -19,12 +19,13 @@ namespace Ridge
                 float high = (pine ? 13 : birch ? 9 : 10) * (.83f + R() * .31f);
                 int leaf = pine ? 0x294c3d : season == 2 ? 0x757365 : season == 1 ? (birch ? 0xcb892d : seed % 2 == 0 ? 0xa34225 : 0xba6b2d) : birch ? 0x7a913e : 0x486440;
                 leaf = Tint(leaf, .78f + R() * .41f);
-                g.Tube(V(0, -.4f, 0), V(.08f, high, 0), birch ? .155f : .275f, .034f, bark, lod ? 4 : 7, false);
+                g.Tube(V(0,-1.12f,0),V(0,.21f,0),birch?.38f:.57f,birch?.169f:.29f,bark,8);
+                g.Tube(V(0, -.55f, 0), V(.08f, high, 0), birch ? .155f : .275f, .034f, bark, lod ? 4 : 7, false);
                 if (!lod)
                     for (int j = 0; j < 8; j++)
                     {
                         var dir = Dir(Turn * R());
-                        g.Tube(V(0, .84f * R(), 0), dir * (.52f + R() * .5f) - Up * .16f, .19f, .074f, bark, 4, false);
+                        g.Tube(V(0, .84f * R(), 0), dir * (.52f + R() * .5f) - Up * .32f, .16f, .051f, bark, 5, true);
                         if (birch)
                             g.Tube(Up * (j * .67f + .35f), Up * (j * .67f + .409f), .17f - j * .009f, .16f - j * .009f, Iron, 5, false);
                     }
@@ -133,7 +134,19 @@ namespace Ridge
         {
             var g = new Geo();
             void Box(float x, float y, float z, float w, float h, float d, int c) => g.Box(V(x, y, z), w, h, d, c);
-            if (b == B.Lantern)
+            if (b == B.Furnace)
+            {
+                for(int row=0;row<6;row++)
+                {
+                    float radius=.59f-row*.047f;
+                    g.Tube(Up*(row*.222f),Up*(row*.222f+.215f),radius,radius-.035f,row%2==0?0x574840:0x726050,10);
+                }
+                g.Tube(Up*1.3f,Up*1.71f,.24f,.17f,Iron,9);
+                Box(0,.443f,.505f,.53f,.43f,.14f,Ink);
+                Box(0,.45f,.584f,.4f,.27f,.04f,open?0xe77936:0x4d2920);
+                for(int i=-2;i<=2;i++)Box(i*.08f,.42f,.619f,.024f,.33f,.035f,Iron);
+            }
+            else if (b == B.Lantern)
             {
                 for (int j=-1;j<=1;j+=2)
                 {

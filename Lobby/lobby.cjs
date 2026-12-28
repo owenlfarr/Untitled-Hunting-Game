@@ -12,14 +12,15 @@ const { createInterface } = require('node:readline')
 const loopback = '127.0.0.1'
 const group = '239.255.39.81'
 const port = 39482
-const scope = 'hush-ridge/3.1/' + (process.env.HUSH_TEST_GROUP || 'live') + '/'
+const scope = 'hush-ridge/4/' + (process.env.HUSH_TEST_GROUP || 'live') + '/'
 const mode = process.env.HUSH_TRANSPORT
+function lobby (input, output, authorize = null) {
 const dht = mode === 'lan' ? null : new DHT({ ephemeral: true })
-const send = (type, data = {}) => process.stdout.write(JSON.stringify({ type, ...data }) + '\n')
+const send = (type, data = {}) => output.write(JSON.stringify({ type, ...data }) + '\n')
 const topic = code => crypto.createHash('sha256').update(scope + code).digest()
 const key = buf => buf.toString('hex')
 const validKey = id => typeof id === 'string' && /^[a-f0-9]{64}$/.test(id)
-let hosting, info, search, joined, listener, lan, lanServer, peerKeys, closing = false
+let advertiser, proxy, hosting, info, search, joined, listener, lan, lanServer, peerKeys, closing = false
 const routes = new Map()
 const active = new Set()
 const probing = new Set()
@@ -117,7 +118,7 @@ function host (cmd) {
     lanServer.maxConnections = 32
     lanServer.on('error', () => send('lanError'))
     lanServer.listen(0, '0.0.0.0', () => {
-      const server = udp.createSocket({ type: 'udp4', reuseAddr: true })
+      const server = advertiser = udp.createSocket({ type: 'udp4', reuseAddr: true })
       const request = key(topic(cmd.code))
       const response = Buffer.from([request, key(peerKeys.publicKey), lanServer.address().port].join(' '))
       server.on('error', () => send('lanError'))
@@ -137,7 +138,7 @@ function attach (socket, id) {
   if (joined || socket.destroyed) return socket.destroy()
   joined = true
   search = null
-  const local = net.createServer(tcp => {
+  const local = proxy = net.createServer(tcp => {
     local.close()
     bridge(socket, tcp)
   })
@@ -255,17 +256,32 @@ async function stop () {
   closing = true
   search = null
   for (const socket of active) socket.destroy()
-  if (!dht || !hosting) process.exit(0)
-  setTimeout(() => process.exit(0), 1400)
-  try { await dht.unannounce(topic(hosting.code), peerKeys) } catch {}
-  process.exit(0)
+  for (const item of [advertiser, proxy, lan, lanServer]) {
+    if (item) { try { item.close() } catch {} }
+  }
+  if (hosting && dht) {
+    try { await Promise.race([dht.unannounce(topic(hosting.code), peerKeys), new Promise(resolve => setTimeout(resolve, 1200))]) } catch {}
+  }
+  if (dht) { try { await dht.destroy({ force: true }) } catch {} }
+  if (output === process.stdout) process.exit(0)
+  else output.destroy()
 }
 
-process.stdout.on('error', () => process.exit(0))
-createInterface({ input: process.stdin }).on('line', line => {
-  const cmd = JSON.parse(line)
+output.on('error', stop)
+createInterface({ input }).on('line', line => {
+  if (closing) return
+  if (authorize) {
+    if (line !== authorize) return stop()
+    authorize = null
+    return
+  }
+  let cmd
+  try { cmd = JSON.parse(line) } catch { return stop() }
   if (cmd.type === 'host' && !hosting) host(cmd)
   if (cmd.type === 'state') info = cmd.info
   if (cmd.type === 'refresh' && search) query(search)
   if (!hosting && (cmd.type === 'join' || cmd.type === 'browse')) discover(cmd)
 }).on('close', stop)
+}
+if (require.main === module) lobby(process.stdin, process.stdout)
+module.exports = lobby

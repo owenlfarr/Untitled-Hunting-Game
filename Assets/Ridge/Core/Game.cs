@@ -16,6 +16,9 @@ namespace Ridge
         public string name = "Ranger", friends = "";
         public float sound = .75f, sensitivity = 1, height = 0;
         public bool blur = true;
+        public int pinSeed, pinIndex;
+        public Vector3[] pins = new Vector3[3];
+        public bool[] pinned = new bool[3];
         public bool left, comfort = true, smooth, seated, voice, allowEcho, mute, low;
     }
     public class Keys
@@ -116,6 +119,17 @@ namespace Ridge
         {
             bool menu = !Live;
             var a = backdrop.s.animals[0];
+            if (vr && menu)
+            {
+                float phase = now % 22;
+                a.kind = K.Hollow;
+                a.p = backdrop.land.Point(7.5f - .51f*phase, 6.1f);
+                a.yaw = -PI/2; a.gait = now * 3;
+                var deer = backdrop.s.animals[1];
+                deer.kind = K.Elk;
+                deer.p = backdrop.land.Point(-10 + phase*.73f, 10.5f);
+                deer.yaw = PI/2; deer.gait = now*4;
+            }
             a.raise = Ease(Sat((Sin(now * .203f) - .74f) * 4.3f));
             view.Begin(menu ? backdrop.s : S, menu ? backdrop.land : session.Land, menu ? backdrop.s.players[0] : POV, now, menu, vr || settings.low, zoom);
         }
@@ -211,8 +225,8 @@ namespace Ridge
                 cmd.aimY = k.aimYaw;
                 cmd.vr = true;
                 cmd.left = settings.left;
-                cmd.fingers = k.fingers;
-                cmd.support = k.supportCurl;
+                cmd.fingers = k.fingers | ((int)Round(k.squeeze*4)<<4);
+                cmd.support = k.supportCurl | ((int)Round(k.auxSqueeze*4)<<4);
                 cmd.climb = k.climb;
             }
             cmd.aiming = zoom || k.right || pull > .38f;
@@ -244,7 +258,7 @@ namespace Ridge
                 }
             }
         }
-        public static I[] Quick = { I.Axe, I.Knife, I.Bow, I.Rifle, I.Shotgun, I.Glass, I.Lamp, I.Torch, I.Spear, I.Maul, I.Saber, I.Hammer, I.Rod, I.IronAxe, I.SteelAxe };
+        public static I[] Quick = { I.Axe, I.Knife, I.Bow, I.Rifle, I.Shotgun, I.Glass, I.Lamp, I.Torch, I.Spear, I.Maul, I.Saber, I.Hammer, I.Rod, I.IronAxe, I.SteelAxe, I.Pickaxe, I.Sickle };
         void Play(float dt)
         {
             var h = Self;
@@ -271,7 +285,7 @@ namespace Ridge
             if (k.heal)
                 Send(Act.Equip, (int)I.Wrap);
             if (k.useFood)
-                Send(Act.Equip, (int)(h.bag[I.Steak] > 0 ? I.Steak : h.bag[I.Jerky] > 0 ? I.Jerky : I.Berry));
+                Send(Act.Equip, (int)(h.bag[I.Stew]>0 ? I.Stew : h.bag[I.Haunch]>0 ? I.Haunch : h.bag[I.Fillet]>0 ? I.Fillet : h.bag[I.RoastBird]>0 ? I.RoastBird : h.bag[I.Steak] > 0 ? I.Steak : h.bag[I.Jerky] > 0 ? I.Jerky : I.Berry));
             if (k.light)
                 Send(Act.Light);
             if (k.repair)

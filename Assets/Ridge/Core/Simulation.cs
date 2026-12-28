@@ -98,8 +98,17 @@ namespace Ridge
                 s.weather = r < .42f ? 0 : r < .58f ? 1 : r < .76f ? 2 : r < .9f ? 3 : 4;
                 if (s.Season == 2 && r > .54f)
                     s.weather = 5;
+                if (s.day>=2 && r>.81f)
+                {
+                    s.weather=(int)(r>.95f && s.day>=4 ? Sky.Quake : r>.89f ? Sky.Hurricane : Sky.Hail);
+                    s.nextWeather=s.Weather==Sky.Quake?16:46;
+                    s.aftershock=3.5f;
+                    foreach(var h in s.players)
+                        if(h.online) h.Say(s.Weather==Sky.Quake?"Earthquake / Leave the caves":s.Weather==Sky.Hail?"Hail / Get under cover":"Hurricane / Crouch or find shelter",4);
+                }
             }
-            if (s.Weather == Sky.Storm && s.lightning < -9 && R() < dt * .12f)
+            Hazard(dt);
+            if ((s.Weather == Sky.Storm || s.Weather==Sky.Hurricane) && s.lightning < -9 && R() < dt * .12f)
             {
                 s.lightning = .19f;
                 s.Sound(Sfx.thunder, s.players[0].p + Dir(s.wind) * 12);
@@ -113,6 +122,11 @@ namespace Ridge
                     b.hinge = Clip(b.hinge + (b.open ? 1 : -1) * dt * 2.7f, 0, 1);
                 if (b.kind == B.Fire)
                     b.fuel = Max(0, b.fuel - dt * (s.Wet ? 1.25f : 1));
+                if (b.kind == B.Furnace && b.fuel > 0)
+                {
+                    b.fuel = Max(0,b.fuel-dt);
+                    if (b.fuel == 0) { b.open = true; s.Sound(Sfx.chime,b.p); }
+                }
                 if (b.kind == B.Garden && b.fuel > 0)
                     b.fuel = Min(180, b.fuel + dt * (s.Wet ? 2 : 1));
                 if (b.kind == B.Catcher)
@@ -195,7 +209,9 @@ namespace Ridge
             h.lift = Mix(h.lift, c.crouch ? .58f : 0, Min(1, dt * 10));
             run = c.sprint && h.energy > 1 && v.LengthSquared() > .1f && !c.crouch;
             float speed = (run ? 6.4f : c.crouch ? 1.67f : 3.76f) * (h.p.Y < 0 && !land.Below(h.p) ? .58f : 1);
-            v *= dt * speed;
+            v *= dt * speed * (h.web>0?.26f:1);
+            if (!h.climbing && s.Weather==Sky.Hurricane && !Cover(h.p))
+                v+=Dir(s.wind)*dt*(c.crouch || c.vr && c.eye.Y<1.26f ? .38f : 2.65f+1.45f*Sin(s.elapsed*2.1f));
             // Slide along each axis in steps smaller than a wall, even after a frame hitch.
             int steps = Math.Max(1, (int)Ceiling(v.Length() / .14f));
             for (int i = 0; i < steps; i++)
@@ -263,6 +279,7 @@ namespace Ridge
                 { h.bite = 0; h.Say("Line went slack"); }
                 else if (s.elapsed >= h.bite && s.elapsed - dt < h.bite) s.Sound(Sfx.splash,h.bobber);
             }
+            h.web=Max(0,h.web-dt);
             h.notice -= dt;
             h.flash = Max(0, h.flash - dt);
             h.cool -= dt;
@@ -335,7 +352,7 @@ namespace Ridge
             if (underground) CaveEvent(h,dt);
             bool warm = false, shelter = underground;
             foreach (var b in s.structures)
-                if (D(h.p, b.p) < 4.7f && Abs(h.p.Y-b.p.Y)<2)
+                if (D(h.p, b.p) < 4.7f && Abs(h.p.Y-b.p.Y)<3.2f)
                 {
                     if (b.kind == B.Fire && b.fuel > 0)
                         warm = true;
@@ -438,6 +455,11 @@ namespace Ridge
                             h.water = Min(100, h.water + 52);
                         if (item == I.Battery)
                             h.cell = 100;
+                        if (item==I.Fillet || item==I.Haunch || item==I.RoastBird || item==I.Stew)
+                        {
+                            h.food=Min(100,h.food+(item==I.Stew ? 74 : item==I.Haunch ? 53 : item==I.RoastBird ? 38 : 29));
+                            if(item==I.Stew){h.water=Min(100,h.water+24); h.warm=Min(100,h.warm+15);}
+                        }
                         if (item == I.Steak || item == I.Berry)
                             h.food = Min(100, h.food + (item == I.Berry ? 4 : 51));
                         b[item]--;
@@ -445,7 +467,7 @@ namespace Ridge
                         h.Say("Used " + Catalog.Name(item));
                     }
                     else
-                        h.Say(item == I.Meat || item == I.Dirty ? "Use a lit fire" : item == I.Coat || item == I.Vest ? "Worn automatically" : "Material or ammunition");
+                        h.Say(item == I.Meat || item == I.Fish || item == I.Venison || item == I.Poultry || item == I.Dirty ? "Use a lit fire" : item == I.Coat || item == I.Vest ? "Worn automatically" : "Material or ammunition");
                     break;
                 case Act.Craft:
                     if (n >= Catalog.Recipes.Length)
@@ -629,12 +651,22 @@ namespace Ridge
                     else
                         h.Say("Barrel empty or pack full");
                 }
+                if (o.kind == B.Furnace)
+                {
+                    if (o.open) { Grant(h,I.Iron,1); o.open=false; }
+                    else if (o.fuel > 0) h.Say("Smelting / " + (int)Ceiling(o.fuel) + "s");
+                    else if (b[I.Ore]>=2 && b[I.Wood]>=2)
+                    { b[I.Ore]-=2; b[I.Wood]-=2; o.fuel=23; s.Sound(Sfx.hiss,o.p); }
+                    else h.Say("Mine stone with a pickaxe. Bring 2 ore and 2 timber.");
+                    return;
+                }
                 if (o.kind == B.Fire)
                 {
-                    if (o.fuel > 0 && b[I.Meat] > 0)
+                    I raw = Catalog.Raw(b);
+                    if (o.fuel > 0 && raw != I.None)
                     {
-                        b[I.Meat]--;
-                        Grant(h, I.Steak, 1);
+                        b[raw]--;
+                        Grant(h, raw==I.Fish?I.Fillet:raw==I.Poultry?I.RoastBird:raw==I.Venison?I.Haunch:I.Steak, 1);
                         o.fuel -= 6;
                         s.Sound(Sfx.hiss, o.p);
                     }
@@ -804,6 +836,8 @@ namespace Ridge
             if (h.cool > 0 || h.reload > 0 || h.climbing)
                 return;
             I item = h.held;
+            if(h.web>0 && (item==I.Knife || item==I.Sickle || item==I.Saber))
+            { h.web=0; h.cool=.36f; h.actionTime=.4f; s.Sound(Sfx.rustle,h.p); h.Say("Cut free");return; }
             bool melee = Catalog.Melee(item);
             if (item == I.Hammer)
             {
@@ -811,6 +845,23 @@ namespace Ridge
                 return;
             }
             if (item == I.Rod) { Fish(h); return; }
+            if (item == I.Pickaxe || item == I.Sickle)
+            {
+                var node=s.Look(h,land).s;
+                bool mine=item==I.Pickaxe;
+                if(node.id!=0 && (mine ? node.kind==Node.Rock : node.kind==Node.Berry || node.kind==Node.Fiber) && D(h.p,node.pos)<2.65f)
+                {
+                    int left=s.spent.TryGetValue(node.id,out int hits)?hits:mine?3:1;
+                    if(left<=0) return;
+                    h.strike=node.pos+Up*.35f; h.cool=.55f; h.actionTime=.42f;
+                    s.Sound(mine?Sfx.fracture:Sfx.rustle,node.pos);
+                    s.spent[node.id]=--left;
+                    if (left>0) h.Say("Ore vein / "+left+" more hits");
+                    else if (mine) { Grant(h,I.Ore,3);Grant(h,I.Sulfur,1+(node.id&1));Grant(h,I.Rock,2); }
+                    else Grant(h,node.kind==Node.Berry?I.Berry:I.Fiber,7);
+                    return;
+                }
+            }
             if (melee && !Catalog.Axe(item) && h.energy < 6)
                 return;
             if (!melee && item != I.Bow && item != I.Rifle && item != I.Shotgun)
@@ -907,7 +958,7 @@ namespace Ridge
             if (a.hp <= 0)
             {
                 if (!a.Monster)
-                    s.drops.Add(new Parcel { p = a.p, item = I.Meat, carcass = true, species = a.kind, yaw = a.yaw,
+                    s.drops.Add(new Parcel { p = a.p, item = a.kind==K.Turkey ? I.Poultry : a.kind==K.Buck || a.kind==K.Elk || a.kind==K.Moose ? I.Venison : I.Meat, carcass = true, species = a.kind, yaw = a.yaw,
                         count = a.kind == K.Moose || a.kind == K.BrownBear ? 7 : a.kind == K.Elk || a.kind == K.BlackBear ? 5 : a.kind == K.Buck ? 3 : 1 });
                 else
                     Drop(a.p, I.Scrap, 1);

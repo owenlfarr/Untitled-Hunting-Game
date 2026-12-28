@@ -117,7 +117,7 @@ namespace Ridge
             Swing();
             Expect(h.bite > s.elapsed, "cast into creek");
             s.elapsed = h.bite + .2f; h.cool = 0; Swing();
-            Expect(h.bag[I.Meat] == 2 && h.bite == 0, "reel in trout once");
+            Expect(h.bag[I.Fish] == 2 && h.bite == 0, "reel in trout once");
             h.p = w.Point(0, 0); h.yaw = 0; h.held = I.Axe;
             var garden = new Piece { kind = B.Garden, p = w.Point(0, 1.4f), hp = 80 };
             s.structures.Add(garden); h.bag[I.Berry] = 1;
@@ -156,7 +156,7 @@ namespace Ridge
             }
             foreach (var k in Enum.GetValues<B>()) Expect(Art.Building(k).Count > 0, "model " + k);
             h.p = w.Point(0, 0);
-            foreach (var pair in new[] { (2, K.Silbon), (4, K.Mothman), (6, K.Wendigo), (10, K.Wechuge) })
+            foreach (var pair in new[] { (2, K.Silbon), (4, K.Mothman), (6, K.Wendigo), (10, K.Wechuge), (3, K.Raker), (5, K.Bellwether), (7, K.Widow), (9, K.Warden), (12, K.Tempest) })
             {
                 s.animals.Clear(); s.day = pair.Item1; s.clock = 550; s.encounters = 0; s.nextEvent = 0;
                 Step();
@@ -193,11 +193,16 @@ namespace Ridge
                 Expect(s.shards.Count == 1 && h.hp == 100, kind + " visible projectile before damage");
                 Step(20);
                 Expect(h.hp < 100 && s.shards.Count == 0, kind + " projectile hits");
-                a.recovery = 0;
+                // Start a fresh throwing pass. A late-game Wechuge can now
+                // close the distance and finish the hunter after the first hit.
+                s.ended = false;
+                h.hp = 100; h.down = 0; h.dead = false;
+                a.p=sim.land.Point(0,6); a.recovery=0; a.cool=2;
                 Step(10);
+                Expect(a.windup>0,kind+" prepares a second throw");
                 s.structures.Add(new Piece { kind = B.Wall, p = sim.land.Point(0, 2), hp = 160 });
                 float hp = h.hp; Step(64);
-                Expect(h.hp == hp && s.shards.Count == 0, kind + " throw stopped by wall");
+                Expect(!s.ended && h.hp == hp && s.shards.Count == 0, kind + " throw stopped by wall");
                 s.structures.Clear();
             }
             s.animals.Clear(); h.hp = 100;
