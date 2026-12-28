@@ -20,7 +20,7 @@ namespace Ridge
             if (lobby != null && !lobby.failed) return true;
             CloseLobby();
             try { lobby = new Lobby(); return true; }
-            catch (Exception) { status = "Multiplayer unavailable. Check the Lobby folder in the Windows download."; return false; }
+            catch (Exception) { status = vr ? "Multiplayer unavailable. Restart the game and retry." : "Multiplayer unavailable. Check the Lobby folder in the Windows download."; return false; }
         }
         void CloseLobby()
         {

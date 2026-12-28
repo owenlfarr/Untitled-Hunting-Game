@@ -69,7 +69,7 @@ namespace Ridge
             }
             Quad(x, y, size, size, 616 + (id % 8) * 48, 80 + (id / 8) * 48, 48, 48, 0xffffff, alpha);
         }
-        static string NotesFor(I i)
+        string NotesFor(I i)
         {
             switch (i)
             {
@@ -83,7 +83,7 @@ namespace Ridge
                 case I.Sickle: return "Reap more berries and fiber.";
                 case I.IronAxe: return "Fells a tree in three strikes.";
                 case I.SteelAxe: return "Fells a tree in two strikes.";
-                case I.Hammer: return "Aim and click to dismantle.";
+                case I.Hammer: return vr ? "Trigger to dismantle.\nGrip + trigger to repair.\nBoth grips + trigger to reinforce." : "Aim and click to dismantle.";
                 case I.Rod: return "Click to cast by water.\nClick on a bite to reel in.";
                 case I.Knife:
                     return "Quick close-range strikes.";
@@ -263,7 +263,7 @@ namespace Ridge
                     if (Button("SHOW WORKBENCH", 699, 564, 365, 55, true) || k.accept)
                     {
                         page = Page.Build;
-                        select = (int)B.Bench;
+                        select = (int)B.Bench - 1; // Roof is omitted from the grid.
                     }
                 }
                 else
@@ -313,7 +313,7 @@ namespace Ridge
                 if (Button("WORKBENCH", 884, 565, 180, 49, false, 18))
                 {
                     page = Page.Build;
-                    select = (int)B.Bench;
+                    select = (int)B.Bench - 1; // Roof is omitted from the grid.
                 }
             }
             if (h.notice > 0 && h.message.Length < 51)

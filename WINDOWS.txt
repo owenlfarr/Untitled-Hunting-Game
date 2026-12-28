@@ -1,4 +1,4 @@
-HUSH RIDGE   /   3.1   /   WINDOWS X64
+HUSH RIDGE   /   4.0   /   WINDOWS X64
 Windows x64   •   Public and private co-op for up to four players
 
 START
@@ -27,6 +27,23 @@ FIRST DAY
    the tree line when the birds go quiet.
 
 FIELDCRAFT
+
+Press M, select one of three slots and click the map to mark a destination.
+Follow its number, bearing and distance at the top of the screen. The pins
+belong to your local profile and the current map seed.
+
+Use the pickaxe on a stone outcrop. Three hits yield ore, sulfur and stone.
+Build a furnace with 16 stone, 5 scrap and 6 timber. Add 2 ore and 2 timber
+with E and collect one bar after 23 seconds. Iron upgrades tools and weapons.
+Bring sulfur to the bench for ammo. Use a sickle on berries and fiber.
+
+Cook venison, fowl and trout at a fire. At a workbench combine seared venison,
+water and three berries for two bowls of stew. A hide coat and a plate vest
+appear on your hunter automatically while you carry them.
+
+Hail hurts in open ground. Duck against hurricane winds or get under cover.
+During earthquakes leave the tunnels. Watch your walls after a Warden attack.
+Break line of sight to avoid a Bellwether call. Cut webs with your knife.
 
 At the workbench press C, then MORE for the new tools. Iron axes take three
 strikes and steel takes two. Use the claw hammer with left click to take down
@@ -88,8 +105,9 @@ SAVES AND TEST STATUS
 
 Windows data lives under %LOCALAPPDATA%\NorthFork\HushRidge.
 This version uses expedition-v3.json and records-v3.json. The old files stay
-in place. A new run can overwrite your current version 3 save.
+in place. Back up your save before upgrading. Version 4 can resume 3.1 runs.
+Starting a new expedition replaces the active save.
 
-This build is for keyboard and mouse. Everyone in a party needs version 3.1.
+This build is for keyboard and mouse. Everyone in a party needs version 4.
 Before release, play a full night on separate PCs and check sound, voice,
 performance and reconnects on your target hardware.

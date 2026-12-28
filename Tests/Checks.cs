@@ -23,6 +23,7 @@ namespace Ridge
             {
                 ReleaseScenarios();
                 FieldChecks();
+                ExpeditionChecks(root);
                 Expect(!new Frame { run = new Run { players = null } }.Valid(), "reject invalid public lobby roster");
                 Expect(!new Frame { voice = new Speech { clip = new byte[48001] } }.Valid(), "reject oversized inbound voice");
                 Expect(Lobby.Normalize(" abcd-efgh-2345 ") == "ABCDEFGH2345", "normalize invite input");
@@ -217,9 +218,14 @@ namespace Ridge
                         smooth++;
                 }
                 Expect(smooth >= 7 && guest.Me.p.Z > start.Z + .2f, "guest moves on render frames between packets");
+                host.State.Find(id).bag[I.Coat] = 1;
+                host.State.Find(id).bag[I.Vest] = 1;
                 trackVR = true;
                 Pump(() => host.State.Find(id).vr && clients[1].State.Find(id).fingers == 13);
                 Expect(host.State.Find(id).vr && host.State.Find(id).fingers == 13 && clients[1].State.Find(id).fingers == 13, "VR pose transmitted to desktop host");
+                var remote = clients[1].State.Find(id);
+                Expect(remote.bag[I.Coat] == 1 && remote.bag[I.Vest] == 1 && remote.hand == V(.3f,1.32f,.4f), "teammate sees VR coat, vest and tracked hand");
+                host.State.Find(id).bag[I.Coat] = host.State.Find(id).bag[I.Vest] = 0;
                 trackVR = false;
                 Pump(() => !host.State.Find(id).vr);
                 host.State.Find(id).p = host.Land.Point(100, 100);

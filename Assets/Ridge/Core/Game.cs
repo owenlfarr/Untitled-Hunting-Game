@@ -67,6 +67,12 @@ namespace Ridge
                     settings = Codec.Decode<Prefs>(File.ReadAllText(config)) ?? new Prefs();
                 }
                 catch { }
+            if (settings.pinIndex < 0 || settings.pinIndex >= 3 || settings.pins?.Length != 3 || settings.pinned?.Length != 3)
+            {
+                settings.pinIndex = 0;
+                settings.pins = new Vector3[3];
+                settings.pinned = new bool[3];
+            }
             backdrop = new Simulation(7524);
             backdrop.Join("Ranger");
             var a = backdrop.s.animals[0];
