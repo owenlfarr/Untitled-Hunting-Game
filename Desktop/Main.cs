@@ -1,0 +1,288 @@
+using System;
+using System.IO;
+using System.Threading;
+using System.Diagnostics;
+using System.Numerics;
+using Raylib_cs;
+using static Raylib_cs.Raylib;
+using Key = Raylib_cs.KeyboardKey;
+using static Ridge.M;
+namespace Ridge
+{
+    public class Program
+    {
+        static bool Hold(Key key) => IsKeyDown(key);
+        static bool Tap(Key key) => IsKeyPressed(key);
+        static Keys Input(Game game)
+        {
+            var k = new Keys();
+            var mouse = GetMousePosition();
+            var delta = GetMouseDelta();
+            k.mx = mouse.X * 1280 / GetScreenWidth();
+            k.my = mouse.Y * 720 / GetScreenHeight();
+            k.dx = delta.X;
+            k.dy = delta.Y;
+            k.x = (Hold(Key.D) ? 1 : 0) - (Hold(Key.A) ? 1 : 0);
+            k.y = (Hold(Key.W) ? 1 : 0) - (Hold(Key.S) ? 1 : 0);
+            k.held = IsMouseButtonDown(MouseButton.Left);
+            k.click = IsMouseButtonPressed(MouseButton.Left);
+            k.right = game.plan >= 0 ? IsMouseButtonPressed(MouseButton.Right) : IsMouseButtonDown(MouseButton.Right);
+            k.attackUp = IsMouseButtonReleased(MouseButton.Left);
+            k.wheel = GetMouseWheelMove();
+            k.shift = Hold(Key.LeftShift);
+            k.duck = Hold(Key.LeftControl);
+            k.jump = Tap(Key.Space);
+            k.map = Tap(Key.M);
+            k.craft = Tap(Key.C);
+            k.tab = Tap(Key.Tab);
+            k.build = Tap(Key.B);
+            k.interact = Tap(Key.E);
+            k.light = Tap(Key.F);
+            k.heal = Tap(Key.H);
+            k.useFood = Tap(Key.G);
+            k.useWater = Tap(Key.T);
+            k.reload = Tap(Key.R);
+            k.repair = Tap(Key.J);
+            k.upgrade = Tap(Key.U);
+            k.salvage = Tap(Key.Delete);
+            k.accept = Tap(Key.Enter);
+            k.back = Tap(Key.Escape);
+            k.ptt = Hold(Key.V);
+            k.drop = Tap(Key.Q);
+            k.del = Tap(Key.Backspace);
+            for (int i = 1; i <= 8; i++)
+                if (Tap((Key)(48 + i)))
+                    k.number = i;
+            for (int ch = GetCharPressed(); ch > 0; ch = GetCharPressed())
+                if (ch < 127)
+                    k.typed += (char)ch;
+            if (Tap(Key.F11))
+                ToggleFullscreen();
+            return k;
+        }
+        static void Server(string root, string code)
+        {
+            using var s = new Session(root, true);
+            s.Start("Server", true, s.CanResume, 0, code);
+            Console.WriteLine("Hush Ridge | TCP " + Session.Port + " | invite " + s.code);
+            bool stop = false;
+            Console.CancelKeyPress += (o, e) => { e.Cancel = true; stop = true; };
+            Stopwatch clock = Stopwatch.StartNew();
+            while (!stop && !s.State.ended)
+            {
+                float dt = (float)clock.Elapsed.TotalSeconds;
+                clock.Restart();
+                s.Update(dt, null);
+                Thread.Sleep(8);
+            }
+            if (s.State.ended)
+            {
+                Thread.Sleep(1500);
+                Console.WriteLine("Run ended. Recorded " + (s.State.day - 1) + " days.");
+            }
+        }
+        public static void Main(string[] args)
+        {
+            var root = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "NorthFork", "HushRidge");
+            if (args.Length > 0 && args[0] == "--network-test")
+            {
+                Checks.ConnectionChecks();
+                return;
+            }
+            if (args.Length > 0 && args[0] == "--test")
+            {
+                Checks.RunAll();
+                return;
+            }
+            if (args.Length > 0 && args[0] == "--server")
+            {
+                Server(root, args.Length > 1 ? args[1] : null);
+                return;
+            }
+            if (args.Length > 0 && args[0] == "--models")
+            {
+                Gallery.Export(args.Length > 1 ? args[1] : "Gallery");
+                return;
+            }
+            bool film = args.Length > 1 && args[0] == "--film";
+            bool review = film || args.Length > 0 && args[0] == "--review";
+            if (review)
+                root = Path.Combine(Path.GetTempPath(), "HushQA-" + Guid.NewGuid().ToString("N"));
+            Directory.SetCurrentDirectory(AppContext.BaseDirectory);
+            using var game = new Game(root);
+            SetTraceLogLevel(TraceLogLevel.Warning);
+            SetConfigFlags(ConfigFlags.ResizableWindow | ConfigFlags.Msaa4xHint);
+            InitWindow(1280, 720, "Hush Ridge");
+            SetWindowMinSize(854, 480);
+            SetExitKey(Key.Null);
+            SetTargetFPS(75);
+            var render = new DesktopDraw(game.view);
+            var print = LoadTexture("Print.png");
+            SetTextureFilter(print, TextureFilter.Bilinear);
+            if (film)
+            {
+                Encounter.Film(game, render, print, args[1]);
+                CloseWindow();
+                return;
+            }
+            using var mixer = new Soundstage(game, review);
+            bool capture = false;
+            int frame = 0;
+            while (!game.exit && !WindowShouldClose())
+            {
+                if (review && frame > 21)
+                    break;
+                Keys k = review ? Review(game, frame) : Input(game);
+                float dt = review ? .035f : GetFrameTime();
+                game.Step(k, dt);
+                if (capture != game.Captured && !review)
+                {
+                    capture = game.Captured;
+                    if (capture)
+                        DisableCursor();
+                    else
+                        EnableCursor();
+                }
+                game.Prepare();
+                mixer.Update();
+                BeginDrawing();
+                ClearBackground(Color.Black);
+                render.Begin(game.view);
+                game.Paint();
+                render.End();
+                float sx = GetScreenWidth() / 1280f, sy = GetScreenHeight() / 720f;
+                foreach (var q in game.ui)
+                {
+                    DrawTexturePro(print, new Rectangle(q.sx, q.sy, q.sw, q.sh), new Rectangle(q.x * sx, q.y * sy, q.w * sx, q.h * sy), Vector2.Zero, 0, DesktopDraw.ColorOf(q.color, q.alpha));
+                }
+                EndDrawing();
+                if (review)
+                    TakeScreenshot("test" + frame + ".png");
+                frame++;
+            }
+            CloseWindow();
+        }
+        static Keys Review(Game g, int frame)
+        {
+            var k = new Keys();
+            if (frame == 1)
+            {
+                g.Start(false, false, 7524);
+                g.S.clock = 128;
+                g.S.animals[0].p = g.session.Land.Point(.54f, 5.55f);
+                g.S.animals[0].yaw = -1.71f;
+            }
+            if (frame == 2)
+            {
+                g.S.clock = 430;
+                g.S.animals[0].p = g.session.Land.Point(0, 4.64f);
+                g.S.animals[0].kind = K.Hollow;
+                g.S.animals[0].raise = 1;
+                g.S.animals[0].yaw = 3.2f;
+                g.S.animals[0].urge = 0;
+                g.Self.light = true;
+            }
+            if (frame == 3)
+                k.craft = true;
+            if (frame == 4)
+                k.build = true;
+            if (frame == 5)
+                k.tab = true;
+            if (frame == 6)
+            {
+                k.back = true;
+                g.S.clock = 22;
+                g.Self.light = false;
+                g.plan = 0;
+                g.Self.bag.Give(I.Wood, 3);
+                g.Self.bag.Give(I.Rock, 5);
+            }
+            if (frame == 7)
+            {
+                g.plan = -1;
+                g.page = Page.Pause;
+            }
+            if (frame == 8)
+                g.page = Page.Guide;
+            if (frame == 9)
+                g.page = Page.Options;
+            if (frame == 10)
+            {
+                g.page = Page.Map;
+            }
+            if (frame >= 11)
+            {
+                g.page = Page.Play;
+                g.pitch = 0;
+                g.yaw = 0;
+                g.S.clock = 140;
+                g.Self.held = I.Rifle;
+                g.Self.rounds = 5;
+                g.Self.bag[I.Rifle] = 1;
+                g.Self.bag[I.Arrow] = 8;
+                if (frame == 12)
+                {
+                    g.S.animals[0].p = g.session.Land.Point(0, 11);
+                    k.right = true;
+                    g.Self.light = true;
+                    g.S.clock = 472;
+                }
+                if (frame == 13)
+                {
+                    g.Self.held = I.Bow;
+                    g.pull = .56f;
+                    k.held = true;
+                }
+                if (frame == 14)
+                {
+                    g.Self.held = I.Shotgun;
+                    k.click = true;
+                    g.Self.shells = 2;
+                }
+                if (frame == 15)
+                {
+                    g.Self.notice = g.Self.actionTime = g.Self.flash = g.Self.cool = 0;
+                    g.Self.p = g.session.Land.Point(61, 61);
+                    g.pitch = .28f;
+                    g.Self.light = false;
+                }
+                if (frame == 16)
+                {
+                    g.Self.p = g.session.Land.Point(-40, 42);
+                    g.pitch = .56f;
+                    g.yaw = .44f;
+                    g.S.clock = 514;
+                }
+                if (frame == 17)
+                {
+                    g.Self.p = g.session.Land.Point(11.72f, 24.58f);
+                    g.pitch = -.52f;
+                }
+                if (frame == 18)
+                {
+                    g.pitch = -.52f;
+                    k.interact = true;
+                }
+                if (frame == 19)
+                {
+                    g.Self.p = g.session.Land.Point(-25, 40);
+                    g.Self.held = I.Knife;
+                }
+                if (frame == 20)
+                {
+                    g.Self.p = g.session.Land.Point(0, 0);
+                    g.Self.held = I.Maul;
+                    g.S.structures.Add(new Piece { kind = B.Door, p = g.session.Land.Point(0, 3), open = true, hinge = 1, hp = 120 });
+                }
+                if (frame == 21)
+                {
+                    g.Self.p = g.session.Land.Point(-44, 33);
+                    g.pitch = .19f;
+                    g.S.clock = 327;
+                    g.Self.held = I.Spear;
+                }
+            }
+            return k;
+        }
+    }
+}

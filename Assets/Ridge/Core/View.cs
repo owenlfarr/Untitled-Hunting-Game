@@ -1,0 +1,367 @@
+using System;
+using System.Linq;
+using System.Numerics;
+using static Ridge.M;
+using static Ridge.Geo;
+using static System.MathF;
+namespace Ridge
+{
+    public sealed partial class View
+    {
+        // Foot targets follow a critically damped spring. Ground contact uses the
+        // same terrain sampler as the simulation. Poses never move the camera.
+        readonly Vector3[] soles = new Vector3[12], velocities = new Vector3[12];
+        float frameDt;
+        public readonly Vector3[] joints = new Vector3[12];
+        readonly Vector3[] anchors = new Vector3[12], footGoals = new Vector3[12];
+        readonly bool[] stepping = new bool[12];
+        Vector3 Foot(int id, Vector3 home, Hunter h)
+        {
+            // Friction pins the loaded foot. Once the pelvis moves outside its
+            // support area the free foot is accelerated towards a new contact.
+            float FloorAt(Vector3 p)
+            {
+                float y = Max(land.Y(p.X, p.Z), -.67f);
+                foreach (var b in state.structures)
+                {
+                    if (Abs(b.p.X - p.X) > 1.5f || Abs(b.p.Z - p.Z) > 1.5f)
+                        continue;
+                    if (Catalog.Deck(b.kind))
+                        y = Max(y, b.p.Y + .19f);
+                    else if (b.kind == B.Ramp)
+                        y = Max(y, b.p.Y + 1.28f + Vector3.Dot(p - b.p, Dir(b.rot * PI / 2)) * .83f);
+                    else if ((b.kind == B.Roof || b.kind == B.Stand) && h.p.Y > b.p.Y + 2.2f)
+                        y = Max(y, b.p.Y + 2.59f);
+                }
+                return y + .074f;
+            }
+            home.Y = Max(FloorAt(home), h.p.Y + .07f);
+            if (h.climbing || Abs(h.fall) > 1.2f)
+            {
+                anchors[id] = home;
+                stepping[id] = false;
+                return PlantFoot(id, home + Up * .17f);
+            }
+            if (Vector3.DistanceSquared(home, anchors[id]) > .97f)
+            {
+                anchors[id] = home;
+                stepping[id] = false;
+            }
+            var travel = home - anchors[id];
+            if (!stepping[id] && D(home, anchors[id]) > .215f && (!stepping[id ^ 1] || D(home, anchors[id]) > .56f))
+            {
+                stepping[id] = true;
+                footGoals[id] = home + Safe(travel) * .162f;
+            }
+            if (!stepping[id])
+                return PlantFoot(id, anchors[id]);
+            var goal = footGoals[id];
+            goal.Y = Max(FloorAt(goal), h.p.Y + .07f);
+            float left = D(soles[id], goal);
+            var result = PlantFoot(id, goal + Up * Min(.131f, left * .73f));
+            if (left < .079f)
+            {
+                stepping[id] = false;
+                anchors[id] = goal;
+            }
+            return result;
+        }
+        static Vector3 Bend(Vector3 a, Vector3 b, Vector3 hint, float upper, float lower)
+        {
+            var diff = b - a;
+            float d = Max(.001f, diff.Length());
+            var axis = diff / d;
+            var plane = Safe(hint - axis * Vector3.Dot(hint, axis));
+            float along = Clip((upper * upper - lower * lower + d * d) / (2 * d), 0, d);
+            return a + axis * along + plane * Sqrt(Max(.0002f, upper * upper - along * along));
+        }
+        int cachedSeason = -1;
+        Vector3 PlantFoot(int id, Vector3 target)
+        {
+            if (Vector3.DistanceSquared(soles[id], target) > .92f)
+            {
+                soles[id] = target;
+                velocities[id] = Vector3.Zero;
+            }
+            float dt = frameDt;
+            while (dt > 0)
+            {
+                float h = Min(.007f, dt);
+                dt -= h;
+                velocities[id] += ((target - soles[id]) * 680 - velocities[id] * 49) * h;
+                soles[id] += velocities[id] * h;
+            }
+            soles[id].Y = Max(soles[id].Y, land.Y(soles[id].X, soles[id].Z) + .062f);
+            return soles[id];
+        }
+        public bool leftHand, blur; Matrix4x4 lastPose; I prior;
+        public float squeeze, auxSqueeze;
+        public Matrix4x4? supportPose;
+        Geo Glove(bool left, float t, int bits = 0)
+        {
+            int phase = (int)Round(Sat(t) * 4);
+            bits &= 15;
+            return Get("glove" + phase + left + bits, () => Art.Hand(left, phase / 4f, bits == 0 ? -1 : (bits & 3) / 3f, (bits & 4) != 0));
+        }
+        public void Begin(Run run, Wilderness map, Hunter h, float now, bool menu, bool quest, bool zoom)
+        {
+            if (land != map || cachedSeason != run.Season)
+            {
+                foreach (var g in tiles.Values)
+                    release?.Invoke(g);
+                tiles.Clear();
+                foreach (var grove in groves.Values)
+                    release?.Invoke(grove.geo);
+                groves.Clear();
+                cachedSeason = run.Season;
+            }
+            frameDt = Clip(now - time, 0, .08f);
+            state = run;
+            impact = Sat(h.hit * 2);
+            land = map;
+            time = now;
+            title = menu;
+            mobile = quest;
+            eye = menu ? V(-1.44f, 2.94f, .41f) : h.Eye + Up * (h.Alive ? 0 : -.99f);
+            dir = menu ? Dir(.035f * Sin(time * .063f), .034f) : Dir(h.yaw, h.pitch);
+            light = menu ? .51f : Sat(run.Light + Max(0, run.lightning) * 2.8f);
+            clock = run.clock;
+            fov = zoom ? (h.held == I.Glass ? 19 : h.held == I.Rifle ? 18 : 37) : 67;
+            float over = run.Wet || run.Weather == Sky.Snow ? .7f : run.Weather == Sky.Mist ? .57f : 0;
+            float gold = Sat(1 - Abs(light - .54f) * 2.18f);
+            int top = Blend(Blend(0x04061a, 0x4784ac, light), 0x7b8989, over * (.05f + .95f * light));
+            int horizon = Blend(Blend(Blend(0x111831, 0xf4eac9, light), 0xffb067, gold), 0x9da5a3, over * (.05f + .95f * light));
+            sky = RGB(top);
+            haze = RGB(horizon);
+            star = Safe(V(.397f, .194f + .44f * (menu ? 0 : Abs(Sin(clock * .0087f))), .9f));
+            fog = (quest ? 91 : 157) * (.53f + .47f * light) * (run.Weather == Sky.Mist ? .41f : run.Wet ? .69f : 1);
+            fire = V(0, -1000, 0);
+            firePower = 0;
+            foreach (var b in run.structures)
+                if (b.kind == B.Fire && b.fuel > 0 && Vector3.Distance(b.p, eye) < Vector3.Distance(fire, eye))
+                {
+                    fire = b.p + Up * .72f;
+                    firePower = 1.12f + .084f * Sin(now * 13);
+                }
+            flash = !menu && h.light ? 1 : 0;
+            beam = dir;
+            beamOrigin = eye;
+            if (!menu && h.held == I.Torch)
+            {
+                fire = eye + dir * .61f;
+                firePower = .84f;
+            }
+            if (!menu && h.flash > 0)
+            {
+                fire = eye + dir * .83f;
+                firePower = 1.32f * Sat(h.flash / .11f);
+            }
+        }
+        public void Render(Hunter h, int plan, int rot, float drawStrength, bool zoom, bool pack, Vector3? wrist = null, Matrix4x4? aimPose = null)
+        {
+            World();
+            foreach (var m in state.players)
+                if (m.online && m != h && !m.dead)
+                    Body(m);
+            if (title)
+                return;
+            if (state.Wet || state.Weather == Sky.Snow)
+                Rain();
+            if (!h.Alive)
+                return;
+            if (plan >= 0)
+            {
+                var b = state.Preview(h, land, (B)plan, rot, out string error);
+                Put(part(b.kind, false), b.p, b.rot * PI / 2, 1, error == "" ? 6 : 7);
+            }
+            float hit = Sat(h.actionTime / .4f), load = Sin(Sat(h.reload / 1.5f) * PI);
+            var head = TR(eye, h.yaw, -h.pitch);
+            bool gun = h.held == I.Rifle || h.held == I.Shotgun;
+            bool bow = h.held == I.Bow;
+            bool spear = h.held == I.Spear;
+            var pos = gun ? V(.186f, -.264f, .419f) : bow ? V(-.191f + .127f * drawStrength, -.108f, .552f + drawStrength * .107f) :
+                spear ? V(.2f, -.182f, .42f) : V(.295f, -.268f, .498f);
+            float recoil = Sat(h.flash / .12f);
+            pos.Y += Sin(h.walk * 3.3f) * .008f + .004f * Sin(time * 2.1f) - load * .127f;
+            pos.X += Cos(h.walk * 1.65f) * .008f;
+            float arc = Catalog.Melee(h.held) ? Sin(hit * PI) : 0;
+            if (spear)
+                pos.Z += .39f * arc;
+            else
+                pos.X -= arc * .214f;
+            if (gun)
+                pos.Z -= recoil * .086f;
+            float pitch = gun ? -recoil * .119f : bow ? 0 : spear ? -.08f : Catalog.Melee(h.held) || h.held == I.Torch ? .31f + arc * .94f : 0;
+            var mat = TR(pos, gun || spear ? -.126f : bow ? .074f : -.25f, pitch, bow ? -.17f : -.045f - load * .94f + .2f * arc) * head;
+            bool dominantLeft = h.vr ? leftHand : bow;
+            if (h.vr)
+            {
+                mat = aimPose ?? TR(h.p + h.hand, h.yaw, -h.pitch);
+                mat.Translation = h.p + h.hand;
+                if (gun)
+                    mat = TR(V(0, 0, -recoil * .021f), 0, -recoil * .036f) * mat;
+                Body(h, true);
+                if (pack)
+                    Draw(Get("pack", Art.Pack), TR(h.p + h.off, h.yaw, .13f));
+            }
+            if (zoom && !h.vr && h.held != I.Shotgun)
+                return;
+            if (!h.vr && zoom)
+                mat = TR(V(0, -.123f, .41f - recoil * .052f), 0, -recoil * .1f) * head;
+            bool free = h.climbing || h.held == I.None || h.vr && pack;
+            if (!free)
+            {
+                Draw(tool(h.held), mat);
+                if (blur && prior == h.held && frameDt < .07f)
+                {
+                    float travel = Vector3.DistanceSquared(mat.Translation, lastPose.Translation);
+                    if ((travel > .0011f || Abs(mat.M21 - lastPose.M21) > .13f) && travel < .09f)
+                    {
+                        for (int t = 1; t <= 3; t++)
+                            Draw(tool(h.held), Matrix4x4.Lerp(mat, lastPose, t * .155f), 9);
+                    }
+                }
+                prior = h.held;
+                lastPose = mat;
+            }
+            var gripLocal = gun ? V(.015f, -.037f, -.012f) : bow ? V(-.014f, -.041f, 0) : h.held == I.Glass ? V(.079f, -.01f, 0) : V(.012f, -.01f, 0);
+            float side = dominantLeft ? -1 : 1;
+            var grip = TR(gripLocal, 0, gun ? .125f : spear ? 0 : -.45f, side * (gun ? .69f : 1.28f)) * mat;
+            if (!free || h.vr)
+                Draw(Glove(dominantLeft, h.vr ? .35f + .65f * squeeze : 1, h.vr ? h.fingers : 0), grip);
+            var nock = Vector3.Transform(V(.021f, .022f, -.278f - (h.vr ? .374f : .254f) * drawStrength), mat);
+            var aux = TR(gun ? V(-.017f, -.017f + load * .08f, .347f - load * .24f) : spear ? V(-.012f, -.026f, .32f) : V(-.07f, -.01f, 0), 0, 0, -1.68f) * mat;
+            if (bow)
+                aux = TR(nock + V(.034f, -.013f, -.022f), h.yaw, -h.pitch, -1.21f);
+            if (h.vr)
+            {
+                aux = supportPose ?? TR(h.p + h.off, h.yaw, -h.pitch);
+                aux.Translation = h.p + h.off;
+                if (drawStrength > .01f)
+                    nock = aux.Translation;
+            }
+            bool twoHands = gun || bow || spear || h.held == I.Glass;
+            if (twoHands && !free || h.vr)
+                Draw(Glove(!dominantLeft, h.vr ? auxSqueeze : .82f, h.vr ? h.support : 0), aux);
+            if (bow && !free)
+            {
+                for (int sign = -1; sign <= 1; sign += 2)
+                    Rod(Vector3.Transform(V(0, sign * .816f, -.278f), mat), nock, .0034f, Art.Bone);
+                if (h.bag[I.Arrow] > 0)
+                {
+                    var axis = Safe(Vector3.Transform(V(.022f, .022f, .08f), mat) - nock);
+                    var arrow = nock + axis * .827f;
+                    Rod(nock, arrow, .007f, Art.Honey);
+                    Rod(arrow - axis * .048f, arrow, .014f, Art.Iron);
+                    Rod(nock + axis * .045f, nock + axis * .117f, .012f, Art.Rust);
+                }
+            }
+            if (gun && !free)
+                Muzzle(mat, h);
+            if (!h.vr && !free)
+            {
+                Rod(Vector3.Transform(V(.33f * side, -.36f, .14f), head), grip.Translation, .069f, Art.Pine);
+                if (twoHands)
+                    Rod(Vector3.Transform(V(-.32f * side, -.402f, .12f), head), aux.Translation, .065f, Art.Pine);
+            }
+        }
+        void Muzzle(Matrix4x4 mat, Hunter h)
+        {
+            var p = Vector3.Transform(V(0, .081f, .965f), mat);
+            if (h.flash > 0)
+            {
+                float a = h.flash / .12f;
+                Blob(p, 0xffb343, .089f * a, .104f * a, .146f * a, 5);
+                Blob(p, 0xffeb9d, .038f, .043f, .197f, 5);
+            }
+            if (h.actionTime > 0 && h.actionTime < .36f)
+            {
+                float age = .4f - h.actionTime;
+                for (int i = 0; i < 4; i++)
+                {
+                    float size = (.023f + age * .069f) * Sat(h.actionTime * 12);
+                    Blob(p + V(Sin(i + age * 6) * age * .134f, age * (.45f + i * .21f), age * .22f), i % 2 == 0 ? 0x8d8c82 : 0xb2aea3, size, size * 1.38f, size, 4);
+                }
+            }
+        }
+        void Rain()
+        {
+            bool snow = state.Weather == Sky.Snow;
+            for (int j = 0; j < (mobile ? 46 : 142); j++)
+            {
+                var p = eye + V((Rand(j, 8, 45) - .5f) * 16, 4.9f - (Rand(j, 12, 5) * 10 + time * (snow ? 1.72f : 14)) % 10, (Rand(11, j, 5) - .5f) * 16);
+                if (snow)
+                    Blob(p, 0xeae7df, .021f, .025f, .021f);
+                else
+                    Rod(p, p + V(.063f, .41f, .041f), .008f, 0x9caeb4);
+            }
+        }
+        void Rod(Vector3 a, Vector3 b, float radius, int color)
+        {
+            var d = b - a;
+            float len = d.Length();
+            if (len < .0001f)
+                return;
+            Draw(Get("rod" + color, () => { var g = new Geo(); g.Tube(Vector3.Zero, Vector3.UnitZ, 1, .87f, color, 7); return g; }),
+                Matrix4x4.CreateScale(radius, radius, len) * TR(a, Angle(d), -Asin(Clip(d.Y / len, -1, 1))));
+        }
+        void Body(Hunter m, bool self = false)
+        {
+            int jacket = m.id % 2 == 0 ? Art.Pine : Art.Rust;
+            var origin = m.p + (m.vr ? V(m.eye.X, 0, m.eye.Z) : Vector3.Zero);
+            var frame = TR(origin, m.yaw, m.Alive ? 0 : 1.38f);
+            Vector3 At(float x, float y, float z) => Vector3.Transform(V(x, y, z), frame);
+            float tall = m.vr ? Clip(m.eye.Y, 1.06f, 2.04f) : 1.66f - m.lift;
+            var shoulder = At(0, tall - .28f, -.056f);
+            if (!self)
+            {
+                Blob(At(0, tall - .045f, 0), 0xab7b54, .154f, .189f, .161f);
+                Blob(At(0, tall + .081f, 0), Art.Pine, .171f, .122f, .18f);
+                Blob(At(0, tall + .047f, .173f), Art.Pine, .172f, .024f, .111f);
+                Draw(Get("pack", Art.Pack), TR(At(0, tall - .401f, -.242f), m.yaw));
+            }
+            Rod(At(0, tall - .79f, -.09f), shoulder, .219f, jacket);
+            for (int j = -1; j <= 1; j += 2)
+            {
+                float swing = m.vr ? 0 : Sin(m.walk * 2.78f) * j * (m.moving ? .99f : .1f);
+                var hip = At(j * .104f, tall - .774f, -.057f);
+                var foot = At(.14f * j, .097f, swing * .243f);
+                if (!m.vr)
+                    foot.Y = Max(foot.Y - .062f, land.Y(foot.X, foot.Z) + .062f) + Max(0, Cos(m.walk * 2.78f) * j) * .082f;
+                if (m.vr)
+                    foot = Foot(m.id * 2 + (j == 1 ? 1 : 0), foot, m);
+                var knee = Bend(hip, foot, Dir(m.yaw), .47f, .455f);
+                Rod(hip, knee, .111f, 0x3a4141);
+                Rod(knee, foot, .091f, 0x404541);
+                Draw(Get("boot", () => { var g = new Geo(); g.Box(Vector3.Zero, .146f, .148f, .312f, Art.Ink); return g; }), TR(foot, m.yaw));
+                var hand = m.vr ? m.p + ((j == 1) ^ m.left ? m.hand : m.off) : At(j * .25f, tall - .75f, .24f - .19f * swing);
+                var top = At(j * .222f, tall - .268f, 0);
+                var elbow = Bend(top, hand, At(.45f * j, -1, -.67f) - origin, .343f, .314f);
+                if (self)
+                {
+                    int slot = j == 1 ? 6 : 0;
+                    joints[slot] = top;
+                    joints[slot + 1] = elbow;
+                    joints[slot + 2] = hand;
+                    joints[slot + 3] = hip;
+                    joints[slot + 4] = knee;
+                    joints[slot + 5] = foot;
+                }
+                Rod(top, elbow, .091f, jacket);
+                Rod(elbow, hand, .068f, jacket);
+                Blob(elbow, jacket, .078f, .082f, .078f);
+                if (!self)
+                {
+                    Blob(hand, Art.Bark, .061f, .068f, .064f);
+                    if ((j == 1) ^ m.left)
+                    {
+                        var pose = TR(hand, m.vr ? m.aimYaw : m.yaw, m.vr ? -m.aimPitch : -m.pitch);
+                        Draw(tool(m.held), pose);
+                        if (Catalog.Gun(m.held))
+                            Muzzle(pose, m);
+                    }
+                }
+            }
+        }
+    }
+}

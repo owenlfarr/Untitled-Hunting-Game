@@ -1,0 +1,544 @@
+using System;
+using System.Numerics;
+using System.Linq;
+using static Ridge.M;
+using static System.MathF;
+namespace Ridge
+{
+    public struct Print
+    {
+        public float x, y, w, h, sx, sy, sw, sh; public int color, alpha;
+    }
+    public partial class Game
+    {
+        const int Paper = 0xffefd3, Amber = 0xffae5a, Red = 0xe76c48, Ghost = 0xadb7a6, Dark = 0x101916, Sea = 0x89c7c7;
+        int group; bool friends;
+        void Quad(float x, float y, float w, float h, float sx, float sy, float sw, float sh, int c, int a = 255)
+        {
+            if (w > 0 && h > 0)
+                ui.Add(new Print { x = x, y = y, w = w, h = h, sx = sx, sy = sy, sw = sw, sh = sh, color = c, alpha = a });
+        }
+        void Rect(float x, float y, float w, float h, int c, int a = 255) => Quad(x, y, w, h, 989, 28, 3, 3, c, a);
+        void Text(string text, float x, float y, float size = 22, int c = Paper, int a = 255, bool mid = false)
+        {
+            float start = x, step = size * .484f;
+            if (mid)
+                x -= step * text.Length * .5f;
+            foreach (char ch in text)
+            {
+                if (ch == '\n')
+                {
+                    y += size * 1.08f;
+                    x = start;
+                    continue;
+                }
+                int j = ch - 32;
+                if (j > 0 && j < 96)
+                    Quad(x - size * .106f, y, size * .6667f, size, (j % 16) * 32, (j / 16) * 48, 32, 48, c, a);
+                x += step;
+            }
+        }
+        bool Hover(float x, float y, float w, float h) => k.mx >= x && k.mx < x + w && k.my >= y && k.my < y + h;
+        bool Button(string text, float x, float y, float w, float h = 44, bool active = false, float font = 22)
+        {
+            bool over = Hover(x, y, w, h);
+            Rect(x, y, w, h, over ? Amber : active ? 0x694329 : 0x26332e, over ? 255 : 225);
+            if (active && !over)
+                Rect(x, y, 4, h, Amber);
+            Text(text, x + 16, y + (h - font) * .49f, font, over ? Dark : active ? Amber : Paper);
+            return over && k.click;
+        }
+        void Panel(string heading)
+        {
+            Rect(0, 0, 1280, 720, 0x08110e, 139);
+            Rect(173, 53, 934, 614, Dark, 246);
+            Text(heading, 211, 83, 37, Paper);
+            Rect(212, 138, 854, 2, 0x556057);
+            if (Button("BACK", 947, 80, 118, 42, false, 21))
+            {
+                if (page == Page.Guide || page == Page.Options || page == Page.Records)
+                {
+                    page = backPage;
+                    Codec.Save(config, settings);
+                }
+                else
+                    page = Live ? Page.Play : Page.Title;
+            }
+        }
+        void Open(Page p)
+        {
+            backPage = page;
+            page = p;
+        }
+        void Layout()
+        {
+            switch (page)
+            {
+                case Page.Title:
+                    Title();
+                    break;
+                case Page.Map:
+                    MapScreen();
+                    break;
+                case Page.Confirm:
+                    Panel("Start a new run?");
+                    Text("This will replace the expedition saved on this device.", 214, 210, 23);
+                    if (Button("KEEP SAVE", 212, 359, 288, 54, true))
+                        page = Page.Title;
+                    if (Button("REPLACE AND START", 537, 359, 342, 54))
+                        Start(replaceAsHost);
+                    break;
+                case Page.Play:
+                    if (Live)
+                        DrawHud();
+                    break;
+                case Page.Pause:
+                    Pause();
+                    break;
+                case Page.Join:
+                    Connect();
+                    break;
+                case Page.Wait:
+                    Panel("Contacting host ...");
+                    if (page != Page.Wait)
+                        Leave();
+                    break;
+                case Page.Records:
+                    Records();
+                    break;
+                case Page.Options:
+                    Options();
+                    break;
+                case Page.Guide:
+                    Guide();
+                    break;
+                case Page.End:
+                    Results();
+                    break;
+                default:
+                    if (Live)
+                        Inventory();
+                    break;
+            }
+            if (vr && page != Page.Play)
+            {
+                Rect(k.mx - 5, k.my - 5, 10, 10, Amber);
+                Rect(k.mx - 2, k.my - 2, 4, 4, Paper);
+            }
+        }
+        void Title()
+        {
+            Quad(0, 0, 874, 720, 1, 710, 957, 8, 0x060f0d, 248);
+            Quad(72, 49, 46, 39, 0, 756, 259, 209, Amber);
+            Text("APPALACHIAN  /  SURVIVAL HORROR", 129, 59, 19, Paper);
+            Quad(67, 110, 355, 106, 0, 320, 600, 181, Paper);
+            Quad(67, 216, 355, 106, 0, 503, 600, 181, 0xef7943);
+            string[] list = session.CanResume ? new[] { "Continue", "New solo run", "Host co-op", "Join co-op", "Records", "Options", "Field guide" } : new[] { "New solo run", "Host co-op", "Join co-op", "Records", "Options", "Field guide" };
+            float y = 350;
+            for (int i = 0; i < list.Length; i++, y += 42)
+            {
+                bool over = Hover(62, y, 350, 41);
+                bool act = over && k.click || k.accept && i == 0;
+                if (over)
+                {
+                    Rect(66, y + 1, 335, 40, Amber, 244);
+                    Text(">", 369, y + 6, 25, Dark);
+                }
+                else if (i == 0)
+                    Rect(67, y + 6, 4, 29, Amber);
+                Text(list[i].ToUpperInvariant(), 85, y + 7, 24, over ? Dark : i == 0 ? Amber : Paper);
+                if (act)
+                    switch (list[i])
+                    {
+                        case "Continue":
+                            Start(false, true);
+                            break;
+                        case "New solo run":
+                            replaceAsHost = false;
+                            if (session.CanResume)
+                                page = Page.Confirm;
+                            else
+                                Start(false);
+                            break;
+                        case "Host co-op":
+                            page = Page.Join;
+                            field = 0;
+                            status = "Set your call sign, then host a run";
+                            break;
+                        case "Join co-op":
+                            page = Page.Join;
+                            field = 1;
+                            status = "";
+                            break;
+                        case "Records":
+                            Open(Page.Records);
+                            break;
+                        case "Options":
+                            Open(Page.Options);
+                            break;
+                        case "Field guide":
+                            Open(Page.Guide);
+                            break;
+                    }
+            }
+            if (Button("QUIT", 1130, 643, 104, 42, false, 20))
+                exit = true;
+            if (status != "")
+            {
+                Rect(45, 666, 1000, 37, Dark, 220);
+                Text(status, 64, 673, 19, Amber);
+            }
+        }
+        void Scope()
+        {
+            // Scan-line lens mask, etched duplex crosshair and range dots.
+            const int r = 303;
+            for (int y = -360; y < 360; y += 3)
+            {
+                float dx = Sqrt(Max(0, r * r - y * y));
+                Rect(0, 360 + y, 640 - dx, 3, 0x050606);
+                Rect(640 + dx, 360 + y, 640 - dx, 3, 0x050606);
+                if (dx < 1)
+                    continue;
+                float inner = Sqrt(Max(0, (r - 16) * (r - 16) - y * y));
+                Rect(640 - dx, 360 + y, dx - inner, 3, 0x384341, 189);
+                Rect(640 + inner, 360 + y, dx - inner, 3, 0x252b2b, 225);
+            }
+            Rect(353, 359, 574, 2, 0x0c0d0c);
+            Rect(639, 73, 2, 574, 0x0c0d0c);
+            for (int j = -1; j <= 1; j += 2)
+            {
+                Rect(640 + (j < 0 ? -287 : 106), 357, 181, 6, 0x0c0d0c);
+                for (int q = 1; q < 6; q++)
+                {
+                    Rect(639 + 18 * j * q, 354, 2, 12, 0x0c0d0c);
+                    Rect(633, 359 + 18 * j * q, 14, 2, 0x0c0d0c);
+                }
+            }
+            Rect(637, 357, 6, 6, 0xf05234);
+            Rect(636, 467, 8, 176, 0x0d0e0d);
+            Text("4X", 705, 542, 16, 0xb2ceb8);
+        }
+        public void DrawHud()
+        {
+            var h = Self;
+            if (zoom && !vr && h.held == I.Rifle)
+                Scope();
+            float seconds = (S.Night ? 960 : 360) - S.clock;
+            string phase = S.Night ? "NIGHT " : "DAY ";
+            var sky = S.Weather.ToString().ToUpperInvariant();
+            if (h.hit > 0)
+            {
+                float alpha = Sat(h.hit * 1.8f);
+                float angle = Delta(h.yaw, h.damageYaw);
+                for (int n = 0; n < 15; n++)
+                {
+                    int shade = (int)(alpha * (156 - 10 * n));
+                    Rect(n * 7, 0, 7, 720, 0xb5351d, shade);
+                    Rect(1273 - n * 7, 0, 7, 720, 0xb5351d, shade);
+                    Rect(0, n * 5, 1280, 5, 0xb5351d, shade);
+                    Rect(0, 715 - n * 5, 1280, 5, 0xb5351d, shade);
+                    Rect(636 + Sin(angle) * (99 + n) - n * .5f, 356 - Cos(angle) * (99 + n), 8 + n, 4, 0xff492c);
+                }
+                Rect(556, 415, 168, 37, 0x260e09, 195);
+                Text("HIT   /   " + (int)h.hp + " HP", 640, 422, 23, Red, 255, true);
+            }
+            Rect(28, 24, 228, 76, Dark, 181);
+            Rect(28, 24, 4, 76, S.Night ? Sea : Amber);
+            Text(phase + S.day.ToString("00"), 46, 32, 27);
+            Text(((int)seconds / 60).ToString("00") + ":" + ((int)seconds % 60).ToString("00"), 158, 35, 21, Amber);
+            Text(new[] { "Summer", "Autumn", "Winter", "Spring" }[S.Season] + " / " + sky, 46, 67, 17, Ghost);
+            string[] compass = { "N", "NE", "E", "SE", "S", "SW", "W", "NW" };
+            int cardinal = ((int)Round(yaw * 4 / PI) % 8 + 8) % 8;
+            Rect(578, 24, 124, 33, Dark, 151);
+            Text(compass[cardinal] + "  " + (((int)(yaw * 180 / PI) % 360 + 360) % 360).ToString("000"), 640, 29, 21, Paper, 255, true);
+            if (session.Serving || session.Remote)
+            {
+                Rect(980, 24, 266, 41 + S.players.Count * 26, Dark, 191);
+                Text("PARTY    /    " + session.code, 999, 32, 19, Amber);
+                if (session.Serving && session.address != "")
+                {
+                    Rect(980, 65 + S.players.Count * 26, 266, 30, Dark, 191);
+                    Text("LAN  " + session.address, 999, 67 + S.players.Count * 26, 17, Sea);
+                }
+                int j = 0;
+                foreach (var player in S.players)
+                    Text(player.name + "  " + (!player.online ? "AWAY" : player.Alive ? ((int)player.hp) + " HP" : "DOWN"), 999, 63 + 26 * j++, 18, player.Alive ? Paper : Red);
+            }
+            string[] labels = { "HEALTH", "FOOD", "WATER", "WARMTH", "STAMINA" };
+            float[] values = { h.hp, h.food, h.water, h.warm, h.energy };
+            int[] colors = { Red, 0xe6bc70, Sea, 0xe99152, 0x9eb976 };
+            Rect(28, 539, 235, 150, Dark, 187);
+            for (int i = 0; i < 5; i++)
+            {
+                float y = 553 + i * 26;
+                Text(labels[i], 43, y, 17, values[i] < 18 ? Red : Paper);
+                Rect(124, y + 5, 121, 8, 0x495149);
+                Rect(124, y + 5, 121 * Sat(values[i] / 100), 8, colors[i]);
+            }
+            if (!h.Alive)
+            {
+                Rect(380, 286, 520, 117, Dark, 222);
+                Text(h.dead ? "SPECTATING  /  " + POV.name : "DOWNED   /   " + (int)h.down + "s", 640, 311, 27, Red, 255, true);
+                Text(h.dead ? "Survive to dawn to regroup" : "A teammate can revive you", 640, 356, 21, Paper, 255, true);
+                return;
+            }
+            string eq = Catalog.Name(h.held).ToUpperInvariant();
+            if (h.held == I.Bow)
+                eq += "   " + h.bag[I.Arrow];
+            if (h.held == I.Rifle)
+                eq += "   " + h.rounds + "/" + h.bag[I.Round];
+            if (h.held == I.Shotgun)
+                eq += "   " + h.shells + "/" + h.bag[I.Shell];
+            Rect(982, 610, 265, 79, Dark, 181);
+            Text(h.reload > 0 ? "RELOADING" : eq, 1002, 622, 22, Paper);
+            Text((h.light ? "LIGHT ON " : "LIGHT OFF ") + (int)h.cell + "%", 1002, 654, 17, Amber);
+            if (voiceDown)
+                Text("MIC ON", 1000, 581, 20, Amber);
+            if (plan < 0)
+            {
+                if (!zoom && !vr)
+                {
+                    Rect(637, 357, 6, 6, Dark);
+                    Rect(638, 358, 4, 4, Paper);
+                }
+                if (h.sheltered)
+                    Text("WARM SHELTER  +", 44, 510, 18, Sea);
+                if (!vr && !zoom)
+                {
+                    int owned = 0;
+                    for (int i = 0; i < Quick.Length; i++)
+                        if (h.bag[Quick[i]] > 0)
+                            owned++;
+                    int pos = 640 - owned * 28;
+                    for (int i = 0; i < Quick.Length; i++)
+                    {
+                        var it = Quick[i];
+                        if (h.bag[it] == 0)
+                            continue;
+                        Rect(pos, 565, 51, 50, it == h.held ? 0x895028 : Dark, 211);
+                        Icon((int)it, pos + 4, 567, 44);
+                        if (i < 8)
+                            Text((i + 1).ToString(), pos + 2, 565, 15);
+                        if (it == h.held)
+                            Rect(pos, 613, 51, 3, Amber);
+                        pos += 56;
+                    }
+                }
+                if (pull > 0)
+                    Rect(591, 379, 98 * pull, 4, Amber);
+                string hint = zoom ? null : S.Hint(h, session.Land);
+                if (hint != null)
+                {
+                    var t = (h.climbing || hint.StartsWith("Swing") ? "" : vr ? "GRIP   " : "[E]   ") + hint;
+                    float w = t.Length * 10.9f + 40;
+                    Rect(640 - w * .5f, 492, w, 44, Dark, 215);
+                    Text(t, 640, 503, 22, Paper, 255, true);
+                }
+                if (S.day == 1 && S.clock < 64)
+                {
+                    Rect(363, 634, 554, 55, Dark, 180);
+                    Text(vr ? "B   PACK     X   BUILD     Y   CRAFT" : "TAB  PACK    C  CRAFT    B  BUILD    F  LIGHT", 640, 642, 18, Paper, 255, true);
+                    Text("Campfire  3 timber + 2 stone    /    Bench  5 timber + 2 stone", 640, 664, 17, Amber, 255, true);
+                }
+            }
+            else
+            {
+                var ghost = S.Preview(h, session.Land, (B)plan, rot, out string err);
+                Rect(310, 167, 660, 105, Dark, 221);
+                Text(Catalog.Plans[plan].name + "   /   " + Catalog.Cost(S.BuildCost((B)plan, ghost.p)), 640, 179, 22, Amber, 255, true);
+                Text(err != "" ? err : "Ready to place", 640, 209, 19, err != "" ? Red : Sea, 255, true);
+                Text(vr ? "Grip + lower hand    A  Rotate    B  Exit" : "LMB  Place    R  Rotate    Esc  Exit", 640, 239, 19, Paper, 255, true);
+            }
+            if (h.notice > 0)
+                Notice(h.message);
+            if (vr && settings.comfort && Abs(k.x) + Abs(k.y) > .3f)
+            {
+                Rect(0, 0, 1280, 35, 0, 98);
+                Rect(0, 685, 1280, 35, 0, 98);
+            }
+        }
+        void Notice(string s)
+        {
+            if (string.IsNullOrEmpty(s))
+                return;
+            if (s.Contains("\n"))
+            {
+                Rect(260, 139, 760, 186, Dark, 240);
+                Text(s, 286, 164, 21, Paper);
+            }
+            else
+            {
+                float w = Min(884, s.Length * 10 + 42);
+                Rect(640 - w / 2, 111, w, 42, Dark, 199);
+                Text(s, 640, 122, 20, Amber, 255, true);
+            }
+        }
+        void Pause()
+        {
+            Panel(session.Serving || session.Remote ? "Party  /  Time continues" : "Paused");
+            if (Button("Return to woods", 211, 165, 410))
+                page = Page.Play;
+            if (Button("Field guide", 211, 224, 410))
+                Open(Page.Guide);
+            if (Button("Options", 211, 283, 410))
+                Open(Page.Options);
+            if (Button("Records", 211, 342, 410))
+                Open(Page.Records);
+            if (Button("Map", 211, 401, 410))
+                page = Page.Map;
+            if (Button(session.Remote ? "Disconnect" : "Save and leave", 211, 485, 410))
+                Leave();
+            if (!Live)
+                return;
+            Text("SEED   " + S.seed, 679, 175, 23, Amber);
+            Text("East " + (int)Self.p.X + "   North " + (int)Self.p.Z, 679, 221, 20);
+            Text("Wind   " + ((int)(S.wind * 180 / PI)) + " deg", 679, 252, 20);
+            if (session.Serving || session.Remote)
+                Text("Invite   " + session.code, 679, 303, 24, Sea);
+            Text("Dawns survived   " + (S.day - 1), 679, 386, 22);
+        }
+        void Edit(string name, ref string value, int idx, float y, int max)
+        {
+            Text(name, 213, y + 9, 20, Ghost);
+            if (Button(value + (field == idx ? "_" : ""), 425, y, 635, 43, field == idx, 21))
+                field = idx;
+            if (field == idx)
+            {
+                if (k.del && value.Length > 0)
+                    value = value.Substring(0, value.Length - 1);
+                foreach (char ch in k.typed)
+                    if (value.Length < max && (ch >= ' ' && ch < 127))
+                        value += ch;
+            }
+        }
+        void Connect()
+        {
+            Panel("Private co-op");
+            Edit("Call sign", ref settings.name, 0, 168, 15);
+            Edit("Host address", ref settings.host, 1, 224, 54);
+            Edit("Invite code", ref settings.invite, 2, 280, 12);
+            if (vr)
+                Keyboard(345);
+            else
+            {
+                Text("Use the host's local network address and six-digit code.", 213, 360, 21);
+                Text("A new run replaces the save on this device.", 213, 398, 19, Ghost);
+            }
+            if (Button("JOIN", 212, 536, 225, 51, true) || k.accept)
+                Join();
+            if (Button("HOST NEW", 457, 536, 236, 51))
+            {
+                replaceAsHost = true;
+                if (session.CanResume)
+                    page = Page.Confirm;
+                else
+                    Start(true);
+            }
+            if (session.CanResume && Button("RESUME AS HOST", 714, 536, 345, 51))
+                Start(true, true);
+            Text(status == "" ? "Up to four players   /   TCP 39481" : status, 212, 610, 19, Amber);
+        }
+        void Keyboard(float y)
+        {
+            string chars = "1234567890.QWERTYUIOPASDFGHJKLZXCVBNM-_";
+            for (int i = 0; i < chars.Length; i++)
+                if (Button("" + chars[i], 211 + i % 14 * 60, y + i / 14 * 44, 56, 40))
+                {
+                    char a = chars[i];
+                    if (field == 1 && settings.host.Length < 54)
+                        settings.host += a;
+                    if (field == 0 && settings.name.Length < 15)
+                        settings.name += a;
+                    if (field == 2 && settings.invite.Length < 12)
+                        settings.invite += a;
+                }
+            if (Button("DELETE", 893, y + 88, 156, 40))
+            {
+                string v = field == 0 ? settings.name : field == 1 ? settings.host : settings.invite;
+                if (v.Length > 0)
+                    v = v.Substring(0, v.Length - 1);
+                if (field == 0)
+                    settings.name = v;
+                if (field == 1)
+                    settings.host = v;
+                if (field == 2)
+                    settings.invite = v;
+            }
+        }
+        void Records()
+        {
+            Panel(session.Remote ? "Server records" : "Local records");
+            for (int i = 0; i < 5; i++)
+                if (Button(i == 0 ? "All" : i + "P", 212 + i * 105, 164, 95, 39, group == i, 19))
+                    group = i;
+            if (Button(friends ? "Friends only" : "All crews", 772, 164, 288, 39, friends, 19))
+                friends = !friends;
+            if (friends)
+                Edit("Friends (CSV)", ref settings.friends, 5, 219, 55);
+            var names = settings.friends.ToLowerInvariant().Split(',').Select(x => x.Trim()).ToArray();
+            int row = 0;
+            foreach (var r in session.scores)
+            {
+                if ((group != 0 && r.players.Length != group) || (friends && !r.players.Any(x => names.Contains(x.ToLowerInvariant()))))
+                    continue;
+                float y = 297 + row * 40;
+                Text((row + 1).ToString("00"), 213, y, 20, Ghost);
+                Text(string.Join("  ", r.players), 264, y, 19);
+                Text(r.days + " days", 937, y, 20, Amber);
+                if (++row == 8)
+                    break;
+            }
+            if (row == 0)
+                Text("No completed runs in this group.", 212, 313, 22, Ghost);
+        }
+        bool Toggle(string label, bool val, int x, int y) => Button(label + "   " + (val ? "ON" : "OFF"), x, y, 404, 40, val, 19) ? !val : val;
+        void Options()
+        {
+            Panel("Options");
+            var p = settings;
+            if (Button("Volume      " + (int)(p.sound * 100) + "%", 212, 168, 404, 40))
+                p.sound = p.sound >= .99f ? 0 : p.sound + .125f;
+            if (Button("Look speed  " + p.sensitivity.ToString("0.00"), 212, 219, 404, 40))
+                p.sensitivity = p.sensitivity >= 2 ? .5f : p.sensitivity + .25f;
+            p.low = Toggle("Short view distance", p.low, 212, 270);
+            p.voice = Toggle("Push to talk", p.voice, 212, 321);
+            p.mute = Toggle("Mute other voices", p.mute, 212, 372);
+            bool allow = Toggle("Let mimics replay me", p.allowEcho, 212, 423);
+            if (!allow && p.allowEcho)
+                session.ForgetVoice();
+            p.allowEcho = allow;
+            p.left = Toggle("Left hand", p.left, 652, 168);
+            p.seated = Toggle("Seated VR", p.seated, 652, 219);
+            p.smooth = Toggle("Smooth turn", p.smooth, 652, 270);
+            p.comfort = Toggle("Comfort edges", p.comfort, 652, 321);
+            if (Button("Height   " + p.height.ToString("+0.0;-0.0;0.0") + " m", 652, 372, 404, 40))
+                p.height = p.height > .39f ? -.4f : p.height + .1f;
+            p.blur = Toggle("Tool motion blur", p.blur, 652, 423);
+            Text("Voice is optional. Hold V or the off-hand trigger to talk.", 212, 496, 20);
+            Text("Mimic replay keeps recent speech in host memory until you leave\nor opt out. Use voice only with a trusted party.", 212, 541, 20, Ghost);
+        }
+        void Guide()
+        {
+            Panel("Field guide");
+            string[] pc = { "WASD  Move    Shift  Run    Ctrl  Crouch    Space  Jump", "E  Interact / revive    LMB  Attack    RMB  Aim    R  Reload", "1-8 / Wheel  Equipment    F  Light    V  Talk    Esc  Pause", "Tab  Pack    C  Craft    B  Build    R  Rotate    LMB  Place", "H  Heal    G  Eat    T  Drink    J  Repair    U  Upgrade    M  Map" };
+            string[] xr = { "Left stick moves. Right stick turns. Menu pauses or exits.", "Grip and pull to grab. Raise and swing the axe to chop.", "B  Pack    X  Build    Y  Craft    A  Light / rotate", "Use your main hand to point and press trigger to select.", "Draw with other grip. Grip by gun, slide to reload." };
+            int i = 0;
+            foreach (var line in vr ? xr : pc)
+                Text(line, 212, 165 + 34 * i++, 21);
+            Text("BEFORE DARK", 212, 361, 20, Amber);
+            Text("Build a fire for 3 timber and 2 stone. Cook or boil with it.\nPlace a workbench for 5 timber and 2 stone. Stand by it to craft.\nA bow needs 3 sticks and 3 fiber. Make arrows separately.", 212, 404, 21, Paper);
+            Text("AT NIGHT", 212, 503, 20, Amber);
+            Text("Keep the Watcher in sight. A roof by a lit fire restores health.\nKeep a teammate standing until dawn. A wipe ends the run.", 212, 544, 21, Paper);
+        }
+        void Results()
+        {
+            Rect(0, 0, 1280, 720, 0x0c1512, 216);
+            Text("THE RIDGE WENT QUIET", 640, 201, 48, Paper, 255, true);
+            Text((S.day - 1) + "  DAWNS SURVIVED", 640, 303, 32, Amber, 255, true);
+            Text(S.players.Count + " PLAYERS   /   SEED " + S.seed, 640, 376, 22, Ghost, 255, true);
+            if (Button("RETURN TO TITLE", 488, 474, 304, 54, true))
+                Leave();
+        }
+    }
+}

@@ -1,0 +1,684 @@
+using System;
+using System.Linq;
+using System.Net;
+using System.Net.Sockets;
+using System.IO;
+using System.IO.Compression;
+using System.Text;
+using System.Threading;
+using System.Collections.Generic;
+using System.Collections.Concurrent;
+using System.Reflection;
+using System.Numerics;
+using Newtonsoft.Json;
+using Newtonsoft.Json.Serialization;
+namespace Ridge
+{
+    public static class Codec
+    {
+        sealed class Fields : DefaultContractResolver
+        {
+            protected override IList<JsonProperty> CreateProperties(Type type, MemberSerialization how)
+            {
+                return type.GetFields(BindingFlags.Instance | BindingFlags.Public).Where(f => !f.IsStatic && !f.IsInitOnly).Select(f => base.CreateProperty(f, how)).ToList();
+            }
+        }
+        static readonly JsonSerializerSettings settings = new JsonSerializerSettings { ContractResolver = new Fields(), MaxDepth = 20, TypeNameHandling = TypeNameHandling.None, ObjectCreationHandling = ObjectCreationHandling.Replace };
+        public static string Encode<T>(T obj) => JsonConvert.SerializeObject(obj, settings);
+        public static T Decode<T>(string s) => JsonConvert.DeserializeObject<T>(s, settings);
+        public static void Save<T>(string path, T data)
+        {
+            string tmp = path + ".new";
+            File.WriteAllText(tmp, Encode(data));
+            if (File.Exists(path))
+                File.Replace(tmp, path, null);
+            else
+                File.Move(tmp, path);
+        }
+        public static byte[] Packet<T>(T obj)
+        {
+            using (var stream = new MemoryStream())
+            {
+                byte[] raw = Encoding.UTF8.GetBytes(obj is string str ? str : Encode(obj));
+                using (var zip = new DeflateStream(stream, CompressionLevel.Fastest, true))
+                    zip.Write(raw, 0, raw.Length);
+                var z = stream.ToArray();
+                var packet = new byte[z.Length + 4];
+                BitConverter.GetBytes(z.Length).CopyTo(packet, 0);
+                z.CopyTo(packet, 4);
+                return packet;
+            }
+        }
+        public static T Receive<T>(BinaryReader br, int limit)
+        {
+            int n = br.ReadInt32();
+            if (n < 1 || n > limit)
+                throw new InvalidDataException("Frame size");
+            using (var zip = new DeflateStream(new MemoryStream(br.ReadBytes(n)), CompressionMode.Decompress))
+            using (var raw = new MemoryStream())
+            {
+                var buf = new byte[4096];
+                int k;
+                while ((k = zip.Read(buf, 0, buf.Length)) > 0)
+                {
+                    if (raw.Length + k > limit * 12)
+                        throw new InvalidDataException("Frame overflow");
+                    raw.Write(buf, 0, k);
+                }
+                var json = Encoding.UTF8.GetString(raw.GetBuffer(), 0, (int)raw.Length);
+                return typeof(T) == typeof(string) ? (T)(object)json : Decode<T>(json);
+            }
+        }
+    }
+    public class Link : IDisposable
+    {
+        readonly TcpClient sock;
+        readonly BlockingCollection<byte[]> queue = new BlockingCollection<byte[]>(32);
+        public volatile bool closed;
+        byte[] newest;
+        static readonly byte[] marker = Array.Empty<byte>();
+        public void Snapshot(byte[] data)
+        {
+            if (Interlocked.Exchange(ref newest, data) == null)
+                Write(marker);
+        }
+        public Link(TcpClient c, int limit, Action<string> onError, Action<Link, string> read)
+        {
+            sock = c;
+            c.NoDelay = true;
+            c.SendTimeout = 4500;
+            c.ReceiveTimeout = 16000;
+            var str = c.GetStream();
+            Start(() =>
+            {
+                using (var reader = new BinaryReader(str))
+                    while (!closed)
+                    {
+                        var s = Codec.Receive<string>(reader, limit);
+                        if (s == null)
+                            break;
+                        read(this, s);
+                    }
+            }, onError);
+            Start(() =>
+            {
+                foreach (var queued in queue.GetConsumingEnumerable())
+                {
+                    var b = queued == marker ? Interlocked.Exchange(ref newest, null) : queued;
+                    if (b != null)
+                        str.Write(b, 0, b.Length);
+                }
+            }, onError);
+        }
+        void Start(Action job, Action<string> error)
+        {
+            new Thread(() => { try { job(); } catch (Exception e) { if (!closed) error(e.Message); } finally { Dispose(); } }) { IsBackground = true }.Start();
+        }
+        public void Write(byte[] msg)
+        {
+            if (closed)
+                return;
+            try
+            {
+                if (!queue.TryAdd(msg))
+                    Dispose();
+            }
+            catch (InvalidOperationException) { }
+        }
+        public void Dispose()
+        {
+            if (closed)
+                return;
+            closed = true;
+            queue.CompleteAdding();
+            sock.Close();
+        }
+    }
+    public class Record
+    {
+        public string[] players; public int days, seed; public long date;
+    }
+    public class Archive
+    {
+        public Run state; public Dictionary<string, int> keys = new Dictionary<string, int>(); public string code;
+    }
+    public class Speech
+    {
+        public int sender; public byte[] clip; public bool imitate, echo; public Vector3 pos;
+    }
+    public class Request
+    {
+        public int protocol; public string code, who, key; public Controls input; public Speech voice;
+    }
+    public class Frame
+    {
+        public Run run; public int id; public string fail; public Speech voice; public List<Record> board;
+    }
+    public class Session : IDisposable
+    {
+        public const int Port = 39481;
+        public Simulation sim;
+        public Run State
+        {
+            get; private set;
+        }
+        public Wilderness Land
+        {
+            get; private set;
+        }
+        public Hunter Me => State?.Find(id);
+        public int id;
+        public string code = "", error = "", address = "";
+        static string LocalAddress()
+        {
+            try
+            {
+                foreach (var ip in Dns.GetHostAddresses(Dns.GetHostName()))
+                {
+                    if (ip.AddressFamily != AddressFamily.InterNetwork || IPAddress.IsLoopback(ip))
+                        continue;
+                    var parts = ip.GetAddressBytes();
+                    if (parts[0] == 10 || parts[0] == 192 && parts[1] == 168 || parts[0] == 172 && parts[1] >= 16 && parts[1] <= 31)
+                        return ip.ToString();
+                }
+            }
+            catch (SocketException) { }
+            return "";
+        }
+        public bool Remote, Serving, ranked;
+        public bool IsGame => State != null;
+        public bool CanResume => File.Exists(path);
+        public List<Record> scores = new List<Record>();
+        public Action<Speech> audio;
+        public readonly string root;
+        public string path => Path.Combine(root, ranked ? "ranked-v2.json" : "expedition-v2.json");
+        public string boardPath => Path.Combine(root, ranked ? "standings-v2.json" : "records-v2.json");
+        public string Identity
+        {
+            get; private set;
+        }
+        public Archive save;
+        readonly ConcurrentQueue<(Link peer, Request msg)> pending = new ConcurrentQueue<(Link, Request)>();
+        readonly ConcurrentQueue<Frame> incoming = new ConcurrentQueue<Frame>();
+        readonly ConcurrentQueue<Link> connections = new ConcurrentQueue<Link>();
+        readonly Dictionary<Link, int> members = new Dictionary<Link, int>();
+        readonly Dictionary<int, Queue<byte[]>> echoes = new Dictionary<int, Queue<byte[]>>();
+        TcpListener server;
+        volatile Link client;
+        volatile bool quit;
+        float snapshot, sendIn, autosave = 12, step;
+        bool recorded;
+        int lastCue;
+        public Session(string directory, bool dedicated = false)
+        {
+            root = directory;
+            ranked = dedicated;
+            Directory.CreateDirectory(root);
+            string file = Path.Combine(root, "ranger.id");
+            if (!File.Exists(file))
+                File.WriteAllText(file, Guid.NewGuid().ToString("N"));
+            Identity = File.ReadAllText(file).Trim();
+            if (File.Exists(boardPath))
+                try
+                {
+                    scores = Codec.Decode<List<Record>>(File.ReadAllText(boardPath)) ?? new List<Record>();
+                }
+                catch { error = "Cannot read records"; }
+        }
+        public void Start(string name, bool host, bool resume, int seed = 0, string room = null)
+        {
+            if (resume)
+            {
+                save = Codec.Decode<Archive>(File.ReadAllText(path));
+                sim = new Simulation(save.state);
+                foreach (var h in sim.s.players)
+                    h.online = false;
+            }
+            else
+            {
+                sim = new Simulation(seed != 0 ? seed : new Random().Next(1, 9999999));
+                save = new Archive { state = sim.s, code = room ?? new Random().Next(100000, 999999).ToString() };
+            }
+            code = save.code;
+            State = sim.s;
+            Land = sim.land;
+            if (!ranked)
+            {
+                save.keys.TryGetValue(Identity, out id);
+                var h = sim.Join(Clean(name), id);
+                if (h == null)
+                    throw new InvalidDataException("Run unavailable");
+                save.keys[Identity] = id = h.id;
+            }
+            if (host)
+            {
+                server = new TcpListener(IPAddress.Any, Port);
+                server.Start(6);
+                Serving = true;
+                address = LocalAddress();
+                new Thread(Accept) { IsBackground = true }.Start();
+            }
+            Checkpoint();
+        }
+        public static string Clean(string name)
+        {
+            string s = new string((name ?? "").Where(c => char.IsLetterOrDigit(c) && c < 128 || c == '-' || c == '_').Take(15).ToArray());
+            return s.Length > 0 ? s : "Hiker";
+        }
+        void Accept()
+        {
+            try
+            {
+                while (!quit)
+                {
+                    var c = server.AcceptTcpClient();
+                    var link = new Link(c, 32768, _ => { }, (l, str) =>
+                    {
+                        if (pending.Count > 240)
+                        {
+                            l.Dispose();
+                            return;
+                        }
+                        var req = Codec.Decode<Request>(str);
+                        if (req != null)
+                            pending.Enqueue((l, req));
+                    });
+                    connections.Enqueue(link);
+                }
+            }
+            catch (Exception) { if (!quit) error = "Lobby stopped"; }
+        }
+        public void Connect(string address, string pin, string name)
+        {
+            Remote = true;
+            code = pin;
+            new Thread(() =>
+            {
+                try
+                {
+                    var socket = new TcpClient();
+                    var wait = socket.ConnectAsync(address, Port);
+                    if (!wait.Wait(6000) || quit)
+                    {
+                        socket.Close();
+                        if (!quit)
+                            error = "Could not reach host";
+                        return;
+                    }
+                    client = new Link(socket, 1024 * 1024, _ => { if (!quit) error = "Host disconnected"; }, (l, text) =>
+                    {
+                        if (incoming.Count > 48)
+                        {
+                            l.Dispose();
+                            error = "Connection stalled";
+                            return;
+                        }
+                        var msg = Codec.Decode<Frame>(text);
+                        if (msg != null)
+                            incoming.Enqueue(msg);
+                    });
+                    client.Write(Pack(new Request { protocol = 2, who = Clean(name), key = Identity, code = pin }));
+                }
+                catch (Exception) { error = "Cannot reach that host"; }
+            })
+            {
+                IsBackground = true
+            }.Start();
+        }
+        static byte[] Pack(object msg) => Codec.Packet(Codec.Encode(msg));
+        void Relay(Speech sp, int pid)
+        {
+            var h = State.Find(pid);
+            if (h == null || !h.Alive || sp.clip == null || sp.clip.Length < 64 || sp.clip.Length > 24000)
+                return;
+            sp.pos = h.p;
+            sp.sender = pid;
+            sp.echo = false;
+            if (sp.clip.Length % 2 != 0)
+                return;
+            if (sp.imitate)
+            {
+                if (!echoes.TryGetValue(pid, out var q))
+                {
+                    q = new Queue<byte[]>();
+                    echoes[pid] = q;
+                }
+                if (q.Count >= 3)
+                    q.Dequeue();
+                q.Enqueue(sp.clip);
+            }
+            else
+                echoes.Remove(pid);
+            Broadcast(sp);
+        }
+        void Broadcast(Speech sp)
+        {
+            if (Me != null && (sp.echo || sp.sender != id) && M.D(Me.p, sp.pos) < 28)
+                audio?.Invoke(sp);
+            var data = Pack(new Frame { voice = sp });
+            foreach (var pair in members)
+                if (pair.Value > 0 && (sp.echo || pair.Value != sp.sender) && M.D(State.Find(pair.Value).p, sp.pos) < 28)
+                    pair.Key.Write(data);
+        }
+        public void Talk(byte[] data, bool optin)
+        {
+            var sp = new Speech { clip = data, imitate = optin };
+            if (Remote)
+                client?.Write(Pack(new Request { voice = sp }));
+            else if (State != null)
+                Relay(sp, id);
+        }
+        public void ForgetVoice()
+        {
+            if (Remote)
+                client?.Write(Pack(new Request { voice = new Speech() }));
+            else
+                echoes.Remove(id);
+        }
+        void Pump()
+        {
+            while (connections.TryDequeue(out var l))
+            {
+                if (members.Count < 8)
+                    members[l] = 0;
+                else
+                    l.Dispose();
+            }
+            foreach (var k in members.Keys.Where(x => x.closed).ToArray())
+            {
+                int seat = members[k];
+                members.Remove(k);
+                if (seat > 0)
+                {
+                    State.Find(seat).online = false;
+                    actions[seat].Clear();
+                    poses[seat] = null;
+                    echoes.Remove(seat);
+                }
+            }
+            for (int j = 0; j < 80 && pending.TryDequeue(out var msg); j++)
+            {
+                var req = msg.msg;
+                var link = msg.peer;
+                if (!members.TryGetValue(link, out int slot))
+                    continue;
+                if (slot == 0)
+                {
+                    if (req.protocol != 2)
+                    {
+                        link.Write(Pack(new Frame { fail = "Everyone needs Hush Ridge 2" }));
+                        members[link] = -1;
+                        continue;
+                    }
+                    if (req.code != code || req.key == null || req.key.Length != 32 || State.ended)
+                    {
+                        link.Write(Pack(new Frame { fail = "Check invite code or session" }));
+                        members[link] = -1;
+                        continue;
+                    }
+                    save.keys.TryGetValue(req.key, out int old);
+                    var player = sim.Join(Clean(req.who), old);
+                    if (player == null)
+                    {
+                        link.Write(Pack(new Frame { fail = "Party full or already joined" }));
+                        members[link] = -1;
+                        continue;
+                    }
+                    members[link] = save.keys[req.key] = player.id;
+                    link.Write(Pack(new Frame { id = player.id, run = State, board = scores.Take(40).ToList() }));
+                }
+                else if (slot > 0)
+                {
+                    if (req.input != null && req.input.Valid())
+                        SetInput(slot, req.input);
+                    if (req.voice != null)
+                    {
+                        if (req.voice.clip == null)
+                            echoes.Remove(slot);
+                        else
+                            Relay(req.voice, slot);
+                    }
+                }
+            }
+        }
+        readonly Queue<Controls>[] actions = { null, new Queue<Controls>(), new Queue<Controls>(), new Queue<Controls>(), new Queue<Controls>() };
+        readonly Controls[] poses = new Controls[5];
+        void SetInput(int pid, Controls c)
+        {
+            poses[pid] = c;
+            if (c.action == Act.None)
+                return;
+            var queue = actions[pid];
+            // Motion can be superseded. Keep button edges with their original aim,
+            // draw and placement rotation until the next available simulation step.
+            if (queue.Count < 12 && !(c.action == Act.Attack && queue.Count > 0))
+                queue.Enqueue(c);
+        }
+        void Dispatch()
+        {
+            foreach (var player in State.players)
+            {
+                int seat = player.id;
+                if (!player.online)
+                    continue;
+                if (actions[seat].Count > 0)
+                    sim.inputs[seat] = actions[seat].Dequeue();
+                else if (poses[seat] != null)
+                    sim.inputs[seat] = poses[seat];
+            }
+        }
+        int sequence;
+        readonly (int seq, Vector3 p)[] history = new (int, Vector3)[64];
+        Simulation prediction;
+        Vector3 correction;
+        readonly Dictionary<int, (Vector3 p, float yaw, float gait, float rise)> goals = new Dictionary<int, (Vector3, float, float, float)>();
+        void ReceiveWorld(Run update)
+        {
+            Run previous = State;
+            var before = Me;
+            State = update;
+            if (Land == null || Land.seed != State.seed)
+                Land = new Wilderness(State.seed);
+            prediction = new Simulation(State, Land);
+            goals.Clear();
+            if (previous == null || State.ended)
+                return;
+            var current = Me;
+            // Compare the acknowledged input's original position rather than pulling
+            // the player back toward an old coordinate every time a packet arrives.
+            if (current != null && before != null && current.Alive && before.Alive && !current.climbing && !before.climbing)
+            {
+                var old = history[current.ack & 63];
+                Vector3 delta = current.p - before.p;
+                if (current.ack > 0 && old.seq == current.ack)
+                    delta = current.p - old.p;
+                if (delta.LengthSquared() < 2.25f && Vector3.DistanceSquared(current.p, before.p) < 6.25f)
+                {
+                    correction = delta;
+                    current.p = before.p;
+                    current.walk = before.walk;
+                    current.lift = before.lift;
+                }
+                else
+                    correction = Vector3.Zero;
+            }
+            else
+                correction = Vector3.Zero;
+            foreach (var h in State.players)
+            {
+                if (h.id == id)
+                    continue;
+                var last = previous.Find(h.id);
+                if (last == null || Vector3.DistanceSquared(h.p, last.p) > 9)
+                    continue;
+                goals[-h.id] = (h.p, h.yaw, h.walk, 0);
+                h.p = last.p;
+                h.yaw = last.yaw;
+                h.walk = last.walk;
+            }
+            foreach (var a in State.animals)
+            {
+                var last = previous.animals.Find(b => b.id == a.id);
+                if (last == null || Vector3.DistanceSquared(a.p, last.p) > 16)
+                    continue;
+                goals[a.id] = (a.p, a.yaw, a.gait, a.raise);
+                a.p = last.p;
+                a.yaw = last.yaw;
+                a.gait = last.gait;
+                a.raise = last.raise;
+            }
+        }
+        void Predict(Controls c, float dt)
+        {
+            if (State.ended)
+                return;
+            float blend = 1 - MathF.Exp(-dt * 19);
+            foreach (var a in State.animals)
+                if (goals.TryGetValue(a.id, out var goal))
+                {
+                    a.p = Vector3.Lerp(a.p, goal.p, blend);
+                    a.yaw += M.Delta(a.yaw, goal.yaw) * blend;
+                    a.gait = M.Mix(a.gait, goal.gait, blend);
+                    a.raise = M.Mix(a.raise, goal.rise, blend);
+                }
+            foreach (var h in State.players)
+                if (goals.TryGetValue(-h.id, out var target))
+                {
+                    h.p = Vector3.Lerp(h.p, target.p, blend);
+                    h.yaw += M.Delta(h.yaw, target.yaw) * blend;
+                    h.walk = M.Mix(h.walk, target.gait, blend);
+                }
+            var me = Me;
+            if (!me.Alive || me.climbing || !c.Valid())
+                return;
+            var shift = correction * (1 - MathF.Exp(-dt * 9));
+            me.p += shift;
+            correction -= shift;
+            // Apply the same correction to outstanding positions to prevent oscillation.
+            for (int n = 0; n < history.Length; n++)
+                if (history[n].seq >= me.ack)
+                    history[n].p += shift;
+            if (c.action == Act.Jump && me.fall == 0 && me.energy >= 9)
+                me.fall = 5.3f;
+            while (dt > .00001f)
+            {
+                float sub = Math.Min(.025f, dt);
+                dt -= sub;
+                me.walk += prediction.Locomotion(me, c, sub, false, out _);
+            }
+        }
+        public void Update(float dt, Controls c, bool pause = false)
+        {
+            if (Remote)
+            {
+                Run latest = null;
+                while (incoming.TryDequeue(out var f))
+                {
+                    if (f.fail != null)
+                    {
+                        error = f.fail;
+                        continue;
+                    }
+                    if (f.id != 0)
+                        id = f.id;
+                    if (f.run != null)
+                    {
+                        latest = f.run;
+                    }
+                    if (f.board != null)
+                        scores = f.board;
+                    if (f.voice != null)
+                        audio?.Invoke(f.voice);
+                }
+                if (latest != null)
+                    ReceiveWorld(latest);
+                if (Me != null && c != null)
+                {
+                    if ((sendIn -= dt) <= 0 || c.action != Act.None)
+                    {
+                        sendIn = .030f;
+                        c.seq = ++sequence;
+                        history[sequence & 63] = (sequence, Me.p);
+                        client?.Write(Pack(new Request { input = c }));
+                    }
+                    Predict(c, Math.Min(.1f, dt));
+                    Me.yaw = c.yaw;
+                    Me.pitch = c.pitch;
+                    Me.hand = c.hand;
+                    Me.off = c.off;
+                    Me.eye = c.eye;
+                    Me.vr = c.vr;
+                    Me.left = c.left;
+                    Me.fingers = c.fingers;
+                    Me.support = c.support;
+                }
+                return;
+            }
+            if (State == null)
+                return;
+            if (Serving)
+                Pump();
+            if (pause && !Serving)
+                return;
+            if (c != null && id > 0 && c.Valid())
+                SetInput(id, c);
+            step += Math.Min(dt, .25f);
+            while (step >= .025f)
+            {
+                Dispatch();
+                sim.Tick(.025f);
+                step -= .025f;
+            }
+            if (State.ended && !recorded)
+            {
+                recorded = true;
+                scores.Add(new Record { seed = State.seed, days = State.day - 1, date = DateTime.UtcNow.Ticks, players = State.players.Select(p => p.name).ToArray() });
+                scores = scores.OrderByDescending(r => r.days).ThenByDescending(r => r.date).Take(500).ToList();
+                Codec.Save(boardPath, scores);
+                if (File.Exists(path))
+                    File.Delete(path);
+                snapshot = 0;
+            }
+            foreach (var cue in State.sounds)
+                if (cue.id > lastCue)
+                {
+                    lastCue = cue.id;
+                    if (cue.sound == Sfx.mimic && echoes.Count > 0)
+                    {
+                        var clips = echoes.Values.First();
+                        var bytes = clips.SelectMany(x => x).Take(48000).ToArray();
+                        Broadcast(new Speech { echo = true, clip = bytes, pos = cue.p });
+                    }
+                }
+            if (Serving && (snapshot -= dt) <= 0 && members.Count != 0)
+            {
+                snapshot = .05f;
+                var packet = Pack(new Frame { run = State, board = State.ended ? scores.Take(40).ToList() : null });
+                foreach (var e in members)
+                    if (e.Value > 0)
+                        e.Key.Snapshot(packet);
+            }
+            if ((autosave -= dt) <= 0)
+            {
+                Checkpoint();
+                autosave = 30;
+            }
+        }
+        public void Checkpoint()
+        {
+            if (sim != null && !State.ended)
+                Codec.Save(path, save);
+        }
+        public void Dispose()
+        {
+            quit = true;
+            client?.Dispose();
+            server?.Stop();
+            foreach (var l in members.Keys)
+                l.Dispose();
+            echoes.Clear();
+            if (sim != null)
+                Checkpoint();
+        }
+    }
+}

@@ -1,0 +1,47 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!129 &1
+PlayerSettings:
+  m_ObjectHideFlags: 0
+  serializedVersion: 27
+  productGUID: 27fabc89d99f4f4ab123a9cfa2545af9
+  companyName: North Fork
+  productName: Hush Ridge
+  bundleVersion: 0.2.0
+  defaultScreenWidth: 1600
+  defaultScreenHeight: 900
+  runInBackground: 1
+  resizableWindow: 1
+  usePlayerLog: 1
+  fullscreenMode: 3
+  colorSpace: 0
+  m_ActiveColorSpace: 0
+  activeInputHandler: 2
+  applicationIdentifier:
+    Standalone: com.northfork.hushridge
+    Android: com.northfork.hushridge
+  overrideDefaultApplicationIdentifier: 1
+  AndroidMinSdkVersion: 29
+  AndroidTargetSdkVersion: 0
+  AndroidTargetArchitectures: 2
+  AndroidBundleVersionCode: 2
+  AndroidPreferredInstallLocation: 1
+  ForceInternetPermission: 1
+  scriptingBackend:
+    Standalone: 0
+    Android: 1
+  androidStartInFullscreen: 1
+  androidRenderOutsideSafeArea: 1
+  androidUseCustomKeystore: 0
+  useCustomBaseGradleTemplate: 0
+  useCustomMainManifest: 0
+  useCustomLauncherManifest: 0
+  useCustomMainGradleTemplate: 0
+  useCustomGradlePropertiesTemplate: 0
+  useCustomGradleSettingsTemplate: 0
+  enableFrameTimingStats: 0
+  virtualRealitySplashScreen: {fileID: 0}
+  stripEngineCode: 0
+  managedStrippingLevel:
+    Android: 1
+    Standalone: 1

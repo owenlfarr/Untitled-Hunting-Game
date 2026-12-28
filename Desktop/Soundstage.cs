@@ -1,0 +1,188 @@
+using System;
+using System.IO;
+using System.Numerics;
+using System.Collections.Generic;
+using System.Runtime.InteropServices;
+using Raylib_cs;
+using static Raylib_cs.Raylib;
+namespace Ridge
+{
+    public sealed class Soundstage : IDisposable
+    {
+        readonly Game game;
+        readonly Dictionary<string, Sound> sounds = new Dictionary<string, Sound>();
+        readonly List<Sound> talking = new List<Sound>();
+        bool active; Mic input;
+        public Soundstage(Game g, bool silent)
+        {
+            game = g;
+            if (silent)
+                return;
+            InitAudioDevice();
+            active = IsAudioDeviceReady();
+            if (!active)
+                return;
+            foreach (string path in Directory.GetFiles(".", "*.wav"))
+                sounds[Path.GetFileNameWithoutExtension(path)] = LoadSound(path);
+            game.speech = Voice;
+        }
+        void Voice(Speech clip)
+        {
+            if (!active || clip.clip == null || clip.clip.Length < 12)
+                return;
+            using var ms = new MemoryStream();
+            using var writer = new BinaryWriter(ms);
+            int n = clip.clip.Length;
+            writer.Write(0x46464952);
+            writer.Write(n + 36);
+            writer.Write(0x45564157);
+            writer.Write(0x20746d66);
+            writer.Write(16);
+            writer.Write((short)1);
+            writer.Write((short)1);
+            writer.Write(12000);
+            writer.Write(24000);
+            writer.Write((short)2);
+            writer.Write((short)16);
+            writer.Write(0x61746164);
+            writer.Write(n);
+            writer.Write(clip.clip);
+            Wave w = LoadWaveFromMemory(".wav", ms.ToArray());
+            Sound s = LoadSoundFromWave(w);
+            UnloadWave(w);
+            talking.Add(s);
+            Emit(s, clip.pos, clip.echo ? .81f : 1, 1);
+        }
+        void Emit(Sound s, Vector3 pos, float speed, float vol)
+        {
+            Vector3 d = pos - game.view.eye;
+            var right = M.Safe(Vector3.Cross(Vector3.UnitY, game.view.dir));
+            float side = Vector3.Dot(right, M.Safe(d));
+            SetSoundVolume(s, vol * M.Sat(1 - d.Length() / 49f) / (1 + d.Length() * .052f));
+            SetSoundPan(s, .5f - .45f * side);
+            SetSoundPitch(s, speed);
+            PlaySound(s);
+        }
+        void Loop(string name, float amount)
+        {
+            if (!sounds.TryGetValue(name, out var s))
+                return;
+            SetSoundVolume(s, M.Sat(amount));
+            if (!IsSoundPlaying(s))
+                PlaySound(s);
+        }
+        public void Update()
+        {
+            if (!active)
+                return;
+            var v = game.view;
+            SetMasterVolume(game.settings.sound);
+            float volume = game.Live && game.S.silence > 0 ? .035f : .77f;
+            Loop("grove", v.light * volume);
+            Loop("hollow", (1 - v.light) * volume);
+            Loop("rain", game.Live && game.S.Wet ? .64f : 0);
+            Loop("fire", v.firePower > 0 ? .58f * M.Sat(1 - Vector3.Distance(v.fire, v.eye) / 9) : 0);
+            Loop("water", game.Live ? .41f * M.Sat(1 - Math.Abs(game.session.Land.Shore(v.eye.X, v.eye.Z)) / 10) : 0);
+            if (game.Live)
+                foreach (var c in game.S.sounds)
+                    if (c.id > game.lastSound)
+                    {
+                        game.lastSound = c.id;
+                        if (sounds.TryGetValue(c.sound.ToString(), out var s))
+                            Emit(s, c.p, .91f + M.Rand(c.id, 7, 11) * .18f, c.sound == Sfx.step ? .42f : .84f);
+                    }
+            for (int i = talking.Count - 1; i >= 0; i--)
+                if (!IsSoundPlaying(talking[i]))
+                {
+                    UnloadSound(talking[i]);
+                    talking.RemoveAt(i);
+                }
+            if (OperatingSystem.IsWindows() && game.voiceDown && (game.session.Remote || game.session.Serving))
+            {
+                input ??= new Mic();
+                input.Read(bytes => game.session.Talk(bytes, game.settings.allowEcho));
+            }
+            else if (input != null)
+            {
+                input.Dispose();
+                input = null;
+            }
+        }
+        public void Dispose()
+        {
+            input?.Dispose();
+            if (active)
+                CloseAudioDevice();
+        }
+    }
+    // Windows push-to-talk capture. Audio is polled and packetized in memory only.
+    sealed class Mic : IDisposable
+    {
+        [StructLayout(LayoutKind.Sequential, Pack = 2)]
+        struct Format
+        {
+            public ushort tag, channels; public uint rate, bytes; public ushort align, bits, extra;
+        }
+        [StructLayout(LayoutKind.Sequential)]
+        struct Header
+        {
+            public IntPtr data; public uint length, recorded; public UIntPtr user; public uint flags, loops; public IntPtr next; public UIntPtr reserved;
+        }
+        [DllImport("winmm.dll")] static extern uint waveInOpen(out IntPtr h, uint device, ref Format format, IntPtr callback, IntPtr instance, uint flags);
+        [DllImport("winmm.dll")] static extern uint waveInPrepareHeader(IntPtr h, IntPtr hdr, uint n);
+        [DllImport("winmm.dll")] static extern uint waveInUnprepareHeader(IntPtr h, IntPtr hdr, uint n);
+        [DllImport("winmm.dll")] static extern uint waveInAddBuffer(IntPtr h, IntPtr hdr, uint n);
+        [DllImport("winmm.dll")] static extern uint waveInStart(IntPtr h);
+        [DllImport("winmm.dll")] static extern uint waveInReset(IntPtr h);
+        [DllImport("winmm.dll")] static extern uint waveInClose(IntPtr h);
+        IntPtr h; readonly IntPtr[] headers = new IntPtr[4]; readonly uint size = (uint)Marshal.SizeOf<Header>(); int j;
+        public Mic()
+        {
+            var f = new Format { tag = 1, channels = 1, rate = 12000, bytes = 24000, align = 2, bits = 16 };
+            if (waveInOpen(out h, uint.MaxValue, ref f, IntPtr.Zero, IntPtr.Zero, 0) != 0)
+            {
+                h = IntPtr.Zero;
+                return;
+            }
+            for (int i = 0; i < headers.Length; i++)
+            {
+                var p = headers[i] = Marshal.AllocHGlobal((int)size);
+                Marshal.StructureToPtr(new Header { data = Marshal.AllocHGlobal(2400), length = 2400 }, p, false);
+                waveInPrepareHeader(h, p, size);
+                waveInAddBuffer(h, p, size);
+            }
+            waveInStart(h);
+        }
+        public void Read(Action<byte[]> onFrame)
+        {
+            if (h == IntPtr.Zero)
+                return;
+            var p = headers[j];
+            var hdr = Marshal.PtrToStructure<Header>(p);
+            if ((hdr.flags & 1) == 0)
+                return;
+            if (hdr.recorded > 0)
+            {
+                byte[] data = new byte[hdr.recorded];
+                Marshal.Copy(hdr.data, data, 0, data.Length);
+                onFrame(data);
+            }
+            waveInAddBuffer(h, p, size);
+            j = (j + 1) % headers.Length;
+        }
+        public void Dispose()
+        {
+            if (h == IntPtr.Zero)
+                return;
+            waveInReset(h);
+            foreach (var p in headers)
+            {
+                waveInUnprepareHeader(h, p, size);
+                Marshal.FreeHGlobal(Marshal.PtrToStructure<Header>(p).data);
+                Marshal.FreeHGlobal(p);
+            }
+            waveInClose(h);
+            h = IntPtr.Zero;
+        }
+    }
+}

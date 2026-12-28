@@ -1,0 +1,104 @@
+Shader "HushRidge/Timberline" {
+Properties { [Enum(UnityEngine.Rendering.BlendMode)] _Src("Src", Float) = 5
+[Enum(UnityEngine.Rendering.BlendMode)] _Dst("Dst", Float) = 10
+_ZWrite("Depth", Float) = 1 }
+SubShader {
+  Tags { "RenderType"="Opaque" }
+  Pass {
+    Cull Off ZWrite [_ZWrite] Blend [_Src] [_Dst]
+    CGPROGRAM
+    #pragma vertex vert
+    #pragma fragment frag
+    #pragma multi_compile_instancing
+    #pragma target 3.5
+    #include "UnityCG.cginc"
+    struct INP { float4 vertex:POSITION; float3 normal:NORMAL; float4 color:COLOR; UNITY_VERTEX_INPUT_INSTANCE_ID };
+    struct Vary { float4 pos:SV_POSITION; float3 wp:TEXCOORD0; float3 no:TEXCOORD1; float3 col:COLOR; UNITY_VERTEX_OUTPUT_STEREO };
+    Vary vert(INP v){
+        Vary o;
+        UNITY_SETUP_INSTANCE_ID(v);
+        UNITY_INITIALIZE_OUTPUT(Vary,o);
+        UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(o);
+        o.pos=UnityObjectToClipPos(v.vertex);
+        o.wp=mul(unity_ObjectToWorld,v.vertex).xyz;
+        o.no=UnityObjectToWorldNormal(v.normal);
+        o.col=v.color.rgb;
+        return o;
+    }
+float3 uEye,uMist,uSky,uSun,uBeam,uOrigin;
+float4 uParams,uFire;
+float uMode;
+float noiseCell(float3 p) {
+    p = frac(p * 0.1031);
+    p += dot(p,p.yzx + 33.33);
+    return frac((p.x+p.y)*p.z);
+}
+float3 shade(float3 w,float3 N,float3 base){
+    float3 v=w-uEye;
+    float d=length(v); v/=max(d,.00001);
+    float f=uParams.x,t=uParams.y,reach=uParams.z,heavy=uParams.w;
+    float sunset=clamp(1.0-abs(f-.52)*2.24,0.0,1.0);
+    float3 horizon=uMist;
+    float disc=distance(v,uSun);
+    if(uMode==1){
+        float3 bg=lerp(horizon,uSky,smoothstep(.015,.84,v.y));
+        float night=1.-smoothstep(.02,.53,f);
+        float band=abs(dot(v,normalize(float3(.55,.64,-.38)))+.045*sin(v.x*23.));
+        float grain=noiseCell(floor(v*150.));
+        float dust=exp(-band*7.4)*smoothstep(.02,.4,v.y);
+        bg+=night*dust*float3(.19,.16,.34)*(.28+.58*grain+.12*sin(v.y*47.));
+        float3 cell=floor(v*380.0);
+        float stars=step(.9974-dust*.009,noiseCell(cell));
+        float sparks=step(.9992,noiseCell(floor(v*155.)));
+        bg+=night*smoothstep(.025,.24,v.y)*(stars*float3(.78,.86,1.)+sparks*float3(1.,.82,.61))*(.75+.25*sin(t*1.93+cell.z));
+        float3 sun=lerp(float3(.78,.89,1.),float3(1.,.91,.66),smoothstep(.0,.43,f));
+        bg+=sun*(.16*exp(-disc*5.)+.33*exp(-disc*17.));
+        float moon=1.-smoothstep(.054,.058,disc);
+        float maria=noiseCell(floor(v*139.))*.14+noiseCell(floor(v*62.))*.16;
+        bg=lerp(bg,sun*(1.2-maria*night),moon);
+        float3 q=v/max(.13,v.y+.08);
+        float c=sin(q.x*3.6+t*.027)+sin(q.z*6.+t*.039+sin(q.x*6.))+sin(q.z*9.7-q.x*4.+t*.042)*.48+.15*grain;
+        float veil=(smoothstep(.45,1.51,c)*.55+step(1.43,c)*.26)*smoothstep(.02,.21,v.y);
+        float3 cloud=lerp(float3(.045,.058,.098),lerp(float3(1.,.96,.85),float3(1.,.56,.31),sunset),f);
+        return lerp(bg,cloud,veil);
+    }
+    if(uMode==3)return lerp(base*float3(.46,.61,.77)*(.12+.89*f),horizon,clamp((d-122.)/189.,.14,.93));
+    if(uMode==4&&base.r<.32)return float3(.027,.023,.019);
+    if(uMode==5)return base;
+    if(uMode==6)return float3(.28,.94,.7);
+    if(uMode==7)return float3(1.,.21,.13);
+    N=normalize(N+float3(.00001,.00001,.00001));
+    if(dot(N,v)>0.)N=-N;
+    float3 pix=floor(w*14.);
+    float tex=.81+.27*noiseCell(pix)+.14*noiseCell(floor(pix*.25));
+    float3 key=normalize(float3(.56,.79,.34));
+    float diffuse=max(0.,dot(N,key));
+    float shadeTree=smoothstep(-.74,.64,sin(w.x*1.12+w.z*.34)+sin(w.z*.87-w.x*.71)+.42*sin(w.z*4.2+w.x*7.1));
+    float3 skyLight=lerp(float3(.067,.092,.169),float3(.56,.63,.68),f);
+    float3 beam=lerp(float3(.074,.103,.173),float3(.82,.73,.49),f);
+    float3 light=skyLight*(.84+.16*N.y)+beam*(.3+.7*shadeTree)*diffuse;
+    light+=sunset*float3(.29,.095,.004)*(.4+diffuse);
+    if(uMode==2){
+        float rip=sin(w.z*12.+t*1.36+sin(w.x*.73+t*.55))+.3*noiseCell(pix);
+        base=lerp(base,horizon,.16+.21*step(.91,rip));
+    }
+    float r=length(w-uFire.xyz);
+    light+=float3(2.36,.91,.28)*uFire.w*clamp(1.-r/8.,0.,1.)/(1.+r*.2);
+    float spot=smoothstep(.867,.959,dot(normalize(w-uOrigin),uBeam));
+    light+=float3(1.58,1.42,1.09)*spot*heavy/(1.+d*d*.007);
+    float a=clamp(d/reach,0.,1.);
+    float3 c=base*tex*light;
+    if(uMode==8)c+=float3(.52,.07,.05);
+    c=lerp(c,horizon,(.22*a+.78*a*a)*.965);
+    float dither=noiseCell(floor(w*43.))-.5;
+    return floor(max(c,float3(0.,0.,0.))*63.+.5+dither*.84)/63.;
+}
+    fixed4 frag(Vary i):SV_Target{
+        UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(i);
+        float alpha=uMode==9?.115:uMode==4?.235:(uMode==6||uMode==7?.43:1.);
+        return float4(shade(i.wp,i.no,i.col),alpha);
+    }
+    ENDCG
+  }
+}
+}

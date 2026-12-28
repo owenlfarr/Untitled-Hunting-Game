@@ -1,0 +1,271 @@
+using System;
+using System.Numerics;
+using static System.MathF;
+using static Ridge.M;
+namespace Ridge
+{
+    public static partial class Art
+    {
+        static Rig Horror(K k, Rig r)
+        {
+            bool longman = k == K.Longman, mimic = k == K.Mimic, watch = k == K.Watcher, burrow = k == K.Burrower;
+            int c = longman ? 0x272324 : watch ? 0x393e32 : mimic ? 0x784432 : burrow ? 0x533832 : 0xb5a78d;
+            int pale = watch ? 0x76745c : 0xcabc99;
+            r.neck = V(0, 1.83f, .09f);
+            r.shoulder = V(.249f, 1.63f, .03f);
+            r.hip = V(.116f, .99f, 0);
+            var g = r.core;
+            var h = r.head;
+            if (burrow)
+            {
+                r.neck = V(0, .57f, .44f);
+                r.shoulder = V(.29f, .52f, .34f);
+                r.hip = V(.26f, .51f, -.35f);
+                for (int j = 0; j < 6; j++)
+                    g.Ball(V(0, .43f, j * .17f - .49f), .41f - Abs(3 - j) * .043f, .35f, .19f, TintC(c, j));
+                h.Ball(V(0, 0, .09f), .36f, .27f, .22f, Ink);
+                for (int i = 0; i < 16; i++)
+                {
+                    var v = V(Cos(i * Turn / 16) * .277f, Sin(i * Turn / 16) * .235f, .135f);
+                    h.Tube(v, v * .56f + V(0, 0, .275f), .049f, 0, Bone, 5);
+                }
+                foreach (var leg in new[] { r.left, r.right, r.hindL, r.hindR })
+                {
+                    float x = leg == r.left || leg == r.hindL ? -1 : 1;
+                    leg.Tube(Vector3.Zero, V(.39f * x, .16f, .15f), .135f, .053f, c);
+                    leg.Tube(V(.39f * x, .16f, .15f), V(.54f * x, -.52f, .28f), .065f, 0, pale);
+                }
+                return r;
+            }
+            if (longman)
+                r.size = 1.62f;
+            if (mimic)
+                r.size = .94f;
+            g.Tube(V(0, .97f, 0), V(0, 1.3f, -.072f), .15f, .103f, Ink);
+            g.Tube(V(0, 1.25f, -.066f), V(0, 1.66f, .017f), .098f, .26f, c, 8);
+            g.Tube(V(0, 1.66f, .017f), r.neck, .24f, .074f, c, 8);
+            for (int i = 0; i < 7; i++)
+                for (int j = -1; j <= 1; j += 2)
+                {
+                    float y = 1.27f + i * .051f;
+                    g.Tube(V(j * (.13f + i * .018f), y + .052f, .043f), V(j * .028f, y, .09f + i * .017f), .021f, .012f, watch || longman ? 0x484138 : 0x88644d, 5);
+                }
+            h.Ball(V(0, .076f, .028f), .14f, .198f, .152f, mimic ? Ink : pale, 8, 5, .15f);
+            h.Ball(V(0, -.011f, .154f), .052f, k == K.Whistler ? .097f : .044f, .032f, Ink);
+            if (watch)
+            {
+                for (int branch = 0; branch < 10; branch++)
+                {
+                    float f = branch * 2.39f;
+                    Vector3 a = V(0, .04f, .03f), b = V(Cos(f) * .46f, Sin(f) * .52f + .1f, -.11f);
+                    h.Tube(a, b, .038f, .011f, 0x343027, 5);
+                    h.Tube(b, b + V(.15f * Cos(f - .44f), .14f * Sin(f - .44f), .055f), .019f, 0, 0x6c654c, 4);
+                }
+            }
+            if (k == K.Whistler)
+            {
+                for (int j = -1; j <= 1; j += 2)
+                {
+                    h.Tube(V(j * .089f, .045f, .141f), V(.048f * j, -.26f, .127f), .038f, .015f, 0xb7a489);
+                    h.Tube(V(.048f * j, -.26f, .127f), V(0, -.314f, .093f), .022f, .024f, 0xb7a489);
+                }
+                h.Ball(V(0, -.095f, .126f), .064f, .182f, .046f, 0x110c0e);
+            }
+            if (longman)
+            {
+                for (int n = 0; n < 11; n++)
+                {
+                    var col = 0x252023;
+                    var start = V(Cos(n * 2.4f) * .141f, .12f, Sin(n * 2.4f) * .112f);
+                    h.Tube(start, start + V(.03f, -.36f - .46f * Rand(n, 0, 11), .014f), .019f, .002f, col, 4);
+                }
+            }
+            if (mimic)
+            {
+                h.Tube(V(0, .19f, .01f), V(0, .255f, .01f), .17f, .126f, Rust);
+                h.Box(V(0, .18f, .147f), .26f, .023f, .22f, Rust);
+            }
+            for (int j = -1; j <= 1; j += 2)
+            {
+                float d = j;
+                h.Ball(V(d * .065f, .117f, .151f), .052f, .044f, .034f, Ink);
+                h.Ball(V(d * .065f, .112f, .18f), .012f, .009f, .008f, watch ? 0xfff8cf : 0xfb8042);
+                if (watch || longman)
+                    for (int i = 0; i < 4; i++)
+                    {
+                        var v = V(d * (.147f + i * .076f), .44f + .18f * Sin(i * 2.7f), i * .067f - .14f);
+                        h.Tube(V(d * .09f, .13f, .008f), v, .023f, 0, darkwood, 5);
+                    }
+                var arm = d < 0 ? r.left : r.right;
+                var leg = d < 0 ? r.hindL : r.hindR;
+                var elbow = V(.089f * d, -.53f, -.122f);
+                var wrist = V(.15f * d, -1.08f, .24f);
+                arm.Tube(Vector3.Zero, elbow, .086f, .041f, c);
+                arm.Tube(elbow, wrist, .055f, .027f, c);
+                arm.Ball(wrist, .066f, .086f, .052f, Ink);
+                for (int i = -2; i <= 2; i++)
+                    arm.Tube(wrist + V(i * .021f, 0, 0), wrist + V(i * .044f, -.27f + Abs(i) * .034f, .092f), .019f, 0, pale, 5);
+                var knee = V(.04f * d, -.49f, .11f);
+                leg.Tube(Vector3.Zero, knee, .101f, .046f, Ink);
+                leg.Tube(knee, V(0, -.95f, -.07f), .064f, .031f, c);
+                leg.Ball(V(0, -.94f, .038f), .061f, .067f, .162f, Ink);
+            }
+            return r;
+        }
+        const int darkwood = 0x352725;
+        static int TintC(int c, int j) => Geo.Tint(c, 1 + j * .055f);
+        public static Geo Hand(bool left, float grip, float trigger = -1, bool thumb = false)
+        {
+            var g = new Geo();
+            int c = 0x815335;
+            g.Ball(V(0, 0, -.014f), .059f, .042f, .086f, c, 8);
+            g.Box(V(0, .026f, -.031f), .091f, .018f, .075f, 0x4b3729);
+            g.Tube(V(0, 0, -.132f), V(0, 0, -.085f), .064f, .063f, 0x36372e, 9);
+            for (int i = 0; i < 4; i++)
+            {
+                float x = (i - 1.5f) * .026f;
+                float curl = i == (left ? 3 : 0) && trigger >= 0 ? trigger : grip;
+                var a = V(x, .009f, .028f);
+                var b = a + V(x * .09f, -curl * .04f, .064f - Abs(x) * .21f);
+                g.Tube(a, b, .016f, .014f, c);
+                g.Tube(b, b + V(0, -curl * .034f, .034f - curl * .061f), .014f, .012f, 0x453127);
+            }
+            float side = left ? 1 : -1;
+            g.Tube(V(.034f * side, 0, -.061f), thumb ? V(.042f * side, -.047f, .014f) : V(.075f * side, -.018f, .024f), .022f, .016f, c);
+            return g;
+        }
+        public static Geo Pack()
+        {
+            var g = new Geo();
+            g.Box(V(0, 0, 0), .4f, .47f, .21f, 0x4f553b);
+            g.Ball(V(0, .21f, 0), .232f, .071f, .133f, 0x828065);
+            g.Box(V(0, -.05f, -.125f), .32f, .226f, .11f, 0x6d704f);
+            for (int i = -1; i <= 1; i += 2)
+            {
+                g.Box(V(.118f * i, 0, -.161f), .04f, .432f, .048f, Bark);
+                g.Box(V(.118f * i, .022f, -.197f), .062f, .054f, .016f, Brass);
+            }
+            g.Tube(V(-.257f, .314f, 0), V(.257f, .314f, 0), .086f, .086f, Cloth, 10);
+            return g;
+        }
+        public static Geo Tool(I item)
+        {
+            var g = new Geo();
+            if (item == I.Spear)
+            {
+                g.Tube(V(0, 0, -.62f), V(0, 0, 1.06f), .022f, .017f, Honey, 9);
+                for (int n = 0; n < 9; n++)
+                    g.Tube(V(0, 0, .89f + n * .019f), V(0, 0, .906f + n * .019f), .024f, .024f, n % 2 == 0 ? Cloth : Bark);
+                g.Tube(V(0, 0, 1.03f), V(0, 0, 1.16f), .02f, .062f, Iron, 4);
+                g.Tube(V(0, 0, 1.16f), V(0, 0, 1.48f), .062f, 0, 0xd3d6cd, 4);
+            }
+            else if (item == I.Maul)
+            {
+                g.Tube(V(0, -.235f, 0), V(0, .55f, 0), .032f, .041f, Bark, 9);
+                g.Box(V(0, .47f, 0), .172f, .172f, .339f, 0x64666a);
+                for (int d = -1; d <= 1; d += 2)
+                    g.Box(V(0, .47f, d * .164f), .196f, .188f, .042f, Iron);
+                for (int n = 0; n < 4; n++)
+                    g.Tube(Up * (.24f + n * .035f), Up * (.26f + n * .035f), .044f, .047f, Honey);
+            }
+            else if (item == I.Saber)
+            {
+                g.Box(V(0, 0, 0), .041f, .167f, .05f, Bark);
+                g.Box(V(0, .074f, 0), .07f, .023f, .104f, Brass);
+                g.Tube(V(0, .068f, 0), V(0, .48f, .046f), .031f, .057f, 0x929a9b, 4);
+                g.Tube(V(0, .48f, .046f), V(0, .581f, .013f), .057f, 0, 0xbccac3, 4);
+            }
+            else if (item == I.Axe || item == I.Torch)
+            {
+                g.Tube(V(0, -.22f, 0), V(0, .49f, .072f), .027f, .021f, Honey, 9);
+                for (int i = 0; i < 14; i++)
+                    g.Tube(V(0, -.105f + i * .013f, .011f + i * .0013f), V(0, -.096f + i * .013f, .012f + i * .0013f), .028f, .028f, Bark);
+                if (item == I.Torch)
+                {
+                    g.Tube(V(0, .314f, .052f), V(0, .51f, .07f), .045f, .08f, 0x362827);
+                    g.Tube(V(0, .51f, .07f), V(0, .763f, .09f), .081f, 0, 0xffad37);
+                }
+                else
+                {
+                    g.Box(V(0, .428f, .032f), .079f, .095f, .139f, Iron);
+                    for (int i = -1; i <= 1; i += 2)
+                    {
+                        var x = i * .038f;
+                        var a = V(x, .385f, .067f);
+                        var b = V(x, .475f, .067f);
+                        var c = V(x * .43f, .49f, .234f);
+                        var d = V(x * .43f, .305f, .216f);
+                        g.Quad(a, b, c, d, 0x4c5556);
+                        g.Quad(c, d, V(0, .295f, .252f), V(0, .487f, .267f), 0xb8b7a4);
+                        g.Quad(b, c, V(0, .49f, .234f), V(0, .475f, .067f), 0x727675);
+                        g.Ball(V(x, .431f, .051f), .004f, .01f, .01f, Brass);
+                    }
+                }
+            }
+            else if (item == I.Knife)
+            {
+                g.Box(Vector3.Zero, .041f, .145f, .053f, Bark);
+                g.Box(V(0, .086f, 0), .06f, .018f, .093f, Brass);
+                g.Tube(V(0, .1f, 0), V(0, .362f, .029f), .041f, 0, 0xaaaead, 4);
+            }
+            else if (item == I.Bow)
+            {
+                for (int sign = -1; sign <= 1; sign += 2)
+                {
+                    var a = Vector3.Zero;
+                    for (int j = 1; j <= 12; j++)
+                    {
+                        float u = j / 12f;
+                        var b = V(0, sign * .816f * u, -.278f * u * u + .047f * Sin(PI * u));
+                        g.Tube(a, b, .024f - .015f * u, .023f - .015f * u, j < 3 ? Bark : Honey);
+                        a = b;
+                    }
+                }
+            }
+            else if (item == I.Rifle || item == I.Shotgun)
+            {
+                g.Box(V(0, -.055f, -.195f), .068f, .125f, .32f, 0x74452b);
+                g.Box(V(0, .016f, .236f), .075f, .075f, .58f, 0x75442d);
+                g.Box(V(0, .066f, .115f), .069f, .097f, .254f, Coal);
+                g.Tube(V(0, .081f, .218f), V(0, .081f, .935f), .023f, .016f, Iron, 10);
+                g.Box(V(0, .106f, .896f), .009f, .052f, .019f, Ink);
+                if (item == I.Shotgun)
+                {
+                    g.Tube(V(0, .041f, .283f), V(0, .041f, .884f), .02f, .017f, Coal);
+                    for (int k = 0; k < 10; k++)
+                        g.Box(V(0, .024f, .29f + k * .023f), .078f, .081f, .014f, Bark);
+                }
+                else
+                {
+                    g.Box(V(0, .13f, .1f), .038f, .05f, .156f, Iron);
+                    // Open bore for stereo aiming. The reticle sits inside the objective.
+                    g.Tube(V(0, .174f, -.073f), V(0, .174f, .277f), .045f, .055f, Coal, 16, false);
+                    for (int i = 0; i < 3; i++)
+                    {
+                        float z = i == 0 ? -.085f : i == 1 ? .076f : .235f;
+                        g.Tube(V(0, .174f, z), V(0, .174f, z + .045f), .058f, .058f, Iron, 16, false);
+                    }
+                    g.Box(V(0, .174f, .243f), .0012f, .106f, .001f, Ink);
+                    g.Box(V(0, .174f, .243f), .104f, .0012f, .001f, Ink);
+                    g.Ball(V(0, .174f, .236f), .0021f, .0021f, .0021f, 0xff4e13, 6, 3);
+                    g.Tube(V(0, .216f, .098f), V(0, .245f, .098f), .022f, .022f, Iron, 9);
+                    g.Tube(V(.024f, .103f, .034f), V(.097f, .059f, .034f), .011f, .011f, Iron);
+                    g.Ball(V(.097f, .059f, .034f), .02f, .02f, .02f, Coal);
+                }
+            }
+            else if (item == I.Lamp || item == I.Glass)
+            {
+                for (int i = item == I.Glass ? -1 : 0; i <= 1; i += 2)
+                {
+                    float x = i * .072f;
+                    g.Tube(V(x, 0, -.074f), V(x, 0, .163f), .036f, .064f, Iron, 12);
+                    g.Tube(V(x, 0, .165f), V(x, 0, .184f), .06f, .06f, item == I.Lamp ? Bone : Glass, 12);
+                    g.Tube(V(x, 0, -.086f), V(x, 0, -.074f), .029f, .029f, Glass, 12);
+                }
+                if (item == I.Glass)
+                    g.Box(Vector3.Zero, .11f, .046f, .096f, Ink);
+            }
+            return g;
+        }
+    }
+}

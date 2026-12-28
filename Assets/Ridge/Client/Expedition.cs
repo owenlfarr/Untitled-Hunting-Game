@@ -1,0 +1,480 @@
+using UnityEngine;
+using UnityEngine.XR;
+using System.Collections.Generic;
+using System.IO;
+using static Ridge.UnityClient.RidgeRenderer;
+using Mat = System.Numerics.Matrix4x4;
+using Q = System.Numerics.Quaternion;
+namespace Ridge.UnityClient
+{
+    [RequireComponent(typeof(Camera), typeof(AudioListener))]
+    [DefaultExecutionOrder(-40)]
+    public sealed class Expedition : MonoBehaviour
+    {
+        Game game;
+        Camera cam;
+        RidgeRenderer scene;
+        WoodsAudio audioRig;
+        readonly Motion motion = new Motion();
+        readonly Transform[] bones = new Transform[12];
+        void DriveSkeleton()
+        {
+            for (int i = 0; i < 12; i++)
+            {
+                if (!bones[i])
+                {
+                    string[] names = { "UpperArm", "Forearm", "Wrist", "Thigh", "Shin", "Ankle" };
+                    bones[i] = new GameObject((i < 6 ? "L_" : "R_") + names[i % 6]).transform;
+                    bones[i].SetParent(i % 3 == 0 ? null : bones[i - 1], false);
+                }
+                var a = U(game.view.joints[i]);
+                var axis = i % 3 == 2 ? Vector3.zero : U(game.view.joints[i + 1]) - a;
+                bones[i].SetPositionAndRotation(a, axis.sqrMagnitude < .00001f ? Quaternion.identity : Quaternion.FromToRotation(Vector3.up, axis.normalized));
+            }
+        }
+        static bool Tap(KeyCode key) => Input.GetKeyDown(key);
+        static bool Hold(KeyCode key) => Input.GetKey(key);
+        public static Keys Desktop()
+        {
+            var k = new Keys();
+            k.mx = Input.mousePosition.x / Screen.width * 1280;
+            k.my = 720 - Input.mousePosition.y / Screen.height * 720;
+            k.dx = Input.GetAxisRaw("Mouse X") * 9;
+            k.dy = -Input.GetAxisRaw("Mouse Y") * 9;
+            k.x = (Hold(KeyCode.D) ? 1 : 0) - (Hold(KeyCode.A) ? 1 : 0);
+            k.y = (Hold(KeyCode.W) ? 1 : 0) - (Hold(KeyCode.S) ? 1 : 0);
+            k.shift = Hold(KeyCode.LeftShift);
+            k.duck = Hold(KeyCode.LeftControl);
+            k.jump = Tap(KeyCode.Space);
+            k.held = Input.GetMouseButton(0);
+            k.click = Input.GetMouseButtonDown(0);
+            k.attackUp = Input.GetMouseButtonUp(0);
+            k.right = Input.GetMouseButton(1);
+            k.wheel = Input.mouseScrollDelta.y;
+            k.map = Tap(KeyCode.M);
+            k.tab = Tap(KeyCode.Tab);
+            k.craft = Tap(KeyCode.C);
+            k.build = Tap(KeyCode.B);
+            k.interact = Tap(KeyCode.E);
+            k.light = Tap(KeyCode.F);
+            k.reload = Tap(KeyCode.R);
+            k.ptt = Hold(KeyCode.V);
+            k.repair = Tap(KeyCode.J);
+            k.upgrade = Tap(KeyCode.U);
+            k.salvage = Tap(KeyCode.Delete);
+            k.useFood = Tap(KeyCode.G);
+            k.useWater = Tap(KeyCode.T);
+            k.heal = Tap(KeyCode.H);
+            k.accept = Tap(KeyCode.Return);
+            k.back = Tap(KeyCode.Escape);
+            k.del = Tap(KeyCode.Backspace);
+            k.drop = Tap(KeyCode.Q);
+            k.typed = Input.inputString;
+            for (int j = 1; j <= 8; j++)
+                if (Tap(KeyCode.Alpha0 + j))
+                    k.number = j;
+            return k;
+        }
+        void Awake()
+        {
+            Application.runInBackground = true;
+            game = new Game(Path.Combine(Application.persistentDataPath, "HushRidge"));
+            if (!TryGetComponent<Camera>(out cam))
+                cam = gameObject.AddComponent<Camera>();
+            if (GetComponent<AudioListener>() == null)
+                gameObject.AddComponent<AudioListener>();
+            cam.nearClipPlane = .037f;
+            cam.farClipPlane = 550;
+            cam.clearFlags = CameraClearFlags.SolidColor;
+            cam.allowHDR = false;
+            cam.allowMSAA = true;
+            cam.useOcclusionCulling = false;
+            scene = new RidgeRenderer(cam, game);
+            audioRig = new WoodsAudio(game);
+            if (!XRSettings.isDeviceActive)
+            {
+                QualitySettings.vSyncCount = 0;
+                Application.targetFrameRate = 90;
+                gameObject.AddComponent<FilmPass>().game = game;
+            }
+        }
+        void Update()
+        {
+            bool xr = XRSettings.isDeviceActive;
+            Keys input = xr ? motion.Read(game) : Desktop();
+            if (game.plan >= 0 && !xr)
+                input.right = Input.GetMouseButtonDown(1);
+            game.Step(input, Time.unscaledDeltaTime);
+            if (game.exit)
+            {
+                Application.Quit();
+#if UNITY_EDITOR
+            UnityEditor.EditorApplication.isPlaying=false;
+#endif
+            }
+            Cursor.lockState = game.Captured && !xr ? CursorLockMode.Locked : CursorLockMode.None;
+            Cursor.visible = !game.Captured && !xr;
+            game.Prepare();
+            if (xr)
+                motion.Position(game, cam);
+            else
+            {
+                cam.transform.SetPositionAndRotation(U(game.view.eye), Quaternion.LookRotation(U(game.view.dir)));
+                cam.fieldOfView = game.view.fov;
+            }
+            audioRig.Frame();
+            scene.Frame();
+            if (xr && game.Live && game.Self.Alive)
+                DriveSkeleton();
+        }
+        void OnApplicationPause(bool paused)
+        {
+            if (paused && game != null)
+                game.session.Checkpoint();
+        }
+        void OnDestroy()
+        {
+            for (int i = 0; i < 12; i += 3)
+                if (bones[i])
+                    Destroy(bones[i].gameObject);
+
+            audioRig?.Dispose();
+            game?.Dispose();
+            scene?.Dispose();
+            Cursor.lockState = CursorLockMode.None;
+            Cursor.visible = true;
+        }
+    }
+    public sealed class Motion
+    {
+        Quaternion heading = Quaternion.identity, headPose;
+        Vector3 last, headPos, mainPosition, lastOther, loadStart, swingStart;
+        Quaternion stable = Quaternion.identity, otherRotation = Quaternion.identity, drawPose;
+        bool tracked, armed, nocked, loading, holding;
+        Vector3 grabAt; float grippedAt;
+        int heldAlly, heldNode; Vector3 grabTarget; B grabType;
+        float lastHit;
+        static int Curl(InputDevice d)
+        {
+            d.TryGetFeatureValue(CommonUsages.trigger, out float pressure);
+            bool thumb = Get(d, CommonUsages.primaryTouch) || Get(d, CommonUsages.secondaryTouch) || Get(d, CommonUsages.primary2DAxisTouch);
+            return Mathf.Clamp(Mathf.RoundToInt(pressure * 3), 0, 3) | (thumb ? 4 : 0) | 8;
+        }
+        Quaternion handPose;
+        bool trigger, grip, aux, a, b, x, y, cancel, thumb, reset, ready;
+        bool latched, cycle;
+        float lastSwing;
+        Vector3 origin; float height;
+        static bool Get(InputDevice d, InputFeatureUsage<bool> key) => d.TryGetFeatureValue(key, out bool value) && value;
+        static bool Edge(bool value, ref bool previous)
+        {
+            bool down = value && !previous;
+            previous = value;
+            return down;
+        }
+        static Vector3 PositionOf(InputDevice d) => d.TryGetFeatureValue(CommonUsages.devicePosition, out Vector3 v) ? v : Vector3.zero;
+        static Quaternion Rotation(InputDevice d) => d.TryGetFeatureValue(CommonUsages.deviceRotation, out Quaternion q) ? q : Quaternion.identity;
+        static Vector2 Axis(InputDevice d) => d.TryGetFeatureValue(CommonUsages.primary2DAxis, out Vector2 v) ? v : Vector2.zero;
+        public Keys Read(Game g)
+        {
+            var k = new Keys { vr = true };
+            var head = InputDevices.GetDeviceAtXRNode(XRNode.Head);
+            var l = InputDevices.GetDeviceAtXRNode(XRNode.LeftHand);
+            var r = InputDevices.GetDeviceAtXRNode(XRNode.RightHand);
+            var prefs = g.settings;
+            var main = prefs.left ? l : r;
+            var off = prefs.left ? r : l;
+            var ls = Axis(l);
+            var rs = Axis(r);
+            var raw = PositionOf(head);
+            if (!ready || Edge(Get(r, CommonUsages.primary2DAxisClick) && Get(l, CommonUsages.primary2DAxisClick), ref reset))
+            {
+                origin = raw;
+                ready = head.isValid;
+                height = raw.y;
+                heading = Quaternion.Euler(0, -Rotation(head).eulerAngles.y, 0);
+            }
+            float turn = 0;
+            if (prefs.smooth && Mathf.Abs(rs.x) > .2f)
+                turn = Time.unscaledDeltaTime * rs.x * 102;
+            else if (!latched && Mathf.Abs(rs.x) > .69f)
+            {
+                latched = true;
+                turn = 30 * Mathf.Sign(rs.x);
+            }
+            if (Mathf.Abs(rs.x) < .25f)
+                latched = false;
+            if (g.Captured)
+                heading = Quaternion.Euler(0, turn, 0) * heading;
+            Vector3 Local(Vector3 v) => heading * (v - origin) + Vector3.up * (prefs.height + (prefs.seated ? 1.55f : height > 1 ? height : 1.67f));
+            headPose = heading * Rotation(head);
+            headPos = Local(raw);
+            var forward = headPose * Vector3.forward;
+            k.yaw = Mathf.Atan2(forward.x, forward.z);
+            k.tilt = Mathf.Asin(Mathf.Clamp(forward.y, -1, 1));
+            k.eye = N(headPos);
+            float dt = Mathf.Clamp(Time.unscaledDeltaTime, .004f, .06f);
+            float blend = !tracked || Mathf.Abs(turn) > 9 ? 1 : 1 - Mathf.Exp(-dt * 48);
+            var rawMain = Local(PositionOf(main));
+            var rawOther = Local(PositionOf(off));
+            mainPosition = Vector3.Lerp(last, rawMain, blend);
+            var other = Vector3.Lerp(lastOther, rawOther, blend);
+            stable = Quaternion.Slerp(stable, heading * Rotation(main), blend);
+            otherRotation = Quaternion.Slerp(otherRotation, heading * Rotation(off), blend);
+            handPose = stable;
+            k.fingers = Curl(main);
+            k.supportCurl = Curl(off);
+            bool on = Get(main, CommonUsages.triggerButton);
+            bool prior = trigger;
+            k.click = Edge(on, ref trigger);
+            k.held = on;
+            k.attackUp = prior && !on;
+            k.hand = N(mainPosition);
+            k.other = N(other);
+            bool grab = Get(main, CommonUsages.gripButton), two = Get(off, CommonUsages.gripButton);
+            main.TryGetFeatureValue(CommonUsages.grip, out k.squeeze);
+            off.TryGetFeatureValue(CommonUsages.grip, out k.auxSqueeze);
+            k.grip = grab;
+            k.interact = Edge(grab, ref grip);
+            var dp = Quaternion.Inverse(headPose) * (other - headPos);
+            bool auxDown = Edge(two, ref aux);
+            k.openPack = auxDown && dp.z < -.04f && dp.y > -.46f;
+            k.x = ls.x;
+            k.y = ls.y;
+            k.shift = Get(l, CommonUsages.primary2DAxisClick);
+            k.ptt = Get(off, CommonUsages.triggerButton);
+            k.jump = Edge(Get(r, CommonUsages.primary2DAxisClick), ref thumb);
+            k.light = Edge(Get(r, CommonUsages.primaryButton), ref a);
+            k.tab = Edge(Get(r, CommonUsages.secondaryButton), ref b);
+            k.build = Edge(Get(l, CommonUsages.primaryButton), ref x);
+            k.craft = Edge(Get(l, CommonUsages.secondaryButton), ref y);
+            k.back = Edge(Get(l, CommonUsages.menuButton), ref cancel);
+            if (!g.Captured)
+            {
+                holding = armed = nocked = loading = false;
+            }
+            if (g.plan >= 0 && g.Captured)
+            {
+                // Place with a deliberate grip and downward seating motion.
+                if (k.interact)
+                {
+                    holding = true;
+                    grabAt = mainPosition;
+                }
+                if (!grab)
+                    holding = false;
+                k.click = holding && grabAt.y - mainPosition.y > .105f;
+                if (k.click)
+                {
+                    holding = false;
+                    main.SendHapticImpulse(0, .43f, .081f);
+                }
+                k.interact = false;
+                k.reload = k.light;
+                k.light = false;
+                k.back |= k.tab;
+                k.tab = false;
+            }
+            if (!g.Captured)
+            {
+                var o = Quaternion.Inverse(headPose) * (mainPosition - headPos);
+                var ray = Quaternion.Inverse(headPose) * handPose * Vector3.forward;
+                var point = o + ray * ((1.39f - o.z) / Mathf.Max(.01f, ray.z));
+                k.mx = 640 + point.x / 1.8488889f * 1280;
+                k.my = 360 - point.y / 1.04f * 720;
+                if (ray.z < .06f)
+                    k.mx = -100;
+                if (g.page != Page.Pack && g.page != Page.Play && k.tab)
+                {
+                    k.back = true;
+                    k.tab = false;
+                }
+            }
+            else if (g.Self != null)
+            {
+                I tool = g.Self.held;
+                bool valid = tracked && main.isValid && off.isValid && Mathf.Abs(turn) < 9;
+                Vector3 delta = mainPosition - last;
+                float forwardStroke = Vector3.Dot(delta, forward);
+                if (g.Self.hit > lastHit)
+                    main.SendHapticImpulse(0, .78f, .146f);
+                lastHit = g.Self.hit;
+                var face = Quaternion.Inverse(headPose) * (mainPosition - headPos);
+                if (g.Self.climbing)
+                {
+                    if (valid)
+                    {
+                        float pull = grab ? last.y - mainPosition.y : 0;
+                        if (two && Mathf.Abs(lastOther.y - other.y) > Mathf.Abs(pull))
+                            pull = lastOther.y - other.y;
+                        k.climb = Mathf.Clamp(1.28f * pull / (3.5f * dt), -1, 1);
+                    }
+                    k.interact = k.click = k.openPack = false;
+                    k.x = k.y = 0;
+                }
+                else if (g.plan < 0)
+                {
+                    // Hold a grip on a handle and move the controller. A short haptic
+                    // confirms the grab, a longer one confirms the completed motion.
+                    var focus = g.S.Look(g.Self, g.session.Land);
+                    bool handle = focus.piece?.kind == B.Chest || focus.piece?.kind == B.Door;
+                    bool pickup = focus.s.id != 0 && !focus.s.Tree && !focus.s.Site;
+                    if (!grab || !valid)
+                        holding = false;
+                    if (k.interact && valid && (handle || pickup || focus.mate != null))
+                    {
+                        holding = true;
+                        grabAt = mainPosition;
+                        grippedAt = Time.unscaledTime;
+                        grabTarget = focus.piece == null ? Vector3.zero : U(focus.piece.p);
+                        heldAlly = focus.mate?.id ?? 0;
+                        heldNode = focus.s.id;
+                        grabType = focus.piece?.kind ?? B.Fire;
+                        main.SendHapticImpulse(0, .16f, .035f);
+                    }
+                    if (holding)
+                    {
+                        k.interact = false;
+                        bool stillThere = heldAlly != 0 ? focus.mate?.id == heldAlly : heldNode != 0 ? focus.s.id == heldNode :
+                            handle && focus.piece.kind == grabType && Vector3.Distance(U(focus.piece.p), grabTarget) < .02f;
+                        if (!stillThere)
+                            holding = false;
+                        else if (heldAlly != 0 ? Time.unscaledTime - grippedAt > .78f : Vector3.Distance(grabAt, mainPosition) > .096f)
+                        {
+                            k.interact = true;
+                            holding = false;
+                            armed = false;
+                            lastSwing = Time.unscaledTime;
+                            main.SendHapticImpulse(0, .47f, .08f);
+                        }
+                    }
+                    if (Catalog.Melee(tool))
+                    {
+                        k.click = k.held = false;
+                        bool thrust = tool == I.Spear || tool == I.Knife;
+                        if (!valid || holding || k.interact)
+                            armed = false;
+                        else if (!armed && (thrust ? face.z < .29f : face.y > -.19f || face.z < .18f))
+                        {
+                            armed = true;
+                            swingStart = mainPosition;
+                        }
+                        if (armed)
+                        {
+                            if (mainPosition.y > swingStart.y && !thrust || thrust && Vector3.Dot(mainPosition - swingStart, forward) < 0)
+                                swingStart = mainPosition;
+                            float stroke = thrust ? forwardStroke : Mathf.Max(-delta.y, forwardStroke);
+                            if (stroke / dt > 1.05f && Vector3.Distance(swingStart, mainPosition) > .17f && Time.unscaledTime - lastSwing > .32f)
+                            {
+                                armed = false;
+                                k.click = true;
+                                k.interact = false;
+                                lastSwing = Time.unscaledTime;
+                                main.SendHapticImpulse(0, .38f, .064f);
+                            }
+                        }
+                    }
+                    else
+                        armed = false;
+                    if (tool == I.Bow)
+                    {
+                        float gap = Vector3.Distance(other, mainPosition);
+                        if (auxDown && gap < .39f && !k.openPack)
+                        {
+                            nocked = true;
+                            drawPose = handPose;
+                        }
+                        k.held = two && nocked;
+                        k.attackUp = !two && nocked;
+                        if (k.held)
+                        {
+                            k.draw = Mathf.Clamp01((gap - .20f) / .48f);
+                            if (gap > .145f)
+                                drawPose = Quaternion.LookRotation(mainPosition - other, handPose * Vector3.up);
+                            handPose = drawPose;
+                        }
+                        if (k.attackUp)
+                        {
+                            handPose = drawPose;
+                            nocked = false;
+                            main.SendHapticImpulse(0, .28f, .063f);
+                        }
+                        k.click = false;
+                    }
+                    else
+                        nocked = false;
+                    if (Catalog.Gun(tool))
+                    {
+                        float gap = Vector3.Distance(mainPosition, other);
+                        if (auxDown && gap < .24f)
+                        {
+                            loading = true;
+                            loadStart = other - mainPosition;
+                        }
+                        if (!two)
+                            loading = false;
+                        if (two && loading && Vector3.Distance(loadStart, other - mainPosition) > .126f)
+                        {
+                            loading = false;
+                            k.reload = true;
+                            off.SendHapticImpulse(0, .27f, .056f);
+                        }
+                        if (two && gap > .215f && !loading)
+                            handPose = Quaternion.LookRotation(other - mainPosition, Vector3.up);
+                        if (k.click && g.Self.cool <= 0 && (tool == I.Rifle ? g.Self.rounds : g.Self.shells) > 0)
+                            main.SendHapticImpulse(0, .69f, .112f);
+                    }
+                    else
+                        loading = false;
+                    if (holding || k.interact)
+                        k.click = false;
+                    k.right = (Catalog.Gun(tool) || tool == I.Glass) && Vector3.Dot(forward, handPose * Vector3.forward) > .956f && face.z < .57f && Mathf.Abs(face.x) < .25f;
+                    if (Vector3.Distance(other, headPos) < .217f && auxDown && !nocked)
+                    {
+                        k.openPack = false;
+                        if (Get(off, CommonUsages.triggerButton))
+                        {
+                            k.useFood = true;
+                            k.ptt = false;
+                        }
+                        else
+                            k.useWater = true;
+                    }
+                }
+                if (!cycle && Mathf.Abs(rs.y) > .78f)
+                {
+                    cycle = true;
+                    k.next = rs.y > 0;
+                    k.prev = !k.next;
+                }
+                if (Mathf.Abs(rs.y) < .3f)
+                    cycle = false;
+            }
+            last = mainPosition;
+            lastOther = other;
+            tracked = main.isValid && off.isValid;
+            var aim = handPose * Vector3.forward;
+            k.aimYaw = Mathf.Atan2(aim.x, aim.z);
+            k.aimTilt = Mathf.Asin(Mathf.Clamp(aim.y, -1, 1));
+            var basePosition = g.Self != null ? U(g.Self.p) : Vector3.zero;
+            var world = mainPosition + basePosition;
+            var support = otherRotation;
+            k.support = Mat.CreateFromQuaternion(new Q(support.x, support.y, support.z, support.w)) * Mat.CreateTranslation(N(other + basePosition));
+            k.pose = Mat.CreateFromQuaternion(new Q(handPose.x, handPose.y, handPose.z, handPose.w)) * Mat.CreateTranslation(N(world));
+            return k;
+        }
+        public void Position(Game g, Camera cam)
+        {
+            var view = g.view;
+            var p = g.Live && g.POV == g.Self ? U(g.Self.p) + headPos : U(view.eye);
+            cam.transform.SetPositionAndRotation(p, headPose);
+            view.eye = N(p);
+            view.dir = N(headPose * Vector3.forward);
+            if (g.Live)
+            {
+                view.beamOrigin = N(U(g.Self.p) + mainPosition);
+                view.beam = N(handPose * Vector3.forward);
+            }
+        }
+    }
+}

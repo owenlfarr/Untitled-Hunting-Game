@@ -1,0 +1,321 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Numerics;
+using static System.MathF;
+using static Ridge.M;
+
+namespace Ridge
+{
+    public class Controls
+    {
+        public float yaw, pitch, side, forward, aimY, aimP, draw;
+        public bool sprint, crouch, vr, left, aiming;
+        public int seq; public float climb; public int fingers, support;
+        public Vector3 hand, off, eye;
+        public Act action;
+        public int arg, rot;
+        public bool Valid()
+        {
+            return Abs(yaw) < 100000 && Abs(pitch) < 1.6f && Abs(side) <= 1.01f && Abs(forward) <= 1.01f &&
+              Abs(aimY) < 100000 && Abs(aimP) < 1.6f && hand.Length() < 3 && off.Length() < 3 && eye.Length() < 3 &&
+              Abs(climb) <= 1 && draw >= 0 && draw <= 1 && rot >= 0 && rot < 4 && arg >= 0 && arg < 100;
+        }
+    }
+    public class Hunter
+    {
+        public string name; public int id;
+        public bool online = true, light, dead, vr, left, moving, aiming, climbing, sheltered;
+        public Vector3 ladder, landing;
+        public float aimYaw, aimPitch; public int ack; public float climbBase, damageYaw; public int fingers, support;
+        public Vector3 p, hand, off, eye;
+        public float yaw, pitch, hp = 100, food = 90, water = 90, warm = 72, energy = 100, cell = 100, down, cool, flash, walk, fall, notice, hit, lift, noise, reload, actionTime;
+        public string message = "";
+        public Bag bag = new Bag();
+        public int rounds, shells;
+        public I held = I.Axe;
+        public bool Alive => !dead && hp > 0;
+        public Vector3 Eye => p + (vr ? eye : Up * (1.66f - lift));
+        public void Say(string msg, float len = 3)
+        {
+            message = msg;
+            notice = len;
+        }
+        public void Hurt(float x)
+        {
+            if (!Alive)
+                return;
+            hp = Max(0, hp - x * (bag[I.Vest] > 0 && x >= 5 ? .72f : 1));
+            hit = .46f;
+            if (hp <= 0)
+            {
+                down = 55;
+                light = false;
+                Say("Downed   /   A teammate can revive you", 5);
+            }
+        }
+    }
+    public class Beast
+    {
+        public int id; public K kind; public Vector3 p, home;
+        public float yaw, hp, think, speed, urge, cool, gait, raise, alert, age, hurt, gaze, reveal;
+        public bool charging, grazing;
+        public bool Monster => kind >= K.Hollow;
+        public float Height => kind == K.Longman ? 3.25f : kind == K.Hollow ? 1.15f + raise * 1.54f : Monster ? kind == K.Burrower ? .8f : 1.92f : Catalog.Size(kind) * 1.2f;
+    }
+    public class Piece
+    {
+        public Vector3 p; public B kind; public int rot, hp, level; public float fuel;
+        public bool open; public Bag box; public float hinge; public int site;
+        public bool Solid => Catalog.Edge(kind);
+        public bool Blocks(Vector3 v, float extra = .22f)
+        {
+            if (!Solid || v.Y > p.Y + (kind == B.Fence || kind == B.Spikes ? 1.02f : 2.54f) || v.Y < p.Y - 1.0f)
+                return false;
+            float x = Abs(p.X - v.X), z = Abs(p.Z - v.Z);
+            if ((kind == B.Frame || kind == B.Door && open && hinge > .57f) && (rot % 2 == 0 ? x : z) < .75f - extra && v.Y < p.Y + 2.3f)
+                return false;
+            return (rot % 2 == 0 ? x < 1.52f + extra && z < .09f + extra : x < .09f + extra && z < 1.52f + extra);
+        }
+        public int MaxHP => Catalog.Plans[(int)kind].life * (1 + level);
+    }
+    public class Parcel
+    {
+        public Vector3 p; public I item; public int count; public float time = 920; public bool carcass;
+    }
+    public class Trail
+    {
+        public Vector3 p; public float yaw, life = 60; public bool blood;
+    }
+    public class Cue
+    {
+        public int id; public Sfx sound; public Vector3 p; public float at;
+    }
+    public struct Focus
+    {
+        public string label; public Spot s; public Hunter mate; public Piece piece; public Parcel loot; public bool creek, ladder;
+    }
+    public class Run
+    {
+        public int encounters; public float omen;
+        public int seed, day = 1, serial = 1, peak, weather, visitors;
+        public float clock, elapsed, wind, nextWeather = 215, nextEvent = 36, silence, lightning, spawn = 22;
+        public bool ended;
+        public List<Hunter> players = new List<Hunter>();
+        public List<Beast> animals = new List<Beast>();
+        public List<Piece> structures = new List<Piece>();
+        public List<Parcel> drops = new List<Parcel>();
+        public List<Trail> tracks = new List<Trail>();
+        public List<Cue> sounds = new List<Cue>();
+        public Dictionary<int, int> spent = new Dictionary<int, int>();
+        public int Season => ((day - 1) / 6) % 4;
+        public Sky Weather => (Sky)weather;
+        public bool Night => clock >= 360;
+        public float Light => Min(Ease(Sat((clock + 22) / 51)) + Ease(Sat((clock - 935) / 47)), 1 - Ease(Sat((clock - 305) / 77)) + Ease(Sat((clock - 935) / 47)));
+        public bool Wet => Weather == Sky.Storm || Weather == Sky.Rain;
+        public void Sound(Sfx s, Vector3 p)
+        {
+            sounds.Add(new Cue { id = serial++, sound = s, p = p, at = elapsed });
+        }
+        public Hunter Find(int id) => players.Find(x => x.id == id);
+        public bool Gone(int id) => spent.TryGetValue(id, out int n) && n <= 0;
+        public bool AtBench(Hunter h) => structures.Exists(b => b.kind == B.Bench && b.hp > 0 && Vector3.Distance(b.p, h.p) < 3.6f);
+        // A small cabin only needs timber. A larger roof span needs scavenged hardware.
+        public int[] BuildCost(B part, Vector3 location)
+        {
+            int[] basePrice = Catalog.Plans[(int)part].cost;
+            if (part != B.Roof)
+                return basePrice;
+            int roofs = 0;
+            foreach (var piece in structures)
+                if (piece.kind == B.Roof && D(piece.p, location) < 23)
+                    roofs++;
+            if (roofs < 2)
+                return basePrice;
+            return new[] { (int)I.Wood, 7, (int)I.Fiber, 2, (int)I.Scrap, roofs >= 6 ? 3 : 1 };
+        }
+        public string Hint(Hunter h, Wilderness w)
+        {
+            var focus = Look(h, w);
+            if (h.vr)
+            {
+                if (focus.mate != null)
+                    return "Hold to revive " + focus.mate.name;
+                if (focus.s.id != 0 && focus.s.Tree)
+                    return "Swing axe at " + focus.s.kind;
+                if (focus.s.id != 0 && !focus.s.Site)
+                    return "Pull to collect " + focus.s.kind;
+                if (focus.piece?.kind == B.Door)
+                    return "Pull to " + (focus.piece.open ? "close" : "open");
+                if (focus.piece?.kind == B.Chest)
+                    return "Pull to open cache";
+            }
+            return focus.label;
+        }
+        public Focus Look(Hunter h, Wilderness w)
+        {
+            if (h.climbing)
+                return new Focus { label = h.vr ? "Pull rungs  /  Grip" : "W S  /  climb     Space  /  release", ladder = true };
+            var f = new Focus();
+            float best = 3.82f;
+            Vector3 dir = Dir(h.yaw);
+            Vector3 org = h.p;
+            float Score(Vector3 p, float reach = .1f)
+            {
+                var dv = p - org;
+                dv.Y = 0;
+                float dist = dv.Length();
+                float dot = Vector3.Dot(dir, Safe(dv));
+                if (!h.vr && h.pitch > -.23f && dot < .92f && reach < .41f && dist > 1.55f)
+                    return 999;
+                if (h.vr)
+                {
+                    float fromHand = Vector3.Distance(h.hand + org, p + Up * .65f);
+                    if (fromHand < .92f)
+                        return fromHand - .5f;
+                }
+                if (dist > 2.95f + reach || Abs(p.Y - org.Y) > 3.1f || dot < .56f && dist > 1.1f)
+                    return 999;
+                return dist + 1.5f * (1 - dot) - reach;
+            }
+            foreach (var m in players)
+                if (m != h && m.online && !m.dead && m.hp <= 0 && D(h.p, m.p) < 2.8f)
+                    return new Focus { mate = m, label = "Revive " + m.name };
+            foreach (var a in drops)
+            {
+                float q = Score(a.p, .36f);
+                if (q < best)
+                {
+                    best = q;
+                    f = new Focus { loot = a, label = a.carcass ? "Dress game" : "Take " + a.count + " " + Catalog.Name(a.item) };
+                }
+            }
+            foreach (var b in structures)
+            {
+                var part = b.kind;
+                if (Catalog.Deck(part) || part == B.Roof || part == B.Ramp)
+                    continue;
+                float q = Score(b.p, Catalog.Edge(part) ? .19f : .36f);
+                if (part == B.Chest || part == B.Bench)
+                {
+                    var delta = b.p + Up * .56f - h.Eye;
+                    float distance = delta.Length();
+                    float align = Vector3.Dot(Safe(delta), Dir(h.yaw, h.pitch));
+                    if (distance < 3.55f && (align > .8f || D(h.p, b.p) < 1.25f || h.vr && q < 3))
+                        q = distance * (1 - align) - .88f;
+                }
+                if (part == B.Door && q < 4)
+                    q -= .65f;
+                if (part == B.Stand && D(h.p, b.p - Dir(b.rot * PI / 2) * 1.56f) < 1.76f)
+                    q = -1;
+                if (q < best)
+                {
+                    best = q;
+                    string t = part == B.Door ? b.open ? "Close door" : "Open door" :
+                  part == B.Fire ? h.bag[I.Meat] > 0 && b.fuel > 0 ? "Roast meat" : h.bag[I.Dirty] > 0 && b.fuel > 0 ? "Boil water" : "Feed fire  /  " + (int)b.fuel + "s" :
+                  part == B.Catcher ? "Draw water" : part == B.Stand ? "Climb stand" : part == B.Chest ? "Open cache" : part == B.Bench ? "Use workbench" : Catalog.Plans[(int)part].name + "  " + b.hp + " HP";
+                    f = new Focus { piece = b, label = t };
+                }
+            }
+            foreach (var s in w.Near(org, 6))
+            {
+                if (!s.Site && Gone(s.id))
+                    continue;
+                if (s.kind == Node.Stash)
+                    continue;
+                if (s.kind == Node.Tower && D(org, s.pos - V(0, 0, 1.79f)) < 2.04f && org.Y < s.pos.Y + 4.65f && best >= 0)
+                {
+                    best = -.5f;
+                    f = new Focus { s = s, ladder = true, label = org.Y > s.pos.Y + 4 ? "Climb down" : "Climb ladder" };
+                    continue;
+                }
+                var mark = s.Site ? s.pos + V(.15f, .09f, -1) : s.pos;
+                float q = Score(mark, s.Site ? .15f : s.Radius);
+                if (s.Site && s.Cache)
+                {
+                    if (D(mark, org) > 1.85f || h.pitch > -.22f && s.kind != Node.Tower)
+                        continue;
+                    q += .25f;
+                }
+                if (q >= best)
+                    continue;
+                string label = s.Site ? (s.Cache || Gone(s.id) ? "Read note" : "Search " + s.kind) : s.Tree ? "Chop " + s.kind : s.kind == Node.Rock ? "Gather stone" : s.kind == Node.Berry ? "Pick berries" : s.kind == Node.Fiber ? "Gather fiber" : "Collect " + s.kind;
+                best = q;
+                f = new Focus { s = s, label = label };
+            }
+            if (best >= 3.4f && w.Shore(org.X, org.Z) < 2.4f)
+                f = new Focus { creek = true, label = "Fill from creek" };
+            return f;
+        }
+        public Piece Preview(Hunter h, Wilderness w, B b, int r, out string error)
+        {
+            var v = h.p + Dir(h.yaw) * (Catalog.Edge(b) ? 1.65f : 2.62f);
+            Vector3 axis = Dir(r * PI / 2);
+            if (Catalog.Edge(b))
+                v -= axis * 1.5f;
+            v = V(Round(v.X / 3) * 3, 0, Round(v.Z / 3) * 3);
+            if (Catalog.Edge(b))
+                v += axis * 1.5f;
+            v.X = Round(v.X * 2) / 2;
+            v.Z = Round(v.Z * 2) / 2;
+            v = w.Ground(v);
+            float ground = v.Y;
+            bool edge = Catalog.Edge(b), deck = Catalog.Deck(b), anchored = false, mismatch = false;
+            float height = ground;
+            // Match the common structural datum, including shared corners and door jambs.
+            foreach (var a in structures)
+            {
+                bool rim = Catalog.Edge(a.kind);
+                if (!rim && !Catalog.Deck(a.kind) && a.kind != B.Roof && a.kind != B.Stand && a.kind != B.Ramp)
+                    continue;
+                float x = Abs(a.p.X - v.X), z = Abs(a.p.Z - v.Z);
+                if (x + z > 3.01f)
+                    continue;
+                if (!edge && !rim && (x + z > 0) && !deck && b != B.Roof && b != B.Ramp)
+                    continue;
+                if (rim && !edge && x + z != 1.5f || !rim && edge && x + z != 1.5f)
+                    continue;
+                if (edge && rim && r % 2 == a.rot % 2 && (r % 2 == 0 ? z : x) != 0)
+                    continue;
+                if (anchored && Abs(height - a.p.Y) > .001f)
+                    mismatch = true;
+                height = a.p.Y;
+                anchored = true;
+            }
+            if (!anchored && deck)
+                for (int dx = -1; dx <= 1; dx++)
+                    for (int dz = -1; dz <= 1; dz++)
+                        height = Max(height, w.Y(v.X + dx * 1.5f, v.Z + dz * 1.5f));
+            if (!anchored && deck)
+                height += .136f;
+            v.Y = height;
+            if (!edge && !deck && b != B.Roof && b != B.Ramp && b != B.Stand && structures.Exists(a => Catalog.Deck(a.kind) && D(a.p, v) < .1f))
+                v.Y += .19f;
+            Piece p = new Piece { kind = b, p = v, rot = r, hp = Catalog.Plans[(int)b].life, fuel = b == B.Fire ? 425 : 0, box = b == B.Chest ? new Bag() : null };
+            error = "";
+            if (v.Y < .15f || D(v, h.p) > 5 || Abs(v.Y - h.p.Y) > 3.2f || height - ground > 6 || ground > height + .28f)
+                error = "Uneven ground";
+            if (mismatch)
+                error = "Cannot bridge two base heights";
+            if (b == B.Roof && !anchored)
+                error = "Start with walls or a floor";
+            foreach (var s in w.Near(v, 5))
+                if ((s.Site || !Gone(s.id)) && (s.Tree || s.Site || s.kind == Node.Rock) && D(v, s.pos) < s.Radius + (b == B.Fire ? .64f : 1.22f))
+                    error = "Clear the site";
+            foreach (var a in structures)
+            {
+                if (D(a.p, v) > .5f)
+                    continue;
+                if (a.kind == b || a.kind != B.Roof && b != B.Roof && Catalog.Deck(a.kind) == Catalog.Deck(b))
+                    error = "Space occupied";
+            }
+            foreach (var m in players)
+                if (m.online && p.Blocks(m.p, .46f))
+                    error = "Move clear";
+            var cost = BuildCost(b, v);
+            if (!h.bag.Pay(cost, false))
+                error = "Need " + Catalog.Cost(cost);
+            return p;
+        }
+    }
+}

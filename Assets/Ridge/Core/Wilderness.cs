@@ -1,0 +1,187 @@
+using System;
+using System.Numerics;
+using System.Collections.Generic;
+using static System.MathF;
+using static Ridge.M;
+
+namespace Ridge
+{
+    public struct Spot
+    {
+        public int id; public Node kind; public Vector3 pos; public float scale, yaw;
+        public Spot(int i, Node k, Vector3 p, float s = 1, float y = 0)
+        {
+            id = i;
+            kind = k;
+            pos = p;
+            scale = s;
+            yaw = y;
+        }
+        public bool Tree => kind <= Node.Birch;
+        public bool Site => kind >= Node.Cabin && kind <= Node.Stash;
+        public bool Hut => kind == Node.Cabin || kind == Node.Shed || kind == Node.Ranger || kind == Node.Chapel;
+        public bool Cache => Hut || kind == Node.Camp || kind == Node.Stash || kind == Node.Relay || kind == Node.Graveyard || kind == Node.Tower;
+        public Vector3 Chest => pos + (Hut ? V(-1.28f, .12f, 1.53f) : kind == Node.Camp ? V(1.68f, .01f, -.93f) : kind == Node.Tower ? V(.48f, 4.32f, .75f) : kind == Node.Stash ? Vector3.Zero : V(1.24f, .05f, 0));
+        public float Radius => Tree ? .28f * scale : kind == Node.Rock ? .43f * scale : Hut ? 2.6f : kind == Node.Tower ? 1.5f : kind == Node.Cave ? 2.2f : .25f;
+    }
+    public sealed class Wilderness
+    {
+        public readonly int seed;
+        public const int Span = 24, Border = 4608;
+        public readonly List<Spot> Sites = new List<Spot>();
+        readonly Dictionary<int, List<Spot>> sitesByTile = new Dictionary<int, List<Spot>>();
+        readonly Dictionary<int, List<Spot>> tiles = new Dictionary<int, List<Spot>>();
+        public float Noise(float x, float z, int add = 0)
+        {
+            int a = (int)Floor(x), b = (int)Floor(z);
+            float u = Ease(x - a), v = Ease(z - b);
+            int s = seed + add;
+            return Mix(Mix(Rand(a, b, s), Rand(a + 1, b, s), u), Mix(Rand(a, b + 1, s), Rand(a + 1, b + 1, s), u), v);
+        }
+        public float Creek(float z) => -13 + 9 * Sin(z * .039f) + 16 * Sin(z * .013f);
+        public float Road(float z) => 6 + 17 * Sin(z * .036f) + 24 * Sin(z * .01f);
+        public float Shore(float x, float z)
+        {
+            float d = Abs(x - Creek(z)) - 2.9f - 1.3f * Sin(z * .1f);
+            return Min(d, Min(Sqrt((x + 46) * (x + 46) + (z - 67) * (z - 67)) - 27, Abs(x - 330 * Sin(z * .003f) - 356) - 6));
+        }
+        public float Y(float x, float z)
+        {
+            float edge = Shore(x, z);
+            if (edge <= 0)
+                return Max(-1.6f, edge * .23f);
+            // A broad alluvial bench separates the creek from the foothills.
+            float meadow = 1.6f + Noise(x / 72, z / 72, 52) * 3.4f + Noise(x / 17, z / 17, 38) * .45f;
+            float hills = Noise(x / 104, z / 104, 6) * 12 * Ease(Sat((Noise(x / 192, z / 192, 41) - .29f) * 3.2f));
+            float high = Ease(Sat((Abs(Noise(x / 227, z / 222, 19) - .49f) - .117f) * 3.65f));
+            float mountain = high * (48 + Noise(x / 55, z / 67, 3) * 24 + Noise(x / 13, z / 15, 51) * 3.3f);
+            float m = Sqrt(x * x + z * z);
+            float baseY = Mix(1.6f, meadow + hills * Ease(Sat((edge - 34) / 85)), Ease(Sat((m - 24) / 72)));
+            return Min(.22f * edge, Mix(.64f, baseY, Ease(Sat(edge / 35)))) + mountain * Ease(Sat((edge - 60) / 235)) * Ease(Sat((m - 65) / 185));
+        }
+        public Vector3 Point(float x, float z) => V(x, Y(x, z), z);
+        public Vector3 Ground(Vector3 p) => Point(p.X, p.Z);
+        public Vector3 Walk(Vector3 p)
+        {
+            p = Ground(p);
+            p.Y = Max(-.67f, p.Y);
+            return p;
+        }
+        public Wilderness(int seed)
+        {
+            this.seed = seed;
+            Site(Node.Cabin, 13, 25);
+            Site(Node.Tower, -25, 43);
+            Site(Node.Camp, 4, 8);
+            Site(Node.Cave, 39, -31);
+            Site(Node.Marker, -5, -27);
+            Site(Node.Chapel, 61, 71);
+            Site(Node.Relay, -104, -51);
+            Site(Node.Graveyard, 83, -86);
+            Site(Node.Stash, 8, 16);
+            for (int a = -25; a < 25; a++)
+                for (int b = -25; b < 25; b++)
+                {
+                    float x = (a + Rand(a, b, seed + 45) * .68f + .16f) * 184, z = (b + Rand(a, b, seed + 48) * .7f + .15f) * 184;
+                    if (x * x + z * z < 125 * 125 || Shore(x, z) < 10)
+                        continue;
+                    if (Slope(x, z) < .23f)
+                        Site((Node)((int)Node.Cabin + Hash(a, b, seed + 2) % 10), x, z);
+                    for (int j = 0; j < 3; j++)
+                    {
+                        float u = x + Rand(a, b, seed + 75 + j) * 117 - 58, v = z + Rand(a, b, seed + 85 + j) * 117 - 58;
+                        if (Shore(u, v) > 4 && Abs(u) < Border && Abs(v) < Border && D(V(x, 0, z), V(u, 0, v)) > 15 && Slope(u, v) < .35f)
+                            Site(Node.Stash, u, v);
+                    }
+                }
+        }
+        public float Slope(float x, float z) => Max(Abs(Y(x + 2, z) - Y(x - 2, z)), Abs(Y(x, z + 2) - Y(x, z - 2))) * .25f;
+        void Site(Node k, float x, float z)
+        {
+            var spot = new Spot(-1000 - Sites.Count, k, Point(x, z));
+            Sites.Add(spot);
+            for (int i = Tile(x - 6); i <= Tile(x + 6); i++)
+                for (int j = Tile(z - 6); j <= Tile(z + 6); j++)
+                {
+                    var key = Key(i, j);
+                    if (!sitesByTile.TryGetValue(key, out var list))
+                        sitesByTile[key] = list = new List<Spot>();
+                    list.Add(spot);
+                }
+        }
+        public static int Tile(float x) => (int)Floor(x / Span);
+        public static int Key(int a, int b) => (a + 1000) * 2048 + b + 1000;
+        public List<Spot> TileAt(int a, int b)
+        {
+            int key = Key(a, b);
+            if (tiles.TryGetValue(key, out var l))
+                return l;
+            if (tiles.Count > 700)
+                tiles.Clear();
+            l = new List<Spot>(58);
+            tiles[key] = l;
+            float ox = a * Span, oz = b * Span;
+            if (sitesByTile.TryGetValue(key, out var nearby))
+                foreach (var spot in nearby)
+                    if (Tile(spot.pos.X) == a && Tile(spot.pos.Z) == b)
+                        l.Add(spot);
+            for (int i = 0; i < 49; i++)
+            {
+                int slot = key * 64 + i;
+                float x = ox + (i % 7 + .15f + .7f * Rand(slot, 0, seed)) * Span / 7, z = oz + (i / 7 + .15f + .7f * Rand(slot, 1, seed)) * Span / 7;
+                if (Shore(x, z) < .65f || Abs(x - Road(z)) < 1.58f || x * x + z * z < 22)
+                    continue;
+                if (Abs(x) < 4.5f && z > 0 && z < 18)
+                    continue;
+                bool blocked = false;
+                if (nearby != null)
+                    foreach (var s in nearby)
+                        if (Abs(s.pos.X - x) < 4 && Abs(s.pos.Z - z) < 4)
+                        {
+                            blocked = true;
+                            break;
+                        }
+                if (blocked)
+                    continue;
+                float r = Rand(slot, 2, seed), h = Noise(x * .035f, z * .035f, 72);
+                Node k = r < .47f ? (h < .41f ? Node.Pine : r < .35f ? Node.Oak : Node.Birch) : r < .575f ? Node.Rock : r < .64f ? Node.Berry : r < .725f ? Node.Sticks : r < .82f ? Node.Fiber : r < .85f ? Node.Log : Node.Drop;
+                if (k == Node.Drop || (k <= Node.Birch && (h > .65f || Shore(x, z) < 7 && r > .136f || Noise(x / 92, z / 92, 110) > .65f && r > .12f)))
+                    continue;
+                bool cliff = Slope(x, z) > .49f;
+                if (cliff && k <= Node.Birch)
+                    k = Node.Rock;
+                l.Add(new Spot(slot + 1, k, Point(x, z), (cliff ? 1.3f : .72f) + .73f * Rand(slot, 3, seed), Turn * Rand(slot, 4, seed)));
+            }
+            if (a == 0 && b == 0)
+            {
+                l.Add(new Spot(-1, Node.Sticks, Point(1.45f, 2.3f)));
+                l.Add(new Spot(-2, Node.Rock, Point(2.2f, 3)));
+                l.Add(new Spot(-3, Node.Berry, Point(.6f, 4.1f)));
+                l.Add(new Spot(-4, Node.Pine, Point(3.7f, 2.6f), .86f));
+            }
+            if (a == -1 && b == 0)
+            {
+                l.Add(new Spot(-5, Node.Oak, Point(-3.44f, 3.9f)));
+                l.Add(new Spot(-6, Node.Fiber, Point(-1.2f, 2.2f)));
+            }
+            return l;
+        }
+        public IEnumerable<Spot> Near(Vector3 p, float dist)
+        {
+            for (int a = Tile(p.X - dist); a <= Tile(p.X + dist); a++)
+                for (int b = Tile(p.Z - dist); b <= Tile(p.Z + dist); b++)
+                    foreach (var s in TileAt(a, b))
+                        if (Abs(s.pos.X - p.X) < dist && Abs(s.pos.Z - p.Z) < dist)
+                            yield return s;
+        }
+        public static bool Blocks(Spot s, Vector3 p)
+        {
+            float x = Abs(s.pos.X - p.X), z = p.Z - s.pos.Z;
+            if (s.Hut)
+                return ((Abs(x - 2.6f) < .31f && Abs(z) < 2.5f) || (x < 2.85f && (Abs(z - 2.25f) < .35f || Abs(z + 2.25f) < .35f && x > .64f)));
+            if (s.kind == Node.Cave)
+                return (x < 2.7f && x > 1.42f && Abs(z) < 2.6f) || (x < 2.3f && Abs(z - 2) < .53f);
+            return (s.Tree || s.kind == Node.Rock) && D(p, s.pos) < s.Radius + .17f;
+        }
+    }
+}

@@ -1,0 +1,252 @@
+newmtl pigment_493428
+Kd 0.286 0.204 0.157
+illum 1
+newmtl pigment_162820
+Kd 0.086 0.157 0.125
+illum 1
+newmtl pigment_0f1c16
+Kd 0.059 0.110 0.086
+illum 1
+newmtl pigment_172b22
+Kd 0.090 0.169 0.133
+illum 1
+newmtl pigment_182c23
+Kd 0.094 0.173 0.137
+illum 1
+newmtl pigment_192e24
+Kd 0.098 0.180 0.141
+illum 1
+newmtl pigment_14251e
+Kd 0.078 0.145 0.118
+illum 1
+newmtl pigment_15271f
+Kd 0.082 0.153 0.122
+illum 1
+newmtl pigment_162920
+Kd 0.086 0.161 0.125
+illum 1
+newmtl pigment_14261e
+Kd 0.078 0.149 0.118
+illum 1
+newmtl pigment_172a21
+Kd 0.090 0.165 0.129
+illum 1
+newmtl pigment_192e25
+Kd 0.098 0.180 0.145
+illum 1
+newmtl pigment_15281f
+Kd 0.082 0.157 0.122
+illum 1
+newmtl pigment_162a21
+Kd 0.086 0.165 0.129
+illum 1
+newmtl pigment_192f25
+Kd 0.098 0.184 0.145
+illum 1
+newmtl pigment_162921
+Kd 0.086 0.161 0.129
+illum 1
+newmtl pigment_101f18
+Kd 0.063 0.122 0.094
+illum 1
+newmtl pigment_172c23
+Kd 0.090 0.173 0.137
+illum 1
+newmtl pigment_1a3127
+Kd 0.102 0.192 0.153
+illum 1
+newmtl pigment_1a3228
+Kd 0.102 0.196 0.157
+illum 1
+newmtl pigment_193026
+Kd 0.098 0.188 0.149
+illum 1
+newmtl pigment_182e24
+Kd 0.094 0.180 0.141
+illum 1
+newmtl pigment_182d24
+Kd 0.094 0.176 0.141
+illum 1
+newmtl pigment_1b3328
+Kd 0.106 0.200 0.157
+illum 1
+newmtl pigment_1c342a
+Kd 0.110 0.204 0.165
+illum 1
+newmtl pigment_1a3227
+Kd 0.102 0.196 0.153
+illum 1
+newmtl pigment_1b3329
+Kd 0.106 0.200 0.161
+illum 1
+newmtl pigment_12221b
+Kd 0.071 0.133 0.106
+illum 1
+newmtl pigment_1d362b
+Kd 0.114 0.212 0.169
+illum 1
+newmtl pigment_1f3a2e
+Kd 0.122 0.227 0.180
+illum 1
+newmtl pigment_1e382d
+Kd 0.118 0.220 0.176
+illum 1
+newmtl pigment_1e382c
+Kd 0.118 0.220 0.173
+illum 1
+newmtl pigment_1b3228
+Kd 0.106 0.196 0.157
+illum 1
+newmtl pigment_1a3026
+Kd 0.102 0.188 0.149
+illum 1
+newmtl pigment_1c352a
+Kd 0.110 0.208 0.165
+illum 1
+newmtl pigment_223f32
+Kd 0.133 0.247 0.196
+illum 1
+newmtl pigment_203b2f
+Kd 0.125 0.231 0.184
+illum 1
+newmtl pigment_1b3227
+Kd 0.106 0.196 0.153
+illum 1
+newmtl pigment_1c3429
+Kd 0.110 0.204 0.161
+illum 1
+newmtl pigment_203c30
+Kd 0.125 0.235 0.188
+illum 1
+newmtl pigment_1d372c
+Kd 0.114 0.216 0.173
+illum 1
+newmtl pigment_213d30
+Kd 0.129 0.239 0.188
+illum 1
+newmtl pigment_244336
+Kd 0.141 0.263 0.212
+illum 1
+newmtl pigment_152820
+Kd 0.082 0.157 0.125
+illum 1
+newmtl pigment_224033
+Kd 0.133 0.251 0.200
+illum 1
+newmtl pigment_1f3b2f
+Kd 0.122 0.231 0.184
+illum 1
+newmtl pigment_213f32
+Kd 0.129 0.247 0.196
+illum 1
+newmtl pigment_234235
+Kd 0.137 0.259 0.208
+illum 1
+newmtl pigment_244436
+Kd 0.141 0.267 0.212
+illum 1
+newmtl pigment_203d31
+Kd 0.125 0.239 0.192
+illum 1
+newmtl pigment_1e392e
+Kd 0.118 0.224 0.180
+illum 1
+newmtl pigment_234335
+Kd 0.137 0.263 0.208
+illum 1
+newmtl pigment_1d382c
+Kd 0.114 0.220 0.173
+illum 1
+newmtl pigment_254537
+Kd 0.145 0.271 0.216
+illum 1
+newmtl pigment_254638
+Kd 0.145 0.275 0.220
+illum 1
+newmtl pigment_213d31
+Kd 0.129 0.239 0.192
+illum 1
+newmtl pigment_264739
+Kd 0.149 0.278 0.224
+illum 1
+newmtl pigment_27493a
+Kd 0.153 0.286 0.227
+illum 1
+newmtl pigment_203d30
+Kd 0.125 0.239 0.188
+illum 1
+newmtl pigment_264839
+Kd 0.149 0.282 0.224
+illum 1
+newmtl pigment_264738
+Kd 0.149 0.278 0.220
+illum 1
+newmtl pigment_234234
+Kd 0.137 0.259 0.204
+illum 1
+newmtl pigment_234134
+Kd 0.137 0.255 0.204
+illum 1
+newmtl pigment_254637
+Kd 0.145 0.275 0.216
+illum 1
+newmtl pigment_264638
+Kd 0.149 0.275 0.220
+illum 1
+newmtl pigment_284a3b
+Kd 0.157 0.290 0.231
+illum 1
+newmtl pigment_274839
+Kd 0.153 0.282 0.224
+illum 1
+newmtl pigment_244235
+Kd 0.141 0.259 0.208
+illum 1
+newmtl pigment_2b4f3f
+Kd 0.169 0.310 0.247
+illum 1
+newmtl pigment_2a4f3f
+Kd 0.165 0.310 0.247
+illum 1
+newmtl pigment_254436
+Kd 0.145 0.267 0.212
+illum 1
+newmtl pigment_234033
+Kd 0.137 0.251 0.200
+illum 1
+newmtl pigment_294c3c
+Kd 0.161 0.298 0.235
+illum 1
+newmtl pigment_284b3c
+Kd 0.157 0.294 0.235
+illum 1
+newmtl pigment_294c3d
+Kd 0.161 0.298 0.239
+illum 1
+newmtl pigment_294e3e
+Kd 0.161 0.306 0.243
+illum 1
+newmtl pigment_2b5241
+Kd 0.169 0.322 0.255
+illum 1
+newmtl pigment_2d5443
+Kd 0.176 0.329 0.263
+illum 1
+newmtl pigment_26493a
+Kd 0.149 0.286 0.227
+illum 1
+newmtl pigment_2b5141
+Kd 0.169 0.318 0.255
+illum 1
+newmtl pigment_274a3b
+Kd 0.153 0.290 0.231
+illum 1
+newmtl pigment_2a5040
+Kd 0.165 0.314 0.251
+illum 1
+newmtl pigment_254738
+Kd 0.145 0.278 0.220
+illum 1
+newmtl pigment_2c5443
+Kd 0.173 0.329 0.263
+illum 1

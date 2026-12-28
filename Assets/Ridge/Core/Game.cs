@@ -1,0 +1,350 @@
+using System;
+using System.Collections.Generic;
+using System.Numerics;
+using System.Linq;
+using System.IO;
+using static System.MathF;
+using static Ridge.M;
+namespace Ridge
+{
+    public enum Page
+    {
+        Title, Play, Join, Options, Records, Guide, Pack, Craft, Build, Cache, Pause, End, Wait, Confirm, Map
+    }
+    public class Prefs
+    {
+        public string name = "Ranger", host = "127.0.0.1", invite = "", friends = "";
+        public float sound = .75f, sensitivity = 1, height = 0;
+        public bool blur = true;
+        public bool left, comfort = true, smooth, seated, voice, allowEcho, mute, low;
+    }
+    public class Keys
+    {
+        public float x, y, mx, my, dx, dy, wheel;
+        public bool click, right, held, shift, duck, tab, craft, build, interact, light, reload, back, accept, cancel, attackUp,
+            repair, upgrade, salvage, jump, prev, next, ptt, del, useWater, useFood, heal, vr, drop, menu, grip, openPack, map;
+        public int number, fingers, supportCurl; public float climb;
+        public string typed = "";
+        public float yaw, tilt, aimYaw, aimTilt, draw, squeeze, auxSqueeze;
+        public Vector3 hand, other, eye;
+        public Matrix4x4? pose, support;
+    }
+    public partial class Game : IDisposable
+    {
+        public Session session;
+        public Page page = Page.Title;
+        public Page backPage = Page.Title;
+        public Prefs settings = new Prefs();
+        public Simulation backdrop;
+        public readonly View view = new View();
+        public readonly List<Print> ui = new List<Print>();
+        public bool exit, zoom, vr, voiceDown, replaceAsHost;
+        public int plan = -1, rot, select, field;
+        public float yaw, pitch, now, pull, toastTime;
+        public string toast = "", status = "";
+        public Keys k = new Keys(); Controls cmd;
+        public int focusPlayer;
+        public string root;
+        public Action<Speech> speech;
+        public Run S => session.State;
+        public Hunter Self => session.Me;
+        public Hunter POV => Self != null && Self.dead && S.players.Any(m => m.Alive && m.online) ? S.players.First(m => m.Alive && m.online) : Self;
+        public bool Captured => page == Page.Play;
+        public bool Live => S != null && Self != null;
+        public int lastSound;
+        public float blink; float recoil;
+        public string config => Path.Combine(root, "options.json");
+        public Game(string path)
+        {
+            root = path;
+            Fresh();
+            if (File.Exists(config))
+                try
+                {
+                    settings = Codec.Decode<Prefs>(File.ReadAllText(config)) ?? new Prefs();
+                }
+                catch { }
+            backdrop = new Simulation(7524);
+            backdrop.Join("Ranger");
+            var a = backdrop.s.animals[0];
+            a.p = backdrop.land.Point(.64f, 4.73f);
+            a.yaw = -1.78f;
+            a.kind = K.Hollow;
+            backdrop.s.clock = 329;
+        }
+        void Fresh()
+        {
+            session?.Dispose();
+            session = new Session(root);
+            session.audio = x => { if (!settings.mute) speech?.Invoke(x); };
+            lastSound = 0;
+            plan = -1;
+            rot = 0;
+            pull = 0;
+            zoom = false;
+        }
+        public void Dispose()
+        {
+            Codec.Save(config, settings);
+            session.Dispose();
+        }
+        public void Start(bool host, bool resume = false, int seed = 0)
+        {
+            try
+            {
+                if (session.IsGame || session.Remote)
+                    Fresh();
+                session.Start(settings.name, host, resume, seed);
+                yaw = Self.yaw;
+                pitch = Self.pitch;
+                page = Page.Play;
+                status = "";
+            }
+            catch (Exception e) { Fresh(); status = "Could not start  /  " + e.Message; page = Page.Title; }
+        }
+        void Leave()
+        {
+            Fresh();
+            page = Page.Title;
+            status = "";
+        }
+        void Join()
+        {
+            if (settings.host.Length < 1 || settings.invite.Length < 1)
+            {
+                status = "Enter host address and code";
+                return;
+            }
+            Fresh();
+            session.Connect(settings.host, settings.invite, settings.name);
+            page = Page.Wait;
+            status = "";
+        }
+        public void Prepare()
+        {
+            bool menu = !Live;
+            var a = backdrop.s.animals[0];
+            a.raise = Ease(Sat((Sin(now * .203f) - .74f) * 4.3f));
+            view.Begin(menu ? backdrop.s : S, menu ? backdrop.land : session.Land, menu ? backdrop.s.players[0] : POV, now, menu, vr || settings.low, zoom);
+        }
+        public void Paint()
+        {
+            view.blur = settings.blur;
+            view.leftHand = settings.left;
+            view.squeeze = k.squeeze;
+            view.auxSqueeze = k.auxSqueeze;
+            view.supportPose = k.support;
+            view.Render(!Live ? backdrop.s.players[0] : POV, plan, rot, pull, zoom, page == Page.Pack, null, k.pose);
+        }
+        void Send(Act a, int arg = 0)
+        {
+            cmd.action = a;
+            cmd.arg = arg;
+            cmd.rot = rot;
+        }
+        public void Step(Keys input, float dt)
+        {
+            dt = Min(.23f, dt);
+            k = input;
+            vr = k.vr;
+            now += dt;
+            toastTime -= dt;
+            ui.Clear();
+            cmd = new Controls();
+            zoom = false;
+            if (page == Page.Play && Live)
+            {
+                if (k.back || k.cancel)
+                {
+                    if (plan >= 0)
+                        plan = -1;
+                    else
+                        page = Page.Pause;
+                }
+                else if (k.map)
+                    page = Page.Map;
+                else if (k.tab || k.openPack)
+                {
+                    page = Page.Pack;
+                    select = 0;
+                }
+                else if (k.craft)
+                {
+                    page = Page.Craft;
+                    select = 0;
+                }
+                else if (k.build)
+                {
+                    page = Page.Build;
+                    select = 0;
+                    plan = -1;
+                }
+                else if (Self.Alive)
+                    Play(dt);
+            }
+            else if (k.back || k.cancel)
+            {
+                if (page == Page.Join || page == Page.Confirm)
+                {
+                    page = Page.Title;
+                    status = "";
+                }
+                else if (page == Page.Wait || page == Page.End)
+                    Leave();
+                else if (page == Page.Guide || page == Page.Records || page == Page.Options)
+                {
+                    Codec.Save(config, settings);
+                    page = backPage;
+                }
+                else if (Live)
+                    page = Page.Play;
+            }
+            else if (page == Page.Map && k.map)
+                page = Page.Play;
+            else if (Live && (k.tab || k.craft || k.build || k.openPack))
+            {
+                var p = k.craft ? Page.Craft : k.build ? Page.Build : Page.Pack;
+                page = page == p ? Page.Play : p;
+            }
+            if (vr)
+            {
+                yaw = k.yaw;
+                pitch = k.tilt;
+                cmd.hand = k.hand;
+                cmd.off = k.other;
+                cmd.eye = k.eye;
+                cmd.aimP = k.aimTilt;
+                cmd.aimY = k.aimYaw;
+                cmd.vr = true;
+                cmd.left = settings.left;
+                cmd.fingers = k.fingers;
+                cmd.support = k.supportCurl;
+                cmd.climb = k.climb;
+            }
+            cmd.aiming = zoom || k.right || pull > .38f;
+            cmd.yaw = yaw;
+            cmd.pitch = pitch;
+            voiceDown = settings.voice && Live && k.ptt && Captured;
+            var prior = page;
+            Layout();
+            if (session.Remote || Live)
+            {
+                if (prior != Page.Play)
+                {
+                    cmd.side = cmd.forward = 0;
+                }
+                session.Update(dt, cmd, !session.Serving && (page == Page.Pause || page == Page.Options || page == Page.Guide));
+                if (page == Page.Wait && Live)
+                {
+                    yaw = Self.yaw;
+                    pitch = Self.pitch;
+                    page = Page.Play;
+                }
+                if (Live && S.ended)
+                    page = Page.End;
+                if (session.error.Length > 0 && session.Remote && page != Page.End)
+                {
+                    string e = session.error;
+                    Leave();
+                    status = e;
+                }
+            }
+        }
+        public static I[] Quick = { I.Axe, I.Knife, I.Bow, I.Rifle, I.Shotgun, I.Glass, I.Lamp, I.Torch, I.Spear, I.Maul, I.Saber };
+        void Play(float dt)
+        {
+            var h = Self;
+            yaw += k.dx * .00255f * settings.sensitivity;
+            pitch = Clip(pitch - k.dy * .00255f * settings.sensitivity, -1.49f, 1.49f);
+            if (!vr && k.click && Catalog.Gun(h.held) && h.reload <= 0 && h.cool <= 0 && (h.held == I.Rifle ? h.rounds : h.shells) > 0)
+                recoil = h.held == I.Rifle ? .064f : .097f;
+            if (!vr && recoil > 0)
+            {
+                float rise = recoil * (1 - Exp(-dt * 19));
+                recoil -= rise;
+                pitch = Min(pitch + rise, 1.49f);
+            }
+            cmd.side = k.x;
+            cmd.forward = k.y;
+            cmd.sprint = k.shift;
+            cmd.crouch = k.duck;
+            if (k.jump)
+                Send(Act.Jump);
+            if (k.number > 0 && k.number <= Quick.Length)
+                Send(Act.Equip, (int)Quick[k.number - 1]);
+            if (k.useWater)
+                Send(Act.Equip, (int)I.Water);
+            if (k.heal)
+                Send(Act.Equip, (int)I.Wrap);
+            if (k.useFood)
+                Send(Act.Equip, (int)(h.bag[I.Steak] > 0 ? I.Steak : h.bag[I.Jerky] > 0 ? I.Jerky : I.Berry));
+            if (k.light)
+                Send(Act.Light);
+            if (k.repair)
+                Send(Act.Repair);
+            if (k.upgrade)
+                Send(Act.Upgrade);
+            if (k.salvage)
+                Send(Act.Salvage);
+            if (plan >= 0)
+            {
+                if (k.right || k.reload || k.wheel != 0)
+                    rot = (rot + 1) % 4;
+                if (k.click)
+                    Send(Act.Place, plan);
+                return;
+            }
+            if (k.wheel != 0 || k.next || k.prev)
+            {
+                int i = Array.IndexOf(Quick, h.held);
+                for (int j = 0; j < Quick.Length; j++)
+                {
+                    i = (i + (k.wheel > 0 || k.prev ? -1 : 1) + Quick.Length) % Quick.Length;
+                    if (h.bag[Quick[i]] > 0)
+                    {
+                        Send(Act.Equip, (int)Quick[i]);
+                        break;
+                    }
+                }
+            }
+            if (k.interact)
+            {
+                var t = S.Look(h, session.Land);
+                if (t.piece?.kind == B.Chest)
+                {
+                    Send(Act.Use);
+                    page = Page.Cache;
+                    select = 0;
+                }
+                else if (t.piece?.kind == B.Bench)
+                {
+                    page = Page.Craft;
+                    select = 0;
+                }
+                else
+                    Send(Act.Use);
+            }
+            if (k.reload)
+                Send(Act.Reload);
+            zoom = !vr && k.right && (h.held == I.Glass || h.held == I.Shotgun || h.held == I.Rifle);
+            if (h.held == I.Bow)
+            {
+                if (k.held)
+                    pull = vr ? k.draw : Min(1, pull + dt * 1.32f);
+                if (k.attackUp)
+                {
+                    cmd.draw = pull;
+                    if (pull > .09f)
+                        Send(Act.Attack);
+                    pull = 0;
+                }
+            }
+            else
+            {
+                pull = 0;
+                if (k.click || k.held && !vr && Catalog.Melee(h.held))
+                    Send(Act.Attack);
+            }
+        }
+    }
+}

@@ -1,0 +1,6 @@
+<linker>
+  <assembly fullname="Assembly-CSharp" preserve="all"/>
+  <assembly fullname="Newtonsoft.Json" preserve="all"/>
+  <assembly fullname="System.Numerics" preserve="all" ignoreIfMissing="1"/>
+  <assembly fullname="System.Numerics.Vectors" preserve="all" ignoreIfMissing="1"/>
+</linker>

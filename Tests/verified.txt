@@ -1,0 +1,120 @@
+PASS  monuments and scattered supplies
+PASS  shared fine / coarse terrain edge -2
+PASS  shared fine / coarse terrain edge -1
+PASS  shared fine / coarse terrain edge 0
+PASS  shared fine / coarse terrain edge 1
+PASS  shared fine / coarse terrain edge 2
+PASS  all supply stashes clear the waterline
+PASS  shallow river approaches
+PASS  locate real sloping terrain
+PASS  downslope deck inherits exact height
+PASS  wall shares floor datum
+PASS  door swings through intermediate angles
+PASS  doorway clears but frame remains solid
+PASS  bench recipe Longbow
+PASS  bench recipe Arrow x6
+PASS  bench recipe Bandage
+PASS  bench recipe Pitch torch
+PASS  bench recipe Cloth
+PASS  bench recipe Stick x4
+PASS  bench recipe Hatchet
+PASS  bench recipe Field knife
+PASS  bench recipe Jaw trap
+PASS  bench recipe Hide coat
+PASS  bench recipe Canteen
+PASS  bench recipe Binoculars
+PASS  bench recipe Hunting spear
+PASS  bench recipe War hammer
+PASS  bench recipe Machete
+PASS  bench recipe Plate vest
+PASS  bench recipe Dried venison x2
+PASS  bench recipe Berry cordial
+PASS  bench recipe Trauma kit
+PASS  bench recipe Flashlight
+PASS  bench recipe Cartridge x4
+PASS  bench recipe Shell x3
+PASS  bench recipe Rifle
+PASS  bench recipe Shotgun
+PASS  held model Axe
+PASS  held model Knife
+PASS  held model Bow
+PASS  held model Rifle
+PASS  held model Shotgun
+PASS  held model Glass
+PASS  held model Lamp
+PASS  held model Torch
+PASS  held model Spear
+PASS  held model Maul
+PASS  held model Saber
+PASS  roof hardware cost scales locally
+PASS  healing in warm roofed shelter
+PASS  shelter bonus ends with fuel
+PASS  cabin chest wins over note
+PASS  loot transferred once
+PASS  independent cabin lore target
+PASS  ladder selected from approach
+PASS  continuous rung ascent
+PASS  tower arrival
+PASS  unseen decoy stays on four legs beyond old timer
+PASS  scoped look starts audible head turn
+PASS  visible intermediate deer transformation
+PASS  deer lunges after reveal
+PASS  close attack damage and impact cue
+PASS  varied encounters during first night
+PASS  tracked wrists and finite VR rendering
+PASS  recoil returns to neutral and stops
+PASS  seeded site and terrain identity
+PASS  gathered items cannot be taken twice
+PASS  workbench enforced by host
+PASS  craft consumes materials exactly once
+PASS  insufficient materials rejected
+PASS  campfire placement
+PASS  overlapping placement rejected without cost
+PASS  campfire roasting
+PASS  water purification
+PASS  one player down
+PASS  cooperative revival
+PASS  six minutes to nightfall
+PASS  scripted first anomaly
+PASS  ten-minute night and dawn
+PASS  looted site stays empty at dawn
+PASS  tree under a shelter stays cleared
+PASS  save round trip
+PASS  party wipe
+PASS  mesh Buck
+PASS  mesh Elk
+PASS  mesh Bear
+PASS  mesh Coyote
+PASS  mesh Turkey
+PASS  mesh Rabbit
+PASS  mesh Squirrel
+PASS  mesh Wolf
+PASS  mesh Fox
+PASS  mesh Boar
+PASS  mesh Hollow
+PASS  mesh Whistler
+PASS  mesh Watcher
+PASS  mesh Mimic
+PASS  mesh Burrower
+PASS  mesh Longman
+PASS  entire 960-second simulated cycle at 40 Hz
+PASS  resume after process close
+PASS  only completed dawns recorded
+PASS  wipe reset with no equipment carried
+PASS  four actual loopback TCP participants
+PASS  fifth participant rejected
+PASS  guest moves on render frames between packets
+PASS  VR pose transmitted to desktop host
+PASS  distant push-to-talk excluded
+PASS  party voice packet within range
+PASS  guest action replicated to teammate
+PASS  back-to-back equip and light commands preserved
+PASS  revival replicated
+PASS  reconnect to reserved seat
+PASS  single score and remote team wipe
+PASS  title pointer starts a run
+PASS  backpack menu
+PASS  input moves character
+PASS  map and terrain contours
+PASS  full draw hits deer and creates harvestable game
+119 checks passed

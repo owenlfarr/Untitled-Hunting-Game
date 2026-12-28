@@ -1,0 +1,74 @@
+HUSH RIDGE   /   PLAYTEST 2
+Windows x64   •   Private co-op for up to four players
+
+START
+
+Extract the entire ZIP and open HushRidge.exe inside the extracted folder.
+Keep the WAV files, Print.png and shaders next to the executable.
+This Windows client includes its own .NET runtime. No Unity install is needed.
+F11 toggles fullscreen. Esc goes back. Options includes a shorter view distance.
+
+FIRST DAY
+
+1. Start a solo run. Face a tree and hold the left mouse button for three strikes.
+   Press E near loose stone, sticks and fiber. Pick berries when low on food.
+2. Press B. Select Campfire, then Place. You need 3 timber and 2 stone.
+   Aim at a clear spot and left-click when the preview is green.
+   Press R to rotate a piece and Esc to leave building mode.
+3. Use B to place a Workbench for 5 timber and 2 stone. Stand beside it.
+   Press C. Make a longbow with 3 sticks and 3 fiber. Craft six arrows
+   with 2 sticks and 1 stone. Open Tab to equip the bow or press 3.
+4. Hold left mouse to draw and release to shoot. Use E to harvest, roast,
+   fill from the creek, boil water or add timber to a lit fire.
+5. Press M. Look for the tent a few steps north. Aim at the cache and
+   press E, select a picture, then TAKE ONE. Aiming at paper reads a note.
+   A roof by a burning fire restores health. Bigger roofs need scrap.
+6. Night begins after six minutes and lasts ten. Carry a light. Watch
+   the tree line when the birds go quiet.
+
+CONTROLS
+
+WASD / mouse       Move / look
+Shift / Ctrl       Sprint / crouch
+Space              Jump or release a ladder
+E                  Interact, revive, use door or attach to ladder
+W / S on ladder    Climb up / down
+1 to 8 / wheel     Switch gear. Wheel also cycles new melee weapons
+Left / right mouse Attack / aim. Use R to reload
+F                  Toggle flashlight
+Tab / C / B / M    Backpack / recipes / build / map
+G / T / H          Eat / drink / bandage
+J / U / Delete     Repair / reinforce / dismantle
+Q in Backpack      Drop one item
+V                  Hold to speak when push-to-talk is enabled
+
+PLAY WITH FRIENDS
+
+Use this revision on all devices on the same trusted local network.
+One person chooses Host co-op, sets a name and selects Host new.
+Others choose Join co-op. Use the host's local IPv4 address and six-digit
+code. A suggested LAN address appears by the host's party list when available.
+If multiple adapters are active, use the host's Wi-Fi or Ethernet IPv4.
+127.0.0.1 refers to your own machine. The game uses TCP 39481. This is a
+private, unencrypted connection. Do not expose the port to the internet.
+
+Enable push-to-talk in Options. Voice range is 28 metres. Mimic replay is
+separate and opt-in. The host retains up to three recent voice packets in
+session memory if you enable replay. Turning replay off clears the buffer.
+
+Stand near a downed friend and use E before they bleed out. A survivor can
+bring the party back at dawn. A full wipe ends the run and saves the record.
+The host needs to stay connected. Multiplayer time continues in menus.
+Use the same profile and host to reclaim a seat after a disconnect.
+
+SAVES AND TEST STATUS
+
+Windows data lives under %LOCALAPPDATA%\NorthFork\HushRidge.
+This version uses expedition-v2.json and records-v2.json. The old files stay
+in place. A new run can overwrite your current Playtest 2 save.
+
+This is a cross-compiled desktop playtest build. The desktop game ran under
+Linux. The Windows executable, microphones and physical Quest sessions still
+need testing on their target hardware. The separate Unity project includes
+the OpenXR code and build commands. This Windows client is for keyboard
+and mouse.

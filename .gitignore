@@ -1,0 +1,15 @@
+/[Ll]ibrary/
+/[Tt]emp/
+/[Oo]bj/
+/[Bb]uilds/
+/[Ll]ogs/
+/[Uu]serSettings/
+.vs/
+.idea/
+*.sln
+*.csproj.user
+/Desktop/bin/
+/Desktop/obj/
+*.apk
+*.aab
+.DS_Store
