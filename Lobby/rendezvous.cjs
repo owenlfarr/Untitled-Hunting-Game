@@ -13,7 +13,11 @@ const DATA = 1, END = 2, CLOSE = 3
 const chunk = 16384
 const isKey = id => typeof id === 'string' && /^[a-f0-9]{64}$/.test(id)
 const test = process.env.HUSH_TEST_GROUP
-const protocol = test ? version + '-' + createHash('sha256').update(test).digest('hex').slice(0,12) : version
+// Photon limits concurrently active app versions. Isolate automated tests
+// by room name within the same version as the shipping client.
+const prefix = test ? 't-' + createHash('sha256').update(test).digest('hex').slice(0,16) + '-' : ''
+const publicRoom = prefix + 'pub-'
+const privateRoom = prefix + 'priv-'
 
 module.exports = function photonLobby (mode, send) {
   if (mode === 'lan' || mode === 'dht') return null
@@ -57,8 +61,8 @@ module.exports = function photonLobby (mode, send) {
   function rooms () {
     if (!browsing || !client?.isInLobby() || host || target) return
     for (const room of client.availableRooms()) {
-      if (!room.name.startsWith('pub-') || !room.isOpen || room.removed) continue
-      const id = room.name.slice(4)
+      if (!room.name.startsWith(publicRoom) || !room.isOpen || room.removed) continue
+      const id = room.name.slice(publicRoom.length)
       if (!isKey(id)) continue
       const details = room.getCustomProperty('ridge')
       if (typeof details !== 'string' || details.length > 256) continue
@@ -102,7 +106,7 @@ module.exports = function photonLobby (mode, send) {
 
   function connect () {
     if (closed || client) return
-    const c = client = new Client(Photon.ConnectionProtocol.Wss, appId, protocol)
+    const c = client = new Client(Photon.ConnectionProtocol.Wss, appId, version)
     c.setLogLevel(Photon.LogLevel.OFF)
     c.onStateChange = state => {
       if (closed || c !== client) return
@@ -122,7 +126,9 @@ module.exports = function photonLobby (mode, send) {
         retry = setTimeout(() => { retry = null; dispatch() }, 1200)
       } else reconnect(c)
     }
-    c.onError = code => {
+    c.onError = (code, detail) => {
+      if (closed || c !== client) return
+      if (String(detail).includes(String(Errors.MaxCcuReached))) send('capacity')
       if (process.env.HUSH_TEST_GROUP) console.warn('Photon error', code)
       reconnect(c)
     }
@@ -166,7 +172,7 @@ module.exports = function photonLobby (mode, send) {
 
   const api = {
     host (topic, id, accept, info, visible) {
-      host = { id, accept, info, visible, name: visible ? 'pub-' + id : 'priv-' + topic }
+      host = { id, accept, info, visible, name: visible ? publicRoom + id : privateRoom + topic }
       browsing = null
       dispatch()
     },
@@ -174,7 +180,7 @@ module.exports = function photonLobby (mode, send) {
     list (callback) { browsing = callback; rooms() },
     join (topic, id, ready) {
       if (target || closed) return
-      target = { name: id ? 'pub-' + id : 'priv-' + topic, id, ready }
+      target = { name: id ? publicRoom + id : privateRoom + topic, id, ready }
       dispatch()
     },
     dial (paired) {
