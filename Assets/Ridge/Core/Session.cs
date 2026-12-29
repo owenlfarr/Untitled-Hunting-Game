@@ -49,15 +49,20 @@ namespace Ridge
                 return packet;
             }
         }
+        // Each link reads on its own thread. Reuse the inflated buffer so
+        // large world frames don't allocate a growing array on every receive.
+        [ThreadStatic] static MemoryStream receiveBuffer;
+        [ThreadStatic] static byte[] receiveChunk;
         public static T Receive<T>(BinaryReader br, int limit)
         {
             int n = br.ReadInt32();
             if (n < 1 || n > limit)
                 throw new InvalidDataException("Frame size");
             using (var zip = new DeflateStream(new MemoryStream(br.ReadBytes(n)), CompressionMode.Decompress))
-            using (var raw = new MemoryStream())
             {
-                var buf = new byte[4096];
+                var raw = receiveBuffer ?? (receiveBuffer = new MemoryStream());
+                raw.SetLength(0);
+                var buf = receiveChunk ?? (receiveChunk = new byte[4096]);
                 int k;
                 while ((k = zip.Read(buf, 0, buf.Length)) > 0)
                 {
@@ -66,6 +71,7 @@ namespace Ridge
                     raw.Write(buf, 0, k);
                 }
                 var json = Encoding.UTF8.GetString(raw.GetBuffer(), 0, (int)raw.Length);
+                if (raw.Capacity > 524288) receiveBuffer = null;
                 return typeof(T) == typeof(string) ? (T)(object)json : Decode<T>(json);
             }
         }
@@ -535,6 +541,7 @@ namespace Ridge
         readonly Dictionary<int, (Vector3 p, float yaw, float gait, float rise)> goals = new Dictionary<int, (Vector3, float, float, float)>();
         readonly Dictionary<int,(Vector3 eye, Vector3 hand, Vector3 off, float aimYaw, float aimPitch, float pitch)> tracking =
             new Dictionary<int,(Vector3,Vector3,Vector3,float,float,float)>();
+        readonly Dictionary<int, Beast> previousAnimals = new Dictionary<int, Beast>();
         void ReceiveWorld(Run update)
         {
             Run previous = State;
@@ -625,10 +632,11 @@ namespace Ridge
                 goals[int.MinValue] = (t.p,t.yaw,t.stride,0);
                 t.p=previous.traveller.p; t.yaw=previous.traveller.yaw; t.stride=previous.traveller.stride;
             }
+            foreach (var animal in previous.animals)
+                previousAnimals[animal.id] = animal;
             foreach (var a in State.animals)
             {
-                var last = previous.animals.Find(b => b.id == a.id);
-                if (last == null || Vector3.DistanceSquared(a.p, last.p) > 16)
+                if (!previousAnimals.TryGetValue(a.id, out var last) || Vector3.DistanceSquared(a.p, last.p) > 16)
                     continue;
                 goals[a.id] = (a.p, a.yaw, a.gait, a.raise);
                 a.p = last.p;
@@ -636,13 +644,15 @@ namespace Ridge
                 a.gait = last.gait;
                 a.raise = last.raise;
             }
+            previousAnimals.Clear();
         }
         void Predict(Controls c, float dt)
         {
             if (State.ended)
                 return;
             cameraOffset *= MathF.Exp(-dt * 14);
-            float blend = 1 - MathF.Exp(-dt * 19);
+            // Follow about 80% of a new pose within one 50 ms host interval.
+            float blend = 1 - MathF.Exp(-dt * 32);
             foreach (var a in State.animals)
                 if (goals.TryGetValue(a.id, out var goal))
                 {
