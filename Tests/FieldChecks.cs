@@ -93,7 +93,8 @@ namespace Ridge
             Expect(twin.veins.SequenceEqual(mine.veins) && mine.lures.Count>0,"identical multiplayer veins and lures");
             Expect(w.Peaks.Count>0 && w.Peaks.All(p=>p.pos.Y>100 && w.CaveAt(p.pos).id==p.id),"snowy portals indexed");
             var summit=w.Peaks.First();
-            Console.WriteLine("Seed 7524 alpine entrances "+string.Join(", ",w.Peaks.Select(p=>p.pos)));
+            Expect(w.Peaks.Any(p=>D(p.pos,Vector3.Zero)<View.SummitRange &&
+                w.Y(p.pos.X,p.pos.Z+64)>180),"a jagged summit is within skyline range from spawn");
             var ice=w.MineAt(summit);
             Expect(ice.veins.Any(v=>v.item==I.Froststone) && !mine.veins.Any(v=>v.item==I.Froststone) &&
                 ice.veins.Where(v=>v.item==I.Diamond).Sum(v=>v.amount)>=20,"summit exclusives and enough diamonds for beacon");

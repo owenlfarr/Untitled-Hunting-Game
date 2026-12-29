@@ -190,12 +190,13 @@ namespace Ridge
             }
             return g;
         }
+        public const float SummitRange=1350;
         void DistantPeaks()
         {
             foreach(var peak in land.Peaks)
             {
                 float d=D(peak.pos,eye);
-                if(d>770 || Vector3.Dot(dir,peak.pos-eye)<-170) continue;
+                if(d>SummitRange || Vector3.Dot(dir,peak.pos-eye)<-170) continue;
                 // Project towards the eye to fit inside the sky box without
                 // changing the angular size or bearing of the summits.
                 float scale=Min(1,276/(d+132));
@@ -212,7 +213,7 @@ namespace Ridge
                 {
                     float a = k * Turn / 190;
                     float h = 13 + j * 7 + 7 * Sin(4 * a + j) + 6 * Sin(9 * a + j * 34) + 3 * Sin(15 * a + j) + 4 * Rand(k % 190, j, 19);
-                    return Dir(a) * (181 + j * 27) + Up * h;
+                    return Dir(a) * (181 + j * 27) + Up * (.52f*h);
                 }
                 int col = new[] { 0x364435, 0x4a554d, 0x5e6b67, 0x747b76 }[j];
                 for (int k = 0; k < 190; k++)
