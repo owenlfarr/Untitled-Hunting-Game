@@ -1,11 +1,29 @@
 'use strict'
 // Stage only the Windows runtime and its dependencies, including license files.
 // npm ci --prefix Lobby --ignore-scripts --os=win32 --cpu=x64
-// node Lobby/package.cjs <published game directory>
+// node Lobby/package.cjs <published game directory> [player.exe]
+// node Lobby/package.cjs --check [Lobby directory]
 const fs = require('node:fs')
 const path = require('node:path')
+// Verify actual imports and native bindings. An older install may still have
+// node.exe but lack a newly required module, especially after a git pull.
+if (process.argv[2] === '--check') {
+  const root = path.resolve(process.argv[3] || __dirname)
+  const load = require('node:module').createRequire(path.join(root, 'lobby.cjs'))
+  for (const [name, version] of Object.entries(load('./package.json').dependencies)) {
+    const actual = load('./node_modules/' + name + '/package.json').version
+    if (actual !== version) throw Error(name + ' needs ' + version + ', found ' + actual)
+    load(name)
+  }
+  load('./relay.json')
+  load('./rendezvous.cjs')
+  load('./lobby.cjs')
+  return
+}
 const dest = path.resolve(process.argv[2])
-if (!fs.existsSync(path.join(dest, 'HushRidge.exe'))) throw Error('Publish the Windows game first')
+const player = process.argv[3] || 'HushRidge.exe'
+if (!['HushRidge.exe', 'HushRidgeVR.exe'].includes(player) ||
+    !fs.existsSync(path.join(dest, player))) throw Error('Publish the Windows game first')
 const output = path.join(dest, 'Lobby')
 const modules = path.join(__dirname, 'node_modules')
 fs.mkdirSync(output, { recursive: true })
@@ -25,4 +43,9 @@ fs.cpSync(modules, path.join(output, 'node_modules'), {
 for (const name of ['sodium-native', 'udx-native']) {
   const native = path.join(output, 'node_modules', name, 'prebuilds/win32-x64', name + '.node')
   if (!fs.existsSync(native)) throw Error('Missing native dependency ' + name)
+}
+if (process.platform === 'win32') {
+  require('node:child_process').execFileSync(path.join(output, 'node.exe'), [__filename, '--check', output], {
+    stdio: 'inherit', windowsHide: true
+  })
 }

@@ -20,7 +20,17 @@ namespace Ridge
             if (lobby != null && !lobby.failed) return true;
             CloseLobby();
             try { lobby = new Lobby(); return true; }
-            catch (Exception) { status = vr ? "Multiplayer unavailable. Restart the game and retry." : "Multiplayer unavailable. Check the Lobby folder in the Windows download."; return false; }
+            catch (Exception ex)
+            {
+#if UNITY_ANDROID && !UNITY_EDITOR
+                UnityEngine.Debug.LogWarning("Multiplayer service startup / "+ex.Message);
+                status = "Quest could not start the lobby service. Retry to reconnect.";
+#else
+                status = ex is System.IO.FileNotFoundException ? "Missing Lobby folder. Extract the full Windows ZIP." :
+                    "Could not launch the Lobby helper. Check Lobby/node.exe.";
+#endif
+                return false;
+            }
         }
         void CloseLobby()
         {
@@ -74,7 +84,11 @@ namespace Ridge
             {
                 bool failed = lobby == null || lobby.failed;
                 Text(failed ? "Multiplayer could not start" : "Starting multiplayer...",212,225,27,failed ? Red : Amber);
-                if (failed && Button("RETRY",212,314,273,62,true,26)) ReturnToBrowser();
+                if (failed)
+                {
+                    Text(lobby?.failure ?? status,212,276,19,Ghost);
+                    if (Button("RETRY",212,332,273,62,true,26)) ReturnToBrowser();
+                }
                 return;
             }
             Text(lobby.status, 693, 94, 20, lobby.listed ? Sea : Ghost);
@@ -128,7 +142,7 @@ namespace Ridge
                 float y = 281 + row * 60;
                 Rect(212, y, 496, 54, 0x1d2b25);
                 Text(room.name, 226, y + 6, 20, Paper);
-                Text("Day " + room.day + "   /   " + (room.lan ? "LAN" : room.relay ? "Relay" : room.ms + " ms"), 226, y + 30, 16, Ghost);
+                Text("Day " + room.day + "   /   " + (room.lan ? "LAN" : room.relay ? "Photon" : room.ms + " ms"), 226, y + 30, 16, Ghost);
                 Text(room.online + "/4", 445, y + 14, 20, Sea);
                 if (room.online == 4) Text("FULL", 581, y + 15, 18, Ghost);
                 else if (Button(room.used == 4 ? "REJOIN" : "JOIN", 554, y + 6, 146, 42, false, 19))

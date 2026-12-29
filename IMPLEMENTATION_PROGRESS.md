@@ -1,3 +1,9 @@
+# Hush Ridge 4.1.1 build 12
+
+The Windows and Quest workers now share Photon Realtime discovery and encrypted transport in the US region. Public listings use room properties. Private rooms use an unlisted invite hash and both paths verify the host key. LAN remains available. The previous Railway endpoint is no longer used by these builds.
+
+Guest motion changes send immediately. Jump and camera prediction preserve local input across delayed acknowledgements. The regression suite passed 449 checks, with a separate three-player Photon test and a mixed Windows and simulated Quest run covering night changes, inventory and reconnects. Physical headset verification remains outstanding.
+
 # Hush Ridge 4.1.1 build 11
 
 ## Gameplay and package checkpoint

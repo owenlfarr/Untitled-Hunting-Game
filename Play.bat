@@ -8,16 +8,24 @@ if errorlevel 1 (
  pause
  exit /b 1
 )
-if not exist "Lobby\node_modules\node-win-x64\bin\node.exe" (
+set "lobbyNode=Lobby\node_modules\node-win-x64\bin\node.exe"
+call :checkLobby >nul 2>&1
+if errorlevel 1 (
  where npm.cmd >nul 2>&1
  if errorlevel 1 (
   echo Install Node.js 24 to enable multiplayer from source. Solo is available.
  ) else (
-  call npm.cmd ci --prefix Lobby --ignore-scripts --no-fund || goto failed
+  echo Refreshing multiplayer dependencies...
+  call npm.cmd ci --prefix Lobby --include=optional --ignore-scripts --no-fund --no-audit || goto failed
+  call :checkLobby || goto failed
  )
 )
 dotnet run --project Desktop -c Release || goto failed
 exit /b 0
+:checkLobby
+if not exist "%lobbyNode%" exit /b 1
+"%lobbyNode%" "Lobby\package.cjs" --check
+exit /b %errorlevel%
 :failed
 echo Launch failed. Check the message above.
 pause

@@ -32,8 +32,14 @@ public final class LobbyService extends Service {
         intent.putExtra("port", port);
         ServiceConnection client = new ServiceConnection() {
             public void onServiceConnected(ComponentName n, IBinder b) {}
-            public void onServiceDisconnected(ComponentName n) { Log.w(TAG, "Lobby worker disconnected"); close(activity); }
-            public void onBindingDied(ComponentName n) { close(activity); }
+            private void disconnected() {
+                synchronized (LobbyService.class) {
+                    if (connection == this) close(activity);
+                }
+            }
+            public void onServiceDisconnected(ComponentName n) { disconnected(); }
+            public void onBindingDied(ComponentName n) { disconnected(); }
+            public void onNullBinding(ComponentName n) { disconnected(); }
         };
         if (!app.bindService(intent, client, Context.BIND_AUTO_CREATE))
             throw new IllegalStateException("Cannot bind lobby service");
@@ -70,6 +76,11 @@ public final class LobbyService extends Service {
                                      getApplicationInfo().nativeLibraryDir);
                 Log.e(TAG, "Lobby stopped: " + result);
             } catch (Throwable ex) { Log.e(TAG, "Lobby startup failed", ex); }
+            finally {
+                // Node cannot be restarted in this process. Notify the binding
+                // client of the disconnect so Retry can start a new worker.
+                android.os.Process.killProcess(android.os.Process.myPid());
+            }
         }, "RidgeNetwork", 8L*1024*1024).start();
         return binder;
     }

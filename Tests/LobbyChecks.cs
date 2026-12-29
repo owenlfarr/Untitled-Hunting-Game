@@ -13,7 +13,7 @@ namespace Ridge
         {
             var root = Path.Combine(Path.GetTempPath(), "ridge-lobby-" + Guid.NewGuid().ToString("N"));
             Environment.SetEnvironmentVariable("HUSH_TEST_GROUP", Guid.NewGuid().ToString("N"));
-            string transport = Environment.GetEnvironmentVariable("HUSH_CHECK_TRANSPORT") ?? (internet ? "dht" : "lan");
+            string transport = Environment.GetEnvironmentVariable("HUSH_CHECK_TRANSPORT") ?? (internet ? "relay" : "lan");
             Environment.SetEnvironmentVariable("HUSH_TRANSPORT", transport);
             var timer = Stopwatch.StartNew();
             Game New(string profile)

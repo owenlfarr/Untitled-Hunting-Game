@@ -1,5 +1,5 @@
 #include <jni.h>
-#include <dlfcn.h>
+extern int node_start(int, char **) __asm__("_ZN4node5StartEiPPc");
 #include <string.h>
 #include <stdlib.h>
 #include <stdio.h>
@@ -7,10 +7,6 @@
 // symbols for the two packaged N-API transports loaded from the APK.
 __attribute__((visibility("default")))
 int ridge_node(const char *script, const char *token, int port) {
-    void *lib = dlopen("libnode.so", RTLD_NOW | RTLD_GLOBAL);
-    if (!lib) return -1;
-    int (*start)(int,char**) = (int (*)(int,char**)) dlsym(lib, "_ZN4node5StartEiPPc");
-    if (!start) return -2;
     char num[16];
     snprintf(num, sizeof num, "%d",port);
     const char *args[]={"node",script,token,num};
@@ -24,7 +20,7 @@ int ridge_node(const char *script, const char *token, int port) {
         memcpy(p,args[i],n);
         p+=n;
     }
-    int status = start(4,values);
+    int status = node_start(4,values);
     free(block);
     return status;
 }

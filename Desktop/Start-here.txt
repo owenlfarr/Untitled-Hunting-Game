@@ -101,10 +101,9 @@ start. Guests can type or paste the code and press Enter. For public games,
 choose Join beside the host in the list. Rejoin is for returning hunters
 when all seats have been claimed. Refresh updates the list on demand.
 
-The game uses encrypted peer connections and automatic local discovery.
-Network addresses are visible to peers. Some firewalls and restrictive
-routers can block direct connections. The encrypted relay offers another route.
-Use 4.1.1 build 11 on every PC and headset. Do not mix old Lobby files.
+Multiplayer uses Photon Realtime for Internet play and automatic local
+discovery on a shared network. Direct LAN peers see each other's addresses.
+Use 4.1.1 build 12 on every PC and headset. Do not mix old Lobby files.
 Keep the Lobby folder next to HushRidge.exe.
 
 BLOOD MOON AND FLIGHT

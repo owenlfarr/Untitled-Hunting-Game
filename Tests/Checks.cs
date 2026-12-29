@@ -28,6 +28,7 @@ namespace Ridge
                 RidgeUpdateChecks(root);
                 CrossplayPatchChecks(root);
                 CrimsonChecks();
+                LatencyChecks(root);
                 Expect(!new Frame { run = new Run { players = null } }.Valid(), "reject invalid public lobby roster");
                 Expect(!new Frame { voice = new Speech { clip = new byte[48001] } }.Valid(), "reject oversized inbound voice");
                 Expect(Lobby.Normalize(" abcd-efgh-2345 ") == "ABCDEFGH2345", "normalize invite input");

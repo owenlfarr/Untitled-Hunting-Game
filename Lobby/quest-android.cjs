@@ -26,7 +26,23 @@ function checkAddons (arm, ndkBin, headerFile) {
   }
 }
 
+function checkBridge (dynamic) {
+  for (const lib of ['libnode.so','libsodiumridge.so','libudxridge.so']) {
+    if (!dynamic.split('\n').some(line=>line.includes('(NEEDED)') && line.includes('['+lib+']')))
+      throw Error('Missing Android lobby dependency '+lib)
+  }
+}
+
 function compile (work, sdk, jdk, ndkBin, headerFile) {
+  // Load the engine and both addons in one Android linker group. The addons
+  // import Node-API/uv symbols and were built without a DT_NEEDED for libnode.
+  const arm = join(work,'android/jni/arm64-v8a')
+  const bridge = join(arm,'libridge.so')
+  const tool = name => join(ndkBin,name+(process.platform==='win32'?'.exe':''))
+  execFileSync(tool('clang'),['--target=aarch64-linux-android29','-fPIC','-O2','-shared',
+    join(__dirname,'quest.c'),'-L'+arm,'-Wl,--no-as-needed','-lnode','-lsodiumridge','-ludxridge',
+    '-Wl,-soname,libridge.so','-Wl,-z,defs','-o',bridge],{stdio:'inherit',windowsHide:true})
+  checkBridge(execFileSync(tool('llvm-readelf'),['-d',bridge],{encoding:'utf8',windowsHide:true}))
   checkAddons(join(work,'android/jni/arm64-v8a'), ndkBin, headerFile)
   const aar = join(work, 'android')
   const classes = join(work, 'service-classes')
@@ -52,6 +68,7 @@ function compile (work, sdk, jdk, ndkBin, headerFile) {
   }
 }
 module.exports = compile
+module.exports.checkBridge = checkBridge
 module.exports.checkApi = checkApi
 module.exports.checkAddons = checkAddons
 if (require.main === module) compile(...process.argv.slice(2))

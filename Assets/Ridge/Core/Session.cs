@@ -452,7 +452,7 @@ namespace Ridge
                 {
                     if (req.protocol != 6)
                     {
-                        link.Write(Pack(new Frame { fail = "Everyone needs Hush Ridge 4.1.1 build 11" }));
+                        link.Write(Pack(new Frame { fail = "Everyone needs Hush Ridge 4.1.1 build 12" }));
                         members[link] = -1;
                         continue;
                     }
@@ -491,7 +491,9 @@ namespace Ridge
         readonly Controls[] poses = new Controls[5];
         void SetInput(int pid, Controls c)
         {
-            poses[pid] = c;
+            // A delayed pose must never restart a movement that has already stopped.
+            // Reliable action edges still carry their original aim and are queued below.
+            if (c.seq<=0 || poses[pid]==null || c.seq>=poses[pid].seq) poses[pid] = c;
             if (c.action == Act.None)
                 return;
             var queue = actions[pid];
@@ -513,7 +515,18 @@ namespace Ridge
                     sim.inputs[seat] = poses[seat];
             }
         }
-        int sequence;
+        int sequence, jumpSequence;
+        Controls lastSent;
+        bool MotionEdge(Controls c)
+        {
+            if (lastSent==null || c.action!=Act.None || c.sprint!=lastSent.sprint ||
+                c.crouch!=lastSent.crouch || c.menu!=lastSent.menu || c.vr!=lastSent.vr) return true;
+            // Immediately transmit starts, stops and reversals. Analog stick jitter
+            // and continuous movement stay on the regular pose cadence.
+            int Direction(float x) => x>.08f ? 1 : x<-.08f ? -1 : 0;
+            return Direction(c.forward)!=Direction(lastSent.forward) ||
+                Direction(c.side)!=Direction(lastSent.side) || Direction(c.climb)!=Direction(lastSent.climb);
+        }
         readonly (int seq, Vector3 p)[] history = new (int, Vector3)[64];
         Simulation prediction;
         Vector3 correction;
@@ -542,18 +555,25 @@ namespace Ridge
             if (current != null && before != null && current.Alive && before.Alive && !current.climbing && !before.climbing)
             {
                 var old = history[current.ack & 63];
-                Vector3 delta = current.p - before.p;
-                if (current.ack > 0 && old.seq == current.ack)
-                    delta = current.p - old.p;
-                if (delta.LengthSquared() < 2.25f && Vector3.DistanceSquared(current.p, before.p) < 6.25f)
+                bool matched = current.ack > 0 && old.seq == current.ack;
+                bool waiting = sequence>0 && sequence<64 && current.ack==0;
+                // Before the host receives our first pose, a spawn snapshot has
+                // no corresponding movement to correct. Allow a bounded lead.
+                Vector3 delta = matched ? current.p-old.p : waiting ? Vector3.Zero : current.p-before.p;
+                if (jumpSequence>0 && current.ack>=jumpSequence) jumpSequence=0;
+                bool pendingJump=jumpSequence>0 && sequence-jumpSequence<32;
+                if (delta.LengthSquared() < 2.25f && Vector3.DistanceSquared(current.p, before.p) < (matched || waiting ? 36f : 6.25f))
                 {
+                    // Quantization or tick-boundary noise should not move the camera.
                     correction = delta;
                     // Keep vertical velocity and elevation during a predicted jump. Resolve
                     // steps against the floor at the predicted XZ, not the host's older XZ.
                     correction.Y = 0;
-                    if (Math.Abs(before.p.Y-current.p.Y)<.75f)
+                    if (correction.LengthSquared()<.000225f) correction=Vector3.Zero;
+                    bool inAir = before.fall!=0 && (pendingJump || matched && Math.Abs(delta.Y)<.4f);
+                    if (inAir || Math.Abs(before.p.Y-current.p.Y)<.75f)
                     {
-                        if (before.fall!=0 && Math.Abs(delta.Y)<.65f)
+                        if (inAir || before.fall!=0 && Math.Abs(delta.Y)<.65f)
                         {
                             current.p.Y=before.p.Y;
                             current.fall=before.fall;
@@ -568,6 +588,12 @@ namespace Ridge
                     current.p = new Vector3(before.p.X, current.p.Y, before.p.Z);
                     current.walk = before.walk;
                     current.lift = before.lift;
+                    if (before.flying && current.flying)
+                    {
+                        current.bank=before.bank;
+                        current.glideYaw=before.glideYaw;
+                        current.glideSpeed=before.glideSpeed;
+                    }
                 }
                 else
                     correction = Vector3.Zero;
@@ -659,7 +685,10 @@ namespace Ridge
                 if (history[n].seq >= me.ack)
                     history[n].p += shift;
             if (c.action == Act.Jump && me.fall == 0)
+            {
                 me.fall = 5.3f;
+                jumpSequence = c.seq;
+            }
             while (dt > .00001f)
             {
                 float sub = Math.Min(.025f, dt);
@@ -683,7 +712,10 @@ namespace Ridge
                         id = f.id;
                     if (f.run != null)
                     {
-                        latest = f.run;
+                        // Discard late snapshots without discarding a reliable join,
+                        // scoreboard or voice packet that arrived with them.
+                        if (f.run.elapsed >= ((latest ?? State)?.elapsed ?? 0))
+                            latest = f.run;
                     }
                     if (f.board != null)
                         scores = f.board;
@@ -697,14 +729,21 @@ namespace Ridge
                 }
                 if (Me != null && c != null)
                 {
-                    if ((sendIn -= dt) <= 0 || c.action != Act.None)
+                    sendIn -= dt;
+                    bool send = sendIn<=0 || MotionEdge(c);
+                    if (send)
                     {
-                        sendIn = .030f;
+                        // Carry fractional time across frames instead of rounding
+                        // the send interval up by a whole render frame every time.
+                        sendIn = Math.Max(0, Math.Min(0, sendIn) + .030f);
                         c.seq = ++sequence;
-                        history[sequence & 63] = (sequence, Me.p);
+                        lastSent = c.Copy();
                         client?.Input(c);
                     }
                     Predict(c, Math.Min(.1f, dt));
+                    // The host acknowledges a pose after applying its tick. Saving
+                    // the pre-move position here adds a forward shove on each ack.
+                    if (send) history[sequence & 63] = (sequence, Me.p);
                     Me.yaw = c.yaw;
                     Me.pitch = c.pitch;
                     Me.hand = c.hand;
@@ -714,6 +753,10 @@ namespace Ridge
                     Me.left = c.left;
                     Me.fingers = c.fingers;
                     Me.support = c.support;
+                    Me.aimYaw = c.aimY;
+                    Me.aimPitch = c.aimP;
+                    Me.aiming = c.aiming;
+                    Me.moving = Math.Abs(c.forward)+Math.Abs(c.side)>.1f;
                 }
                 return;
             }

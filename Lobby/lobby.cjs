@@ -1,28 +1,32 @@
 'use strict'
 
 // One process per game. Discovery never exposes the game's TCP listener.
-// The public DHT carries ephemeral routing data. Only an authenticated peer
-// can request the game stream. LAN discovery also works without Internet.
+// Photon hosts Internet rooms. Local discovery also works offline, and
+// HUSH_TRANSPORT=dht is reserved for direct-transport diagnostics.
 const crypto = require('node:crypto')
 const net = require('node:net')
 const udp = require('node:dgram')
-const DHT = require('hyperdht')
 const SecretStream = require('@hyperswarm/secret-stream')
 const { createInterface } = require('node:readline')
 const loopback = '127.0.0.1'
 const group = '239.255.39.81'
 const port = 39482
-const scope = 'hush-ridge/4.1.1/6/' + (process.env.HUSH_TEST_GROUP || 'live') + '/'
+const scope = 'hush-ridge/4.1.1/6-photon/' + (process.env.HUSH_TEST_GROUP || 'live') + '/'
 const mode = process.env.HUSH_TRANSPORT
 function lobby (input, output, authorize = null) {
 let dht = null
-if (mode !== 'lan' && mode !== 'relay') {
-  try { dht = new DHT({ ephemeral: true }) } catch (error) {
+if (mode === 'dht') {
+  try {
+    const DHT = require('hyperdht')
+    dht = new DHT({ ephemeral: true })
+  } catch (error) {
     console.warn('Internet discovery unavailable', error.message)
   }
 }
 const send = (type, data = {}) => output.write(JSON.stringify({ type, ...data }) + '\n')
-const relay = require('./rendezvous.cjs')(mode,send)
+let relay = null
+try { relay = require('./rendezvous.cjs')(mode,send) }
+catch (error) { console.warn('Relay unavailable', error.message) }
 const topic = code => crypto.createHash('sha256').update(scope + code).digest()
 const key = buf => buf.toString('hex')
 const validKey = id => typeof id === 'string' && /^[a-f0-9]{64}$/.test(id)
@@ -112,13 +116,13 @@ async function advertise () {
 function host (cmd) {
   hosting = cmd
   search = null
-  peerKeys = DHT.keyPair(Buffer.from(cmd.seed, 'hex'))
+  peerKeys = SecretStream.keyPair(Buffer.from(cmd.seed, 'hex'))
   info = cmd.info
   if (relay) relay.host(key(topic(cmd.code)),key(peerKeys.publicKey),raw=>{
     if (closing || active.size>=24) return raw.destroy()
     accept(new SecretStream(false,raw,{keyPair:peerKeys}))
-  })
-  if (mode !== 'dht' && mode !== 'relay') {
+  },info,cmd.code === 'PUBLIC')
+  if (!mode || mode === 'lan') {
     lanServer = net.createServer(tcp => {
       if (active.size >= 24) return tcp.destroy()
       tcp.setNoDelay(true)
@@ -143,9 +147,10 @@ function host (cmd) {
   advertise()
 }
 
-function attach (socket, id) {
+function attach (socket, id, viaPhoton) {
   if (joined || socket.destroyed) return socket.destroy()
   joined = true
+  if (!viaPhoton) relay?.close()
   search = null
   const local = proxy = net.createServer(tcp => {
     local.close()
@@ -168,10 +173,10 @@ function request (id, route, target) {
   // players see the join proof and the game connection inside it.
   if (route.relay) {
     if (!relay) return probing.delete(index)
-    relay.dial(key(topic(target.code)),id,raw=>{
+    if (!relay.dial(raw=>{
       if (closing || search!==target || joined) { probing.delete(index); return raw.destroy() }
       authenticate(new SecretStream(true,raw,{remotePublicKey}))
-    },()=>probing.delete(index))
+    })) probing.delete(index)
     return
   }
   let socket
@@ -195,7 +200,7 @@ function request (id, route, target) {
     }).catch(()=>socket.destroy())
     first(socket, msg => {
       if (target !== search || !agrees(socket, target.code, 'reply/' + kind, msg.proof)) return socket.destroy()
-      if (target.join) return attach(socket, id)
+      if (target.join) return attach(socket, id, route.relay)
       socket.end()
       socket.resume()
       if (!/^[A-Za-z0-9_-]{1,15}$/.test(msg.name) || !Number.isInteger(msg.day) ||
@@ -211,7 +216,7 @@ function request (id, route, target) {
 }
 
 function localQuery (target) {
-  if (mode === 'dht' || mode === 'relay') return
+  if (mode && mode !== 'lan') return
   if (!lan) {
     lan = udp.createSocket('udp4')
     lan.on('error', () => send('lanError'))
@@ -240,17 +245,23 @@ async function query (target) {
   for (const [id, route] of routes) if (Date.now() - route.seen > 30000) routes.delete(id)
   localQuery(target)
   if (target.id && routes.has(target.id)) request(target.id, routes.get(target.id), target)
-  if (relay) {
-    const offer = id => {
-      if (!validKey(id) || target.id && id!==target.id) return
-      const recent=routes.get(id)
-      if (!target.join && recent && Date.now()-recent.seen<3800) return
-      request(id,{relay:true},target)
+  if (relay && target.join) {
+    if (!target.queued) {
+      target.queued = true
+      // Let a direct LAN handshake win first on the same network.
+      setTimeout(() => {
+        if (target !== search || joined || closing) return
+        relay.join(key(topic(target.code)), target.id, id => request(id, {relay:true}, target))
+      }, mode ? 0 : 250).unref()
     }
-    if(target.id) {
-      if (!routes.get(target.id)?.relay) setTimeout(()=>offer(target.id),550).unref()
-    } else relay.list(key(topic(target.code)),ids=>ids.forEach(offer))
-  }
+  } else if (relay) relay.list((id, msg) => {
+    if (target !== search || joined || closing || !msg || !/^[A-Za-z0-9_-]{1,15}$/.test(msg.name) ||
+        !Number.isInteger(msg.day) || msg.day < 1 || !Number.isInteger(msg.used) || msg.used < 0 || msg.used > 4 ||
+        !Number.isInteger(msg.online) || msg.online < 0 || msg.online > msg.used) return
+    const other = routes.get(id)
+    if (other?.host && Date.now()-other.seen < 12000) return
+    send('room', {id, name:msg.name, day:msg.day, used:msg.used, online:msg.online, lan:false, relay:true})
+  })
   if (dht && !target.pending) {
     target.pending = true
     try {
@@ -316,7 +327,7 @@ createInterface({ input }).on('line', line => {
   let cmd
   try { cmd = JSON.parse(line) } catch { return stop() }
   if (cmd.type === 'host' && !hosting) host(cmd)
-  if (cmd.type === 'state') info = cmd.info
+  if (cmd.type === 'state') { info = cmd.info; relay?.publish(info) }
   if (cmd.type === 'refresh' && search) query(search)
   if (!hosting && (cmd.type === 'join' || cmd.type === 'browse')) discover(cmd)
 }).on('close', stop)

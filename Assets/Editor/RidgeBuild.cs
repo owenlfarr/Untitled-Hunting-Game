@@ -95,7 +95,7 @@ namespace Ridge.Editor
             PlayerSettings.SetGraphicsAPIs(BuildTarget.Android, new[] { GraphicsDeviceType.Vulkan });
             PlayerSettings.Android.forceInternetPermission = true;
             PlayerSettings.bundleVersion = "4.1.1";
-            PlayerSettings.Android.bundleVersionCode = 11;
+            PlayerSettings.Android.bundleVersionCode = 12;
             EditorUtility.SetDirty(general);
             AssetDatabase.SaveAssets();
             Debug.Log("OpenXR configured. Check XR Plug-in Management > Project Validation before deploying.");
@@ -133,6 +133,31 @@ namespace Ridge.Editor
             var build = BuildPipeline.BuildPlayer(new BuildPlayerOptions { target = target, locationPathName = dest, scenes = new[] { Scene }, options = BuildOptions.None });
             if (build.summary.result != BuildResult.Succeeded)
                 throw new Exception("Build failed. Inspect Editor.log and Project Validation.");
+            if (target == BuildTarget.StandaloneWindows64)
+                StageWindowsLobby(dest);
+        }
+        static void StageWindowsLobby(string dest)
+        {
+            string root = Path.GetDirectoryName(Application.dataPath);
+            string node = Path.Combine(root, "Lobby", "node_modules", "node-win-x64", "bin", "node.exe");
+            if (!File.Exists(node))
+                throw new UnityEditor.Build.BuildFailedException("Install multiplayer dependencies first with npm ci --prefix Lobby --ignore-scripts --os=win32 --cpu=x64");
+            var start = new System.Diagnostics.ProcessStartInfo
+            {
+                FileName = Application.platform == RuntimePlatform.WindowsEditor ? node : "node",
+                WorkingDirectory = root,
+                Arguments = $"Lobby/package.cjs \"{Path.GetDirectoryName(dest)}\" \"{Path.GetFileName(dest)}\"",
+                UseShellExecute = false,
+                CreateNoWindow = true,
+                RedirectStandardError = true
+            };
+            using (var process = System.Diagnostics.Process.Start(start))
+            {
+                string error = process.StandardError.ReadToEnd();
+                process.WaitForExit();
+                if (process.ExitCode != 0)
+                    throw new UnityEditor.Build.BuildFailedException("Windows multiplayer packaging failed. Run npm ci --prefix Lobby --ignore-scripts --os=win32 --cpu=x64 and rebuild.\n" + error);
+            }
         }
     }
     public class AtlasImport : AssetPostprocessor

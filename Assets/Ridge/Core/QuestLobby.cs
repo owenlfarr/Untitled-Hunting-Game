@@ -33,7 +33,7 @@ namespace Ridge
         readonly ConcurrentQueue<Lobby.Event> events;
         volatile TcpClient connection;
         volatile bool closed;
-        public bool HasExited => closed;
+        public bool HasExited => closed; // A failed worker is unbound by Lobby.Dispose on the Unity thread.
         public QuestLobby(ConcurrentQueue<Lobby.Event> queue)
         {
             events = queue;
@@ -46,14 +46,21 @@ namespace Ridge
             }
             try { Service(true); }
             catch { port=0; throw; }
-            Start(Connect);
+            try { Start(Connect); }
+            catch { Shutdown(); throw; }
         }
         static void Start(ThreadStart fn) => new Thread(fn, 4*1024*1024) { IsBackground=true }.Start();
         void Connect()
         {
-            for(int i=0;i<240 && !HasExited;i++)
+            try { ConnectLoop(); }
+            catch(Exception ex) { Debug.LogWarning("Hush Ridge multiplayer startup / "+ex.Message); }
+            finally { Dispose(); }
+        }
+        void ConnectLoop()
+        {
+            for(int i=0;i<400 && !HasExited;i++)
             {
-                var c=new TcpClient();
+                var c=new TcpClient(AddressFamily.InterNetwork);
                 try { c.Connect(IPAddress.Loopback,port); }
                 catch(SocketException) { c.Close();Thread.Sleep(50);continue; }
                 connection=c;
@@ -61,6 +68,7 @@ namespace Ridge
                 try
                 {
                     c.NoDelay=true;
+                    c.ReceiveTimeout=12000;
                     var stream=c.GetStream();
                     Start(() =>
                     {
@@ -73,11 +81,12 @@ namespace Ridge
                                     if(line.Length<1024 && events.Count<256)
                                     {
                                         var msg=Codec.Decode<Lobby.Event>(line);
+                                        if(msg?.type=="ready") c.ReceiveTimeout=0;
                                         if(msg!=null)events.Enqueue(msg);
                                     }
                             }
                         }
-                        catch(Exception) {}
+                        catch(Exception ex) { if(!closed) Debug.LogWarning("Lobby control read / "+ex.Message); }
                         finally { Dispose(); }
                     });
                     using(var writer=new StreamWriter(stream,new System.Text.UTF8Encoding(false)) { AutoFlush=true })
@@ -86,7 +95,7 @@ namespace Ridge
                         foreach(string cmd in commands.GetConsumingEnumerable())writer.WriteLine(cmd);
                     }
                 }
-                catch(Exception) {}
+                catch(Exception ex) { if(!closed) Debug.LogWarning("Lobby control write / "+ex.Message); }
                 finally { Dispose(); }
                 return;
             }
@@ -99,6 +108,7 @@ namespace Ridge
         }
         public void Dispose()
         {
+            if(closed)return;
             closed=true;
             commands.CompleteAdding();
             connection?.Close();

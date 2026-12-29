@@ -94,7 +94,6 @@ function stage(project, work, tools) {
   const bundle = mkdir(join(work,'bundle'))
   fs.copyFileSync(join(work,nodeLib),join(arm,'libnode.so'))
   fs.copyFileSync(join(ndk,'sysroot/usr/lib/aarch64-linux-android/libc++_shared.so'),join(arm,'libc++_shared.so'))
-  run(clang,['--target=aarch64-linux-android29','-fPIC','-O2','-shared',join(lobby,'quest.c'),'-ldl','-o',join(arm,'libridge.so')])
   for (const file of ['quest.cjs','lobby.cjs','rendezvous.cjs','relay.json','Node-LICENSE.txt'])
     fs.copyFileSync(join(lobby,file),join(bundle,file))
   fs.cpSync(modules,join(bundle,'node_modules'),{recursive:true,
@@ -103,15 +102,15 @@ function stage(project, work, tools) {
     const mod = name+'-native', lib = 'lib'+name+'ridge.so'
     fs.copyFileSync(join(modules,mod,'prebuilds/android-arm64',mod+'.node'),join(arm,lib))
   }
-  for (const file of list(arm)) arm64(join(arm,file))
   require(join(lobby,'quest-android.cjs'))(work,tools.sdk,tools.jdk,join(ndk,'bin'),join(work,header))
+  for (const file of list(arm)) arm64(join(arm,file))
   archive(bundle,join(aar,'assets/ridge-worker.zip'),tools.jdk)
   archive(aar,join(project,'Assets/Plugins/Android/RidgeQuest.aar'),tools.jdk)
   console.log('Quest lobby staged for ARM64.')
 }
 function checkPackage(badging, names, xml) {
   const line = badging.split(/\r?\n/).find(x=>x.startsWith("package: ")) || ''
-  ensure(line.includes("name='com.northfork.hushridge'") && line.includes("versionCode='11'") &&
+  ensure(line.includes("name='com.northfork.hushridge'") && line.includes("versionCode='12'") &&
     line.includes("versionName='"+version+"'"),'Unexpected application ID or version: '+line)
   ensure(badging.includes("android.permission.INTERNET"), 'Missing Internet permission')
   ensure(/^targetSdkVersion:'34'$/m.test(badging), 'Quest must target SDK 34')

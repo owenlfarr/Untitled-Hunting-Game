@@ -31,6 +31,7 @@ namespace Ridge
         public readonly List<Event> rooms = new List<Event>();
         public string status = "Finding lobbies...";
         public bool failed, listed;
+        public string failure { get; private set; } = "";
         public bool ready { get; private set; }
         bool local, localFailed, online, offline, relayed;
         int lastDay, lastCount = -1, lastOnline = -1;
@@ -46,6 +47,8 @@ namespace Ridge
             string folder = Path.Combine(AppContext.BaseDirectory, "Lobby");
 #if UNITY_EDITOR
             folder = Path.Combine(Directory.GetCurrentDirectory(), "Lobby");
+#elif UNITY_STANDALONE_WIN
+            folder = Path.GetFullPath(Path.Combine(UnityEngine.Application.dataPath, "../Lobby"));
 #elif !UNITY_5_3_OR_NEWER
             // dotnet run builds into Desktop/bin/<configuration>/net8.0.
             if (!File.Exists(Path.Combine(folder, "lobby.cjs")) &&
@@ -140,15 +143,25 @@ namespace Ridge
         public Event Poll()
         {
             long time = timer.ElapsedMilliseconds;
-            if (worker.HasExited) failed = true;
+            if (worker.HasExited)
+            {
+                failed = true;
+#if UNITY_ANDROID && !UNITY_EDITOR
+                if (failure=="") failure = ready ? "Quest service stopped. Retry to restart it." : "Quest service did not connect. Retry to restart it.";
+#else
+                failure = "Check that the full Lobby folder is beside the game.";
+#endif
+            }
             rooms.RemoveAll(room => time - room.seen > 22000);
             while (events.TryDequeue(out var e))
             {
                 switch (e.type)
                 {
+                    case "startupError": failed=true; failure="Quest could not load the multiplayer modules."; break;
                     case "ready": ready = true; break;
                     case "online": online = listed = true; offline = false; break;
                     case "offline": offline = true; online = false; listed = relayed; break;
+                    case "capacity": failed = true; failure = "Photon is at player capacity. Retry shortly."; break;
                     case "relay": relayed = listed = true; break;
                     case "relayLost": relayed = false; listed = online; break;
                     case "lan": local = true; break;
@@ -162,7 +175,7 @@ namespace Ridge
                         break;
                 }
             }
-            status = failed ? "Lobby service stopped" : !ready ? "Starting multiplayer" : online ? "Online" : relayed ? "Relay online" :
+            status = failed ? "Lobby service stopped" : !ready ? "Starting multiplayer" : online ? "Online" : relayed ? "Photon online" :
                 offline || time > 15000 ? (localFailed && !local ? "Network unavailable" : "Local network only") :
                 local ? "LAN ready / connecting" : "Finding lobbies...";
             return null;
@@ -171,7 +184,9 @@ namespace Ridge
         {
             // EOF also closes the helper after a crash. Let a host withdraw
             // its announcement without delaying the render thread.
-#if !UNITY_ANDROID || UNITY_EDITOR
+#if UNITY_ANDROID && !UNITY_EDITOR
+            if (failed || worker.HasExited) QuestLobby.Shutdown();
+#else
             try { worker.StandardInput.Close(); } catch (IOException) { }
 #endif
             worker.Dispose();

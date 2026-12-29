@@ -1,1 +1,1 @@
-{"name":"hush-ridge-lobby","version":"4.1.0","private":true,"dependencies":{"@hyperswarm/secret-stream":"6.9.2","hyperdht":"6.37.0","ws":"8.23.4"},"optionalDependencies":{"node-win-x64":"24.24.0"}}
+{"name":"hush-ridge-lobby","version":"4.1.0","private":true,"dependencies":{"@hyperswarm/secret-stream":"6.9.2","hyperdht":"6.37.0","photon-realtime":"4.4.0","ws":"8.23.4"},"optionalDependencies":{"node-win-x64":"24.24.0"}}
