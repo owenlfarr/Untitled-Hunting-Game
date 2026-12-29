@@ -26,7 +26,7 @@ SubShader {
         o.col=v.color.rgb;
         return o;
     }
-float3 uEye,uMist,uSky,uSun,uBeam,uOrigin,uLantern;
+float3 uEye,uMist,uSky,uSun,uBeam,uOrigin,uLantern,uBeacon;
 float4 uParams,uFire,uCave,uLunar;
 float uMode;
 float4 uComfort;
@@ -80,7 +80,12 @@ float3 shade(float3 w,float3 N,float3 base,float3 localPos){
         float3 cloud=lerp(float3(.045,.058,.098),lerp(float3(1.,.96,.85),float3(1.,.56,.31),sunset),f);
         result=lerp(bg,cloud,veil);
     }
-    else if(uMode==3)result=lerp(base*float3(.46,.61,.77)*(.12+.89*f),horizon,clamp((d-122.)/189.,.14,.93));
+    else if(uMode==3){
+        // The skydome ridges have local heights below 60. Real peaks
+        // yield to the seamless near terrain within its draw radius.
+        if(localPos.y>42. && distance(localPos.xz,uEye.xz)<88.) discard;
+        result=lerp(base*float3(.46,.61,.77)*(.12+.89*f),horizon,clamp((d-127.)/260.,.14,.93));
+    }
     else if(uMode==4&&base.r<.32)result=float3(.027,.023,.019);
     else if(uMode==6)result=float3(.28,.94,.7);
     else if(uMode==7)result=float3(1.,.21,.13);
@@ -113,17 +118,21 @@ float3 shade(float3 w,float3 N,float3 base,float3 localPos){
         // Attenuate skylight inside the mountain, leaving fire and carried lights intact.
         float3 localCave=w-uCave.xyz;
         float tunnelZ=localCave.z;
-        float shelter=uCave.w*smoothstep(-1.,7.,tunnelZ)*(1.-smoothstep(31.,34.,tunnelZ))
-            *(1.-smoothstep(10.,12.,abs(localCave.x)))*smoothstep(.15,2.75,-localCave.y);
+        float shelter=uCave.w*smoothstep(-1.,7.,tunnelZ)*(1.-smoothstep(83.,86.,tunnelZ))
+            *(1.-smoothstep(26.,28.,abs(localCave.x)))*smoothstep(.15,2.75,-localCave.y);
         light=lerp(light,float3(.027,.034,.052),shelter);
         horizon=lerp(horizon,float3(.009,.013,.021),shelter);
         float r=length(w-uFire.xyz);
         light+=float3(2.36,.91,.28)*uFire.w*clamp(1.-r/8.,0.,1.)/(1.+r*.2);
         float lamp=length(w-uLantern);
         light+=float3(.74,.5,.21)*clamp(1.-lamp/6.,0.,1.)/(1.+lamp*.24);
+        float field=(1.-smoothstep(12.,68.,length(w-uBeacon)))*(1.-shelter);
+        light+=float3(.92,1.15,1.28)*field;
+        reach=max(reach,field*100.);
         float spot=smoothstep(.867,.959,dot(normalize(w-uOrigin),uBeam));
         light+=float3(1.58,1.42,1.09)*spot*heavy/(1.+d*d*.007);
-        float a=clamp(d/reach,0.,1.);
+        float alpine=smoothstep(65.,105.,w.y)*(1.-shelter);
+        float a=clamp(d/reach,0.,1.)*(1.-.39*alpine);
         float3 c=base*tex*light;
         if(uMode==8)c+=float3(.52,.07,.05);
         c=lerp(c,horizon,(.22*a+.78*a*a)*.965);

@@ -23,6 +23,7 @@ namespace Ridge
             {
                 Vector3 v = Solid ? V(Width, Low ? .58f : 1.28f, .09f) :
                     kind == B.Chest || kind == B.Bench ? V(.76f, .5f, .42f) :
+                    kind == B.Beacon ? V(.72f,1.69f,.72f) :
                     kind == B.Lantern ? V(.16f, .31f, .16f) :
                     kind == B.Furnace ? V(.65f,.84f,.65f) :
                     Catalog.Bed(kind) ? V(.84f, .24f, .57f) :
@@ -84,20 +85,34 @@ namespace Ridge
             float reach = h.pitch < -.38f ? Clip((h.Eye.Y - h.p.Y) / Tan(-h.pitch), .55f, 4.1f) : 2.62f;
             // Preserve lateral aim while sliding the footprint flush to a wall.
             var v = h.p + Dir(h.yaw) * reach;
-            bool mounted = false;
+            bool mounted = false, hanging = false;
             if (kind == B.Lantern)
             {
-                var ray = Dir(h.yaw,h.pitch);
+                var origin=h.vr ? h.p+h.hand : h.Eye;
+                var ray = h.vr ? Dir(h.aimYaw,h.aimPitch) : Dir(h.yaw,h.pitch);
                 float nearest = 4.15f;
                 foreach (var wall in structures)
                 {
+                    if(wall.Slab && ray.Y>.08f)
+                    {
+                        float underside=wall.Datum+.19f-(wall.kind==B.Footing ? .56f : .21f);
+                        float upDistance=(underside-origin.Y)/ray.Y;
+                        var anchor=origin+ray*upDistance;
+                        if(upDistance>.12f && upDistance<nearest && wall.Covers(anchor,-.18f))
+                        {
+                            nearest=reach=upDistance;
+                            v=anchor-Up*.74f;
+                            mounted=hanging=true;
+                        }
+                        continue;
+                    }
                     if (wall.kind != B.Wall) continue;
                     var normal = Dir(wall.rot * PI/2);
                     float dot = Vector3.Dot(normal,ray);
                     if (Abs(dot)<.08f) continue;
-                    float t = Vector3.Dot(normal,wall.p-h.Eye)/dot;
+                    float t = Vector3.Dot(normal,wall.p-origin)/dot;
                     if (t <= .38f || t >= nearest) continue;
-                    var hit = h.Eye + ray*t;
+                    var hit = origin + ray*t;
                     if (Abs(Vector3.Dot(hit-wall.p,Dir((wall.rot+1)*PI/2))) > wall.Width-.19f ||
                         hit.Y < wall.p.Y+.64f || hit.Y > wall.p.Y+2.38f) continue;
                     nearest = reach = t;
@@ -105,6 +120,37 @@ namespace Ridge
                     v = hit + Dir(rot*PI/2)*.33f;
                     v.Y = Clip(hit.Y-wall.p.Y-.32f,.44f,1.76f)+wall.p.Y;
                     mounted = true;
+                    hanging = false;
+                }
+                if(w.Below(h.p))
+                {
+                    var cave=w.CaveAt(h.p);
+                    for(float t=.04f;t<nearest;t+=.04f)
+                    {
+                        var point=origin+ray*t;
+                        if(!w.RockAt(point)) continue;
+                        var inside=point-ray*.04f;
+                        float above=inside.Y-w.Surface(inside);
+                        if(above<.62f) break;
+                        if(above>3.43f && ray.Y>0)
+                        {
+                            v=inside-Up*.74f;
+                            hanging=true;
+                        }
+                        else
+                        {
+                            var d=inside-cave.pos;
+                            rot=-1;
+                            for(int face=0;face<4;face++)
+                                if(!w.Open(cave,d-Dir(face*PI/2)*.055f)) { rot=face; break; }
+                            if(rot<0) { rot=0; break; }
+                            v=inside+Dir(rot*PI/2)*.39f-Up*.32f;
+                            hanging=false;
+                        }
+                        mounted=true;
+                        reach=t;
+                        break;
+                    }
                 }
             }
             if (!mounted) foreach (var b in structures)
@@ -123,7 +169,7 @@ namespace Ridge
             if (!mounted) v.Y = Support(v, ground);
             var part = new Piece
             {
-                p = v, mounted = mounted,
+                p = v, mounted = mounted, hanging = hanging,
                 kind = kind,
                 rot = rot,
                 hp = Catalog.Plans[(int)kind].life,
@@ -144,7 +190,7 @@ namespace Ridge
                 foreach (var b in structures)
                     if (b.Blocks(point, .01f) || b.InsideSlab(point)) error = "Blocked";
             }
-            if (D(h.p, v) < .44f || w.CaveWall(v)) error = "Clear the passage";
+            if ((!hanging && D(h.p, v) < .44f) || w.CaveWall(v)) error = "Clear the passage";
             if (!w.Below(v)) foreach (var node in w.Near(v, 5))
                     if (node.Site ? Wilderness.Blocks(node, v) : !Gone(node.id) && (node.Tree || node.kind == Node.Rock) &&
                         D(v, node.pos) < node.Radius + (kind == B.Lantern ? .17f : .68f) && Abs(node.pos.Y - v.Y) < (node.Tree ? 10 : 1))

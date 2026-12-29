@@ -70,8 +70,85 @@ namespace Ridge
             Expect(!second.State.Night && !guest.State.Night && s.players.Count == 3, "three-player dawn replication");
         }
 
+        static void MineChecks()
+        {
+            var sim=new Simulation(7524);
+            var h=sim.Join("Miner");
+            var w=sim.land;
+            var s=sim.s;
+            var cave=w.Sites.First(x=>x.kind==Node.Cave);
+            var mine=w.MineAt(cave);
+            var seen=new bool[13,13];
+            int count=0;
+            void Visit(int x,int z)
+            {
+                if(!mine.Cell(x,z) || seen[x,z]) return;
+                seen[x,z]=true;
+                count++;
+                Visit(x-1,z); Visit(x+1,z); Visit(x,z-1); Visit(x,z+1);
+            }
+            Visit(6,0);
+            Expect(count>=97 && count==mine.open.Cast<bool>().Count(x=>x),"all 49 rooms connected to entrance");
+            var twin=new Wilderness(7524).MineAt(cave);
+            Expect(twin.veins.SequenceEqual(mine.veins) && mine.lures.Count>0,"identical multiplayer veins and lures");
+            Expect(w.Peaks.Count>0 && w.Peaks.All(p=>p.pos.Y>100 && w.CaveAt(p.pos).id==p.id),"snowy portals indexed");
+            var summit=w.Peaks.First();
+            var ice=w.MineAt(summit);
+            Expect(ice.veins.Any(v=>v.item==I.Froststone) && !mine.veins.Any(v=>v.item==I.Froststone) &&
+                ice.veins.Where(v=>v.item==I.Diamond).Sum(v=>v.amount)>=20,"summit exclusives and enough diamonds for beacon");
+            var vein=ice.veins.First(v=>v.item==I.Diamond);
+            var foot=vein.p+vein.normal*1.7f;
+            h.p=w.Chamber(summit,foot.X-summit.pos.X,foot.Z-summit.pos.Z);
+            h.yaw=Angle(vein.p-h.Eye);
+            h.pitch=Atan2(vein.p.Y-h.Eye.Y,D(h.Eye,vein.p));
+            h.held=I.Pickaxe;
+            h.bag[I.Pickaxe]=1;
+            Expect(w.Below(h.p) && !w.CaveWall(h.p) && w.RockAt(vein.p-vein.normal*.5f) &&
+                s.Hint(h,w).Contains("Diamond"),"vein on solid wall in reachable room");
+            for(int j=0;j<vein.Hits;j++)
+            {
+                h.cool=0;
+                sim.Do(h,new Controls{action=Act.Attack});
+            }
+            Expect(s.Gone(vein.id) && h.bag[I.Diamond]==vein.amount && !w.VeinTarget(s,h,out _),"pickaxe depletes shared vein once");
+            var price=s.BuildCost(B.Beacon,h.p);
+            h.bag[I.Diamond]=19;
+            Expect(!h.bag.Pay(price),"beacon rejects 19 diamonds");
+            h.bag[I.Diamond]=20;
+            Expect(h.bag.Pay(price) && h.bag[I.Diamond]==0,"beacon consumes exactly 20 diamonds");
+            h.bag[I.Scrap]=3; h.bag[I.Fiber]=8;
+            h.pitch=1.5f;
+            var ceiling=s.Preview(h,w,B.Lantern,0,out string reason);
+            Expect(reason=="" && ceiling.hanging && ceiling.p.Y>h.p.Y+2,"cave ceiling mount "+reason);
+            h.p=w.Point(0,0);
+            s.structures.Clear();
+            s.structures.Add(new Piece{p=h.p+Up*2.5f,kind=B.Floor,hp=100});
+            var lamp=s.Preview(h,w,B.Lantern,0,out reason);
+            Expect(reason=="" && lamp.hanging && lamp.p.Y<h.p.Y+2,"overhead floor mount "+reason);
+            h.pitch=h.yaw=0;
+            var wall=new Piece{kind=B.Wall,p=h.p+Vector3.UnitZ*1.5f,hp=160};
+            s.structures.Add(wall); h.bag[I.Rock]=12;
+            sim.Do(h,new Controls{action=Act.Upgrade});
+            Expect(wall.level==3 && wall.hp==1120 && h.bag[I.Rock]==0,"reinforce with stone directly");
+            h.held=I.Rod; h.bobber=h.p; h.bite=s.elapsed=1; h.cool=0;
+            sim.Do(h,new Controls{action=Act.Attack});
+            Expect(h.bag[I.Scales]==3,"fishing yields scales");
+            h.bag[I.Scales]=12; h.bag[I.Cloth]=2;
+            s.structures.Add(new Piece{kind=B.Bench,p=h.p-Vector3.UnitZ*2,hp=100});
+            sim.Do(h,new Controls{action=Act.Craft,arg=Array.FindIndex(Catalog.Recipes,x=>x.item==I.ScaleArmor)});
+            h.hp=100; h.Hurt(50);
+            Expect(h.hp==72 && h.bag[I.Scales]==0,"scale mail reduces damage");
+            h.p=mine.lures[0].p;
+            s.animals.Clear(); s.spawn=9000;
+            sim.Tick(.025f);
+            Expect(h.Alive && s.spent[mine.lures[0].id]<0,"ore mimic telegraphs before dropping");
+            for(int j=0;j<25;j++) sim.Tick(.025f);
+            Expect(!h.Alive && h.cause=="The False Seam","ceiling strike downs armored hunter");
+        }
+
         static void FieldChecks()
         {
+            MineChecks();
             var sim = new Simulation(7524);
             var h = sim.Join("Wren");
             var w = sim.land;

@@ -162,6 +162,20 @@ namespace Ridge
                 Box(0,.45f,.584f,.4f,.27f,.04f,open?0xe77936:0x4d2920);
                 for(int i=-2;i<=2;i++)Box(i*.08f,.42f,.619f,.024f,.33f,.035f,Iron);
             }
+            else if (b == B.Beacon)
+            {
+                g.Tube(Vector3.Zero,Up*.31f,.72f,.54f,0x535360,8);
+                g.Tube(Up*.31f,Up*2.34f,.23f,.15f,0x313142,8);
+                for(int j=0;j<4;j++)
+                {
+                    var d=Dir(j*PI/2);
+                    g.Tube(d*.53f+Up*.23f,d*.18f+Up*1.5f,.091f,.062f,Brass,5);
+                    g.Tube(Up*2.05f,d*.45f+Up*2.65f,.069f,.033f,Brass,5);
+                    g.Tube(d*.45f+Up*2.65f,Up*3.39f,.034f,.021f,Brass,5);
+                }
+                g.Tube(Up*2.23f,Up*2.78f,.04f,.33f,0x3cbace,6);
+                g.Tube(Up*2.78f,Up*3.22f,.33f,.012f,0xbdfaff,6);
+            }
             else if (b == B.Lantern)
             {
                 for (int j=-1;j<=1;j+=2)

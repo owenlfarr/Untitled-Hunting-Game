@@ -50,7 +50,7 @@ namespace Ridge
         {
             if (!Alive)
                 return;
-            hp = Max(0, hp - x * (bag[I.Vest] > 0 && x >= 5 ? .72f : 1));
+            hp = Max(0, hp - x * (x < 5 ? 1 : bag[I.ScaleArmor] > 0 ? .56f : bag[I.Vest] > 0 ? .72f : 1));
             cause = reason;
             hit = directional ? .46f : 0;
             if (hp <= 0)
@@ -79,7 +79,7 @@ namespace Ridge
     {
         internal Piece Copy() => (Piece)MemberwiseClone();
         public Vector3 p; public B kind; public int rot, hp, level; public float fuel;
-        public bool open, mounted; public Bag box; public float hinge; public int site;
+        public bool open, mounted, hanging; public Bag box; public float hinge; public int site;
         public bool Low => Catalog.SmallEdge(kind) || kind == B.Fence || kind == B.Gate || kind == B.Spikes;
         public float Width => Catalog.SmallEdge(kind) || kind == B.QuarterFloor ? .75f : 1.5f;
         public float Depth => Solid ? 0 : kind == B.QuarterFloor || kind == B.HalfFloor ? .75f : 1.5f;
@@ -187,6 +187,8 @@ namespace Ridge
         }
         public string Hint(Hunter h, Wilderness w)
         {
+            if (w.Below(h.p) && w.VeinTarget(this,h,out var mineral))
+                return mineral.Rarity + " " + Catalog.Name(mineral.item) + (h.held==I.Pickaxe ? "  /  Swing to mine" : "  /  Needs pickaxe");
             if (FacingTrader(h)) return traveller.Offer;
             if (Catalog.Axe(h.held))
             {

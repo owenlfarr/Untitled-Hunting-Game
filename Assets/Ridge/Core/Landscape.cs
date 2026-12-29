@@ -10,7 +10,7 @@ namespace Ridge
     {
         public Action<Geo, Matrix4x4, int> draw;
         public Action<Geo> release;
-        public Vector3 eye, dir, lantern, fire, sky, haze, star, beam, beamOrigin;
+        public Vector3 eye, dir, lantern, beacon, fire, sky, haze, star, beam, beamOrigin;
         public float light, clock, time, fog, fov, firePower, flash;
         public bool title, mobile, mergeTrees, xr;
         public float impact;
@@ -113,6 +113,11 @@ namespace Ridge
                     bool cliff = (Abs(p.Y - e.Y) + Abs(t.Y - q.Y)) / step > .97f;
                     if (cliff)
                         c = Blend(0x504942, 0xaca59a, land.Noise(x * .4f, z * .4f, 67));
+                    if(p.Y>87+Rand(x,z,14)*9)
+                    {
+                        float grade=(Abs(p.Y-e.Y)+Abs(t.Y-q.Y))/step;
+                        c=grade>3.35f && p.Y<159 ? 0x656b7d : Blend(0xb4c9d9,0xfffefa,Rand(x,z,29));
+                    }
                     int color = Tint(c, .95f + .1f * Rand(x, z, 9));
                     if (far && (i == 0 || j == 0 || i == 21 || j == 21))
                     {
@@ -157,6 +162,44 @@ namespace Ridge
                     }
                 }
             return g;
+        }
+        // Sample the actual playable height field at a coarser spacing for
+        // the skyline. Only submit high ground, never a second valley floor.
+        Geo Skyline(Spot peak)
+        {
+            var g=new Geo();
+            var row=new Vector3[45];
+            for(int z=-132;z<=132;z+=6)
+            {
+                var prev=Vector3.Zero;
+                for(int i=0;i<45;i++)
+                {
+                    var p=land.Point(peak.pos.X+i*6-132,peak.pos.Z+z)-Up*3;
+                    var old=row[i];
+                    if(i>0 && z>-132 && Max(Max(prev.Y,p.Y),Max(row[i-1].Y,old.Y))>46)
+                    {
+                        float height=(p.Y+row[i-1].Y+old.Y+prev.Y)*.25f;
+                        int c=height>90 ? 0xd2e6fa : 0x586278;
+                        g.Quad(prev,old,p,row[i-1],Geo.Tint(c,.72f+.3f*Rand(i,z,12)));
+                    }
+                    row[i]=p;
+                    prev=old;
+                }
+            }
+            return g;
+        }
+        void DistantPeaks()
+        {
+            foreach(var peak in land.Peaks)
+            {
+                float d=D(peak.pos,eye);
+                if(d>770 || Vector3.Dot(dir,peak.pos-eye)<-170) continue;
+                // Project towards the eye to fit inside the sky box without
+                // changing the angular size or bearing of the summits.
+                float scale=Min(1,276/(d+132));
+                Draw(Get("skyline"+land.seed+"/"+peak.id,()=>Skyline(peak)),
+                    Matrix4x4.CreateScale(scale,eye),3);
+            }
         }
         Geo RidgeLine()
         {
@@ -238,7 +281,7 @@ namespace Ridge
                                 if (!state.Gone(Spot.FlightCache)) Put(Get("deltaWing",Art.WingFrame),s.pos+Up*36.31f);
                                 if (Sin(time*3)>0) Blob(s.pos+V(0,40,1.44f),0xff5126,.22f,.23f,.22f,5);
                             }
-                            if (s.kind==Node.Cave && dist<54)
+                            if (s.kind==Node.Cave && (dist<54 || land.Below(eye) && land.CaveAt(eye).id==s.id))
                             {
                                 Draw(Get("passage"+land.seed+"/"+s.id,()=>land.Passage(s)),Matrix4x4.Identity);
                                 if (!state.Gone(s.id))
@@ -308,7 +351,12 @@ namespace Ridge
                 }
             }
             var cave=land.CaveAt(eye);
-            if(cave.id!=0)
+            if(cave.id!=0 && land.Below(eye) && eye.Z>cave.pos.Z+8)
+            {
+                Draw(Get("mine"+land.seed+"/"+cave.id,()=>land.Passage(cave,true)),Matrix4x4.Identity);
+                Seams(cave);
+            }
+            else if(cave.id!=0)
                 Put(Get("waterAroundCave",()=>{
                     var g=new Geo();
                     void Water(float x,float z,float u,float v) => g.Quad(V(x,0,z),V(x,0,v),V(u,0,v),V(u,0,z),0x477b7a);
@@ -320,7 +368,11 @@ namespace Ridge
                 }),V(cave.pos.X,0,cave.pos.Z),0,1,2);
             else Put(Get("water", () => { var g = new Geo(); g.Quad(V(-180, 0, -180), V(-180, 0, 180), V(180, 0, 180), V(180, 0, -180), 0x477b7a); return g; }), V(eye.X, 0, eye.Z), 0, 1, 2);
             Put(Get("sky", () => { var g = new Geo(); g.Box(Vector3.Zero, 580, 580, 580, 0xffffff); return g; }), eye, 0, 1, 1);
-            Put(Get("ridge", RidgeLine), eye, 0, 1, 3);
+            if (!land.Below(eye))
+            {
+                DistantPeaks();
+                Put(Get("ridge", RidgeLine), eye-Up*(.81f*Max(0,eye.Y-8)), 0, 1, 3);
+            }
             if (crimson>.08f && !land.Below(eye))
                 for(int ember=0;ember<(mobile ? 22 : 49);ember++)
                 {
@@ -342,7 +394,19 @@ namespace Ridge
                     float width = b.kind == B.Wicket ? .46f : 1;
                     Draw(gate,Matrix4x4.CreateScale(width,1,1)*TR(V(-1.35f*width,0,0),-1.58f*Ease(b.hinge))*TR(b.p,yaw));
                 }
-                if (b.mounted && b.kind==B.Lantern)
+                if (b.kind==B.Beacon)
+                {
+                    var crown=b.p+Up*2.76f;
+                    Blob(crown,0xa0faff,.344f,.39f,.344f,5);
+                    for(int i=0;i<6;i++)
+                    {
+                        var mote=crown+Dir(i*Turn/6+time)*.55f+Up*(.32f*Sin(time*2+i));
+                        Blob(mote,0xbdffff,.043f,.066f,.043f,5);
+                    }
+                }
+                if (b.hanging && b.kind==B.Lantern)
+                    Rod(b.p+Up*.61f,b.p+Up*.82f,.031f,Art.Iron);
+                else if (b.mounted && b.kind==B.Lantern)
                 {
                     var hook=b.p+Up*.65f;
                     Rod(hook,hook-Dir(yaw)*.32f,.029f,Art.Iron);
@@ -393,6 +457,18 @@ namespace Ridge
                     }
                 if (b.kind == B.Fire && b.fuel > 0)
                     Flames(b.p);
+                if(b.kind==B.Wall && b.level>=3)
+                    Put(Get("masonry",()=>{
+                        var g=new Geo();
+                        for(int row=0;row<7;row++)
+                        {
+                            int count=4+row%2;
+                            for(int j=0;j<count;j++)
+                                g.Box(V((j+.5f)*3/count-1.5f,.17f+row*.34f,0),3f/count-.017f,.328f,.255f,
+                                    Geo.Tint(0x797875,.8f+.45f*Rand(row,j,27)));
+                        }
+                        return g;
+                    }),b.p,yaw);
                 if (b.level>0 && (b.Solid || b.Slab))
                 {
                     int metal=b.level==4 ? Art.Iron : b.level==3 ? 0x7f7869 : Art.Bark;

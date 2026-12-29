@@ -156,6 +156,7 @@ namespace Ridge
                         Do(h, i);
                     i.action = Act.None;
                 }
+            CeilingHunters();
             Flight(dt);
             MoveShards(dt);
             s.timber.RemoveAll(t => s.elapsed - t.at > 4);
@@ -376,7 +377,7 @@ namespace Ridge
             int prev = (int)(h.walk / 1.82f);
             h.walk += stride;
             if (!c.crouch && prev != (int)(h.walk / 1.82f))
-                s.Sound(h.p.Y <= 0 ? Sfx.splash : Sfx.step, h.p);
+                s.Sound(h.p.Y <= 0 && !land.Below(h.p) ? Sfx.splash : Sfx.step, h.p);
             h.energy = Clip(h.energy + dt * (run ? -13 : h.actionTime > 0 ? 0 : 8), 0, 100);
             h.food = Max(0, h.food - dt * (run ? .128f : .081f));
             h.water = Max(0, h.water - dt * (run ? .171f : .113f));
@@ -393,7 +394,7 @@ namespace Ridge
             if (h.sheltered)
                 h.hp = Min(100, h.hp + dt * .45f);
             float target = 43 + 36 * s.Light + (warm ? 66 : 0) + (shelter ? 22 : 0) - (s.Wet && !shelter ? 23 : 0) - (s.Season == 2 ? 31 : 0)
-                       + (h.bag[I.Coat] > 0 ? 23 : 0) - h.p.Y * .25f - (h.p.Y < 0 && !underground ? 32 : 0);
+                       + (h.bag[I.Coat] > 0 ? 23 : 0) + (h.bag[I.Froststone] > 0 ? 32 : 0) - h.p.Y * .25f - (h.p.Y < 0 && !underground ? 32 : 0);
             h.warm = Mix(h.warm, Clip(target, 0, 100), dt * (warm ? .085f : .014f));
             if (h.food <= 0 || h.water <= 0 || h.warm < 12)
                 h.Hurt(dt * .67f, h.water <= 0 ? "Dehydration" : h.food <= 0 ? "Starvation" : "Hypothermia", false);
@@ -594,6 +595,14 @@ namespace Ridge
                         b[I.Wood]--;
                         h.Say("Repaired");
                     }
+                    else if (i.action == Act.Upgrade && piece.kind == B.Wall && piece.level < 3 && b[I.Rock] >= 12)
+                    {
+                        b[I.Rock] -= 12;
+                        piece.level = 3;
+                        piece.hp = piece.MaxHP;
+                        h.Say("Stone reinforcement / " + piece.hp + " HP");
+                        s.Sound(Sfx.build,piece.p);
+                    }
                     else if (i.action == Act.Upgrade && piece.level < 4 && b[piece.UpgradeItem] >= piece.UpgradeCost)
                     {
                         b[piece.UpgradeItem] -= piece.UpgradeCost;
@@ -603,7 +612,7 @@ namespace Ridge
                         s.Sound(Sfx.build,piece.p);
                     }
                     else
-                        h.Say(i.action==Act.Repair ? "Repair needs 1 timber and a damaged piece" : piece.level==4 ? "Fully reinforced" : "Upgrade needs "+piece.UpgradeCost+" "+Catalog.Name(piece.UpgradeItem));
+                        h.Say(i.action==Act.Repair ? "Repair needs 1 timber and a damaged piece" : piece.level==4 ? "Fully reinforced" : piece.kind==B.Wall && piece.level<3 ? "Reinforce with 12 stone or use "+piece.UpgradeCost+" "+Catalog.Name(piece.UpgradeItem) : "Upgrade needs "+piece.UpgradeCost+" "+Catalog.Name(piece.UpgradeItem));
                     break;
             }
         }
@@ -978,6 +987,16 @@ namespace Ridge
             if (item == I.Pickaxe || item == I.Sickle)
             {
                 bool mine=item==I.Pickaxe;
+                if (mine && land.Below(h.p) && land.VeinTarget(s,h,out var vein))
+                {
+                    int remaining=s.spent.TryGetValue(vein.id,out int hp) ? hp : vein.Hits;
+                    h.strike=vein.p; h.cool=h.vr ? .3f : .55f; h.actionTime=.42f;
+                    s.Sound(Sfx.fracture,vein.p);
+                    s.spent[vein.id]=--remaining;
+                    if (remaining>0) h.Say(Catalog.Name(vein.item)+" / "+remaining+" more hits");
+                    else { Grant(h,vein.item,vein.amount); s.Sound(Sfx.chime,vein.p); }
+                    return;
+                }
                 var node=i.vr && mine ? BladeContact(s,land,h,i) : s.Look(h,land).s;
                 if(node.id!=0 && (mine ? node.kind==Node.Rock : node.kind==Node.Berry || node.kind==Node.Fiber) && D(h.p,node.pos)<2.65f)
                 {

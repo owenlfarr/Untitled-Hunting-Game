@@ -35,6 +35,12 @@ namespace Ridge
                     Block(8,16,4,4,steel); Block(18,5,2,2,Amber);
                     Block(19,7,1,9,edge); Block(18,15,3,3,Red); Block(18,18,3,2,edge);
                 }
+                else if(id==40+(int)B.Beacon)
+                {
+                    Block(3,19,18,3,steel); Block(10,11,4,8,wood);
+                    for(int j=0;j<6;j++) Block(6+j,7+j,12-2*j,1,0x5fe8ed);
+                    Block(7,4,10,3,0xa3ffff); Block(1,6,4,1,edge); Block(19,6,4,1,edge);
+                }
                 else if(id==56)
                 {
                     for (int j=0;j<6;j++) Block(3+j*3,5,2,15,wood);
@@ -87,6 +93,22 @@ namespace Ridge
                 brown=0xa56637, green=0x729a42, lime=0xb6cd69, bone=0xe8d6ad;
             switch(item)
             {
+                case I.Diamond:
+                case I.Froststone:
+                    int gem=item==I.Diamond ? 0x41dce8 : 0xb394ff;
+                    for(int i=0;i<9;i++) P(3+i,10+i,18-2*i,1,gem);
+                    P(3,8,18,2,shine); P(5,5,14,3,gem); P(7,6,3,2,shine);
+                    for(int i=0;i<7;i++) P(8+i/2,10+i,2,1,0x617ba6);
+                    break;
+                case I.ScaleArmor:
+                case I.Scales:
+                    if(item==I.ScaleArmor) { P(4,3,5,17,brown); P(15,3,5,17,brown); P(5,8,14,13,shadow); }
+                    for(int r=0;r<3;r++) for(int j=0;j<3;j++)
+                    {
+                        int scaleX=4+j*5+r%2;
+                        P(scaleX,7+r*4,5,4,0x41868f); P(scaleX+1,9+r*4,3,3,0x8cd9c2); P(scaleX+1,8+r*4,2,1,shine);
+                    }
+                    break;
                 case I.Glider:
                     for(int i=0;i<11;i++)
                     {
@@ -176,6 +198,10 @@ namespace Ridge
                     return "Ammunition for your longbow.";
                 case I.Axe:
                     return "Chop trees or swing at a build\nto dismantle it.";
+                case I.Diamond: return "20 power a field beacon. Mine deep.";
+                case I.Froststone: return "Summit crystal. Carry one for warmth.";
+                case I.Scales: return "Fish for scales. Craft armor at a bench.";
+                case I.ScaleArmor: return "Worn automatically. Cuts heavy hits 44%.";
                 case I.Glider: return "Equip before stepping off a high ledge.";
                 case I.Pickaxe: return "Strike rock for ore and sulfur.";
                 case I.Sickle: return "Equip to sow, water and harvest crops.";
@@ -245,8 +271,8 @@ namespace Ridge
         }
         static int PlanId(int slot) => slot >= (int)B.Roof ? slot + 1 : slot;
         static string[] plansInfo ={
-    "Cook, boil and keep warm.","Aim up to build a ceiling.","Blocks attacks.","Shoot through the opening.","Open and close with interact.","Shelter over a fire heals you.",
-    "Aim down indoors. Leave top open.","A low barrier.","Store extra supplies.","Unlocks every recipe nearby.","Collect clean water.","Hurts attackers.","A raised lookout with a ladder.","Triggers once on contact.","Reinforced stone base.","Leave a passage open.","A hinged fence section.","Aim at a wall or the floor.","Equip a sickle to sow corn.","Smelt iron ore using timber.","3 x 1.5 m / Rotate to turn.","1.5 x 1.5 m balcony tile.","Fits half a floor edge.","1.5 m hinged gate.","Equip a sickle to sow beans.","Equip a sickle to sow squash."};
+    "Cook, boil and keep warm.","Aim up to build a ceiling.","U + 12 stone to reinforce.","Shoot through the opening.","Open and close with interact.","Shelter over a fire heals you.",
+    "Aim down indoors. Leave top open.","A low barrier.","Store extra supplies.","Unlocks every recipe nearby.","Collect clean water.","Hurts attackers.","A raised lookout with a ladder.","Triggers once on contact.","Reinforced stone base.","Leave a passage open.","A hinged fence section.","Aim at floor, wall or ceiling.","Equip a sickle to sow corn.","Smelt iron ore using timber.","3 x 1.5 m / Rotate to turn.","1.5 x 1.5 m balcony tile.","Fits half a floor edge.","1.5 m hinged gate.","Equip a sickle to sow beans.","Equip a sickle to sow squash.","Lights a field up to 68 m away."};
 
         I draggedItem;
         int draggedSlot = -1;
@@ -452,7 +478,7 @@ namespace Ridge
                     }
                 }
                 else
-                    Text(item == I.Vest || item == I.Coat ? "EQUIPPED" : "MATERIAL / SUPPLY", 722, 439, 18, Sea);
+                    Text(item == I.ScaleArmor || item == I.Vest || item == I.Coat ? "EQUIPPED" : "MATERIAL / SUPPLY", 722, 439, 18, Sea);
                 if (!cache)
                 {
                     if (Button("DROP", 718, 490, 124, 40, false, 18) || k.drop)

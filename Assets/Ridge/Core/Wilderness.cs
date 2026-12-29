@@ -18,6 +18,7 @@ namespace Ridge
             yaw = y;
         }
         public const int FlightCache = -9900000;
+        public bool Alpine => kind==Node.Cave && scale>1;
         public bool Summit => kind==Node.Relay && pos.X==-104 && pos.Z==-51;
         public float Platform => Summit ? 36 : 4.32f;
         public bool Tree => kind <= Node.Birch;
@@ -73,6 +74,55 @@ namespace Ridge
             edge = 0;
             return false;
         }
+        // Choose clear mountain sites after the old landmarks have their IDs.
+        // The southern snow ramp is climbable, with teeth of rock to either side.
+        public readonly List<Spot> Peaks=new List<Spot>();
+        readonly Dictionary<int,Vector3> mountainTiles=new Dictionary<int,Vector3>();
+        void RaisePeaks()
+        {
+            for(int ring=0;ring<3;ring++)
+            for(int sector=0;sector<6;sector++)
+            {
+                for(int attempt=0;attempt<48;attempt++)
+                {
+                    float angle=(sector+.5f+(Rand(sector,attempt,seed+ring)-.5f)*.92f)*Turn/6;
+                    float radius=260+ring*510+attempt*5;
+                    var center=V(Round(Sin(angle)*radius),0,Round(Cos(angle)*radius));
+                    if(Shore(center.X,center.Z)<140 ||
+                       Sites.Exists(s=>D(center,s.pos)<(s.kind==Node.Cave ? 215 : 153)) ||
+                       Peaks.Exists(s=>D(center,s.pos)<345)) continue;
+                    for(int a=Tile(center.X-132);a<=Tile(center.X+132);a++)
+                        for(int b=Tile(center.Z-132);b<=Tile(center.Z+132);b++)
+                            mountainTiles[Key(a,b)]=center;
+                    Site(Node.Cave,center.X,center.Z,true);
+                    Peaks.Add(Sites[Sites.Count-1]);
+                    break;
+                }
+            }
+        }
+        float SummitHeight(float x,float z,float ground)
+        {
+            if(!mountainTiles.TryGetValue(Key(Tile(x),Tile(z)),out var p)) return ground;
+            float u=x-p.X,v=z-p.Z;
+            float r=Sqrt(u*u+v*v);
+            if(r>=132) return ground;
+            float shelf=118-1.07f*Max(0,Max(Abs(u)-12,-v-7))-.68f*Max(v-14,0);
+            float teeth=0;
+            for(int i=-1;i<=1;i++)
+            {
+                float dx=u-i*44, dz=v-(i==0 ? 64 : i<0 ? 27 : 12);
+                teeth=Max(teeth, (i==0 ? 198 : i<0 ? 172 : 159)-2.32f*Sqrt(dx*dx+dz*dz));
+            }
+            float broken=Abs(Noise(x/17,z/16,345)-.5f)*23+Abs(Noise(x/6,z/7,226)-.5f)*8;
+            float ramp=Ease(Sat((Abs(u)-5)/21))*Ease(Sat((r-8)/19));
+            float relief=Max(shelf,teeth)-ramp*broken;
+            // Solid bedrock above the ice galleries, even below the jagged ridgeline.
+            float cap=118-.27f*Max(0,v-12)-1.55f*Max(0,Max(Abs(u)-26,Max(-v-7,v-83)));
+            relief=Max(relief,cap);
+            // Keep the portal and first room level beneath the main spire.
+            float blend=Ease(Sat((132-r)/38))*Ease(Sat((Shore(x,z)-34)/36));
+            return Mix(ground,Max(ground,relief),blend);
+        }
         public float Y(float x, float z)
         {
             if (!HutPad(x,z,out var hut,out float edge)) return NaturalHeight(x,z);
@@ -92,7 +142,8 @@ namespace Ridge
             float mountain = high * (48 + Noise(x / 55, z / 67, 3) * 24 + Noise(x / 13, z / 15, 51) * 3.3f);
             float m = Sqrt(x * x + z * z);
             float baseY = Mix(1.6f, meadow + hills * Ease(Sat((edge - 34) / 85)), Ease(Sat((m - 24) / 72)));
-            return Min(.22f * edge, Mix(.64f, baseY, Ease(Sat(edge / 35)))) + mountain * Ease(Sat((edge - 60) / 235)) * Ease(Sat((m - 65) / 185));
+            float raw=Min(.22f * edge, Mix(.64f, baseY, Ease(Sat(edge / 35)))) + mountain * Ease(Sat((edge - 60) / 235)) * Ease(Sat((m - 65) / 185));
+            return sitesReady ? SummitHeight(x,z,raw) : raw;
         }
         public Vector3 Point(float x, float z) => V(x, Y(x, z), z);
         public Vector3 Ground(Vector3 p) => Point(p.X, p.Z);
@@ -156,17 +207,18 @@ namespace Ridge
                 }
             }
             sitesReady = true;
+            RaisePeaks();
         }
         public float Slope(float x, float z) => Max(Abs(Y(x + 2, z) - Y(x - 2, z)), Abs(Y(x, z + 2) - Y(x, z - 2))) * .25f;
-        void Site(Node k, float x, float z)
+        void Site(Node k, float x, float z,bool alpine=false)
         {
-            if (k==Node.Cave)
+            if (k==Node.Cave && !alpine)
             {
                 x=Round(x); z=Round(z);
                 for (int dz=0;dz<=32;dz+=4)
                     if (Shore(x,z+dz)<13 || Slope(x,z+dz)>.36f) return;
             }
-            var spot = new Spot(-1000 - Sites.Count, k, Point(x, z));
+            var spot = new Spot(-1000 - Sites.Count, k, Point(x, z),alpine ? 2 : 1);
             Sites.Add(spot);
             if (k==Node.Cave) IndexCave(spot);
             for (int i = Tile(x - 6); i <= Tile(x + 6); i++)
@@ -216,6 +268,7 @@ namespace Ridge
                 Node k = r < .47f ? (h < .41f ? Node.Pine : r < .35f ? Node.Oak : Node.Birch) : r < .575f ? Node.Rock : r < .64f ? Node.Berry : r < .725f ? Node.Sticks : r < .82f ? Node.Fiber : r < .85f ? Node.Log : Node.Drop;
                 if (k == Node.Drop || (k <= Node.Birch && (h > .65f || Shore(x, z) < 7 && r > .136f || Noise(x / 92, z / 92, 110) > .65f && r > .12f)))
                     continue;
+                if (Y(x,z)>85 && (k!=Node.Rock || r<.54f)) continue;
                 bool cliff = Slope(x, z) > .49f;
                 if (k <= Node.Birch && !cliff)
                 {

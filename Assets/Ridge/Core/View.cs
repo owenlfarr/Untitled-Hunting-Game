@@ -170,10 +170,12 @@ namespace Ridge
                 light*=1-.46f*crimson;
             }
             fire = V(0, -1000, 0);
-            lantern = fire;
+            lantern = beacon = fire;
             firePower = 0;
             foreach (var b in run.structures)
-                if (b.kind == B.Lantern && !b.open && Vector3.Distance(b.p,eye)<Vector3.Distance(lantern,eye))
+                if (b.kind==B.Beacon && Vector3.DistanceSquared(b.p,eye)<Vector3.DistanceSquared(beacon,eye))
+                    beacon=b.p+Up*2.76f;
+                else if (b.kind == B.Lantern && !b.open && Vector3.Distance(b.p,eye)<Vector3.Distance(lantern,eye))
                     lantern=b.p+Up*.47f;
                 else if ((b.kind==B.Fire || b.kind==B.Furnace) && b.fuel > 0 && Vector3.Distance(b.p,eye)<Vector3.Distance(fire,eye))
                 {
@@ -469,7 +471,18 @@ namespace Ridge
                 Blob(At(0,tall-.287f,-.064f),0xd7bd8c,.285f,.089f,.218f);
                 Rod(At(0,tall-.82f,.183f),At(0,tall-.335f,.172f),.015f,Art.Bark);
             }
-            if (m.bag[I.Vest] > 0)
+            if (m.bag[I.ScaleArmor]>0)
+            {
+                Draw(Get("troutMail",()=>{
+                    var g=new Geo();
+                    g.Box(Vector3.Zero,.46f,.47f,.12f,0x253937);
+                    for(int i=0;i<5;i++) for(int j=0;j<5;j++)
+                        g.Ball(V((i-2)*.085f+.019f*(j%2),(j-2)*.082f,.075f),.053f,.073f,.029f,
+                            (i+j)%3==0 ? 0x9bdbc9 : 0x529693,5,3);
+                    return g;
+                }),TR(At(0,tall-.522f,.188f),m.yaw));
+            }
+            else if (m.bag[I.Vest] > 0)
             {
                 Draw(Get("cuirass",()=>{var g=new Geo();g.Box(Vector3.Zero,.442f,.414f,.118f,0x353d3a);
                     for(int r=0;r<3;r++)g.Box(V(0,r*.12f-.12f,.07f),.378f,.09f,.033f,0x64706b);

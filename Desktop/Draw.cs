@@ -86,6 +86,7 @@ namespace Ridge
             Set("uOrigin", Flip(v.beamOrigin));
             Set("uBeam", Flip(v.beam));
             Set("uLantern", Flip(v.lantern));
+            Set("uBeacon", Flip(v.beacon));
             Set4("uCave",new Vector4(v.caveVolume.X,v.caveVolume.Y,-v.caveVolume.Z,v.caveVolume.W));
             Set4("uFire", new Vector4(Flip(v.fire), v.firePower));
             Set4("uParams", new Vector4(v.light, v.time, v.fog, v.flash));

@@ -3,7 +3,7 @@ in vec3 wp,localPos;
 in vec3 norm;
 in vec3 col;
 out vec4 finalColor;
-uniform vec3 uEye,uMist,uSky,uSun,uBeam,uOrigin,uLantern;
+uniform vec3 uEye,uMist,uSky,uSun,uBeam,uOrigin,uLantern,uBeacon;
 uniform vec4 uParams,uFire,uCave,uLunar;
 uniform int uMode;
 float noiseCell(vec3 p) {
@@ -52,7 +52,12 @@ vec3 shade(vec3 w,vec3 N,vec3 base){
         vec3 cloud=mix(vec3(.045,.058,.098),mix(vec3(1.,.96,.85),vec3(1.,.56,.31),sunset),f);
         return mix(bg,cloud,veil);
     }
-    if(uMode==3)return mix(base*vec3(.46,.61,.77)*(.12+.89*f),horizon,clamp((d-122.)/189.,.14,.93));
+    if(uMode==3){
+        // The skydome ridges have local heights below 60. Real peaks
+        // yield to the seamless near terrain within its draw radius.
+        if(localPos.y>42. && distance(localPos.xz,vec2(uEye.x,-uEye.z))<158.) discard;
+        return mix(base*vec3(.46,.61,.77)*(.12+.89*f),horizon,clamp((d-127.)/260.,.14,.93));
+    }
     if(uMode==4&&base.r<.32)return vec3(.027,.023,.019);
     if(uMode==5)return base;
     if(uMode==6)return vec3(.28,.94,.7);
@@ -82,17 +87,21 @@ vec3 shade(vec3 w,vec3 N,vec3 base){
     // Attenuate skylight inside the mountain, leaving fire and carried lights intact.
     vec3 localCave=w-uCave.xyz;
     float tunnelZ=-localCave.z;
-    float shelter=uCave.w*smoothstep(-1.,7.,tunnelZ)*(1.-smoothstep(31.,34.,tunnelZ))
-        *(1.-smoothstep(10.,12.,abs(localCave.x)))*smoothstep(.15,2.75,-localCave.y);
+    float shelter=uCave.w*smoothstep(-1.,7.,tunnelZ)*(1.-smoothstep(83.,86.,tunnelZ))
+        *(1.-smoothstep(26.,28.,abs(localCave.x)))*smoothstep(.15,2.75,-localCave.y);
     light=mix(light,vec3(.027,.034,.052),shelter);
     horizon=mix(horizon,vec3(.009,.013,.021),shelter);
     float r=length(w-uFire.xyz);
     light+=vec3(2.36,.91,.28)*uFire.w*clamp(1.-r/8.,0.,1.)/(1.+r*.2);
     float lamp=length(w-uLantern);
     light+=vec3(.74,.5,.21)*clamp(1.-lamp/6.,0.,1.)/(1.+lamp*.24);
-    float spot=smoothstep(.867,.959,dot(normalize(w-uOrigin),uBeam));
+    float field=(1.-smoothstep(12.,68.,length(w-uBeacon)))*(1.-shelter);
+        light+=vec3(.92,1.15,1.28)*field;
+        reach=max(reach,field*100.);
+        float spot=smoothstep(.867,.959,dot(normalize(w-uOrigin),uBeam));
     light+=vec3(1.58,1.42,1.09)*spot*heavy/(1.+d*d*.007);
-    float a=clamp(d/reach,0.,1.);
+    float alpine=smoothstep(65.,105.,w.y)*(1.-shelter);
+        float a=clamp(d/reach,0.,1.)*(1.-.39*alpine);
     vec3 c=base*tex*light;
     if(uMode==8)c+=vec3(.52,.07,.05);
     c=mix(c,horizon,(.22*a+.78*a*a)*.965);

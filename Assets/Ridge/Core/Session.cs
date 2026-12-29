@@ -357,7 +357,7 @@ namespace Ridge
                     if (hostKey != null)
                         using (var mac = new System.Security.Cryptography.HMACSHA256(Encoding.UTF8.GetBytes(Identity)))
                             token = BitConverter.ToString(mac.ComputeHash(Encoding.ASCII.GetBytes(hostKey)), 0, 16).Replace("-", "");
-                    client.Write(Pack(new Request { protocol = 6, who = Clean(name), key = token, code = pin }));
+                    client.Write(Pack(new Request { protocol = 7, who = Clean(name), key = token, code = pin }));
                 }
                 catch (Exception) { error = "Cannot reach that host"; }
             })
@@ -456,7 +456,7 @@ namespace Ridge
                     continue;
                 if (slot == 0)
                 {
-                    if (req.protocol != 6)
+                    if (req.protocol != 7)
                     {
                         link.Write(Pack(new Frame { fail = "Everyone needs Hush Ridge 4.1.1 build 12" }));
                         members[link] = -1;

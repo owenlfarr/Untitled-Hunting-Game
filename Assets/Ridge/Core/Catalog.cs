@@ -34,11 +34,11 @@ namespace Ridge
     }
     public enum I
     {
-        None, Axe, Bow, Knife, Rifle, Shotgun, Glass, Torch, Arrow, Round, Shell, Wood, Rock, Stick, Fiber, Berry, Hide, Scrap, Cloth, Meat, Steak, Water, Dirty, Wrap, Coat, Battery, Lamp, Trap, Canteen, Spear, Maul, Saber, Jerky, Tonic, Vest, Splint, Hammer, Rod, IronAxe, SteelAxe, Pickaxe, Sickle, Ore, Sulfur, Iron, Fish, Fillet, Poultry, RoastBird, Venison, Haunch, Stew, Corn, Bean, Squash, Glider, Count
+        None, Axe, Bow, Knife, Rifle, Shotgun, Glass, Torch, Arrow, Round, Shell, Wood, Rock, Stick, Fiber, Berry, Hide, Scrap, Cloth, Meat, Steak, Water, Dirty, Wrap, Coat, Battery, Lamp, Trap, Canteen, Spear, Maul, Saber, Jerky, Tonic, Vest, Splint, Hammer, Rod, IronAxe, SteelAxe, Pickaxe, Sickle, Ore, Sulfur, Iron, Fish, Fillet, Poultry, RoastBird, Venison, Haunch, Stew, Corn, Bean, Squash, Glider, Diamond, Scales, ScaleArmor, Froststone, Count
     }
     public enum B
     {
-        Fire, Floor, Wall, Window, Door, Roof, Ramp, Fence, Chest, Bench, Catcher, Spikes, Stand, Snare, Footing, Frame, Gate, Lantern, Garden, Furnace, HalfFloor, QuarterFloor, Rail, Wicket, BeanBed, SquashBed
+        Fire, Floor, Wall, Window, Door, Roof, Ramp, Fence, Chest, Bench, Catcher, Spikes, Stand, Snare, Footing, Frame, Gate, Lantern, Garden, Furnace, HalfFloor, QuarterFloor, Rail, Wicket, BeanBed, SquashBed, Beacon
     }
     public enum K
     {
@@ -84,7 +84,7 @@ namespace Ridge
     }
     public static class Catalog
     {
-        static readonly string[] items = { "Empty", "Hatchet", "Longbow", "Field knife", "Rifle", "Shotgun", "Binoculars", "Pitch torch", "Arrow", "Cartridge", "Shell", "Timber", "Stone", "Stick", "Fiber", "Blackberry", "Pelt", "Scrap", "Cloth", "Raw meat", "Roast", "Drinking water", "Creek water", "Bandage", "Hide coat", "Battery", "Flashlight", "Jaw trap", "Canteen", "Hunting spear", "War hammer", "Machete", "Dried venison", "Berry cordial", "Plate vest", "Trauma kit", "Claw hammer", "Fishing rod", "Iron axe", "Steel axe", "Pickaxe", "Sickle", "Iron ore", "Sulfur", "Iron bar", "Trout", "Grilled trout", "Raw fowl", "Roast fowl", "Venison", "Seared venison", "Hunter stew", "Sweet corn", "Snap beans", "Squash", "Hang glider" };
+        static readonly string[] items = { "Empty", "Hatchet", "Longbow", "Field knife", "Rifle", "Shotgun", "Binoculars", "Pitch torch", "Arrow", "Cartridge", "Shell", "Timber", "Stone", "Stick", "Fiber", "Blackberry", "Pelt", "Scrap", "Cloth", "Raw meat", "Roast", "Drinking water", "Creek water", "Bandage", "Hide coat", "Battery", "Flashlight", "Jaw trap", "Canteen", "Hunting spear", "War hammer", "Machete", "Dried venison", "Berry cordial", "Plate vest", "Trauma kit", "Claw hammer", "Fishing rod", "Iron axe", "Steel axe", "Pickaxe", "Sickle", "Iron ore", "Sulfur", "Iron bar", "Trout", "Grilled trout", "Raw fowl", "Roast fowl", "Venison", "Seared venison", "Hunter stew", "Sweet corn", "Snap beans", "Squash", "Hang glider", "Diamond", "Fish scales", "Scale armor", "Froststone" };
         public static string Name(I i) => items[(int)i];
         public static string Cost(int[] c)
         {
@@ -111,7 +111,8 @@ namespace Ridge
         new Recipe(I.IronAxe,1,true,w,4,(int)I.Iron,3),new Recipe(I.SteelAxe,1,true,(int)I.IronAxe,1,m,7,h,2,(int)I.Iron,5),
         new Recipe(I.Pickaxe,1,true,w,3,r,6,f,3),new Recipe(I.Sickle,1,true,(int)I.Iron,1,t,3,f,2),
         new Recipe(I.Stew,2,true,(int)I.Haunch,1,(int)I.Water,1,(int)I.Berry,3),
-        new Recipe(I.Glider,1,true,t,24,c,14,f,12,m,8,(int)I.Iron,4)
+        new Recipe(I.Glider,1,true,t,24,c,14,f,12,m,8,(int)I.Iron,4),
+        new Recipe(I.ScaleArmor,1,true,(int)I.Scales,12,c,2,f,4)
     };
         public static Blueprint[] Plans ={
         new Blueprint("Campfire",70,w,3,r,2),new Blueprint("Floor",180,w,10),new Blueprint("Wall",160,w,9),
@@ -124,7 +125,8 @@ namespace Ridge
         new Blueprint("Oil lantern",50,m,1,f,2), new Blueprint("Corn bed",80,w,3,f,2),new Blueprint("Furnace",220,r,16,m,5,w,6),
         new Blueprint("Half floor",115,w,5),new Blueprint("Quarter floor",80,w,3),
         new Blueprint("Short fence",65,w,2),new Blueprint("Short gate",85,w,3,t,1),
-        new Blueprint("Bean bed",80,w,3,f,2),new Blueprint("Squash bed",80,w,4,f,2)
+        new Blueprint("Bean bed",80,w,3,f,2),new Blueprint("Squash bed",80,w,4,f,2),
+        new Blueprint("Diamond beacon",440,(int)I.Diamond,20)
     };
         public static string[] Notes ={
         "WARDEN LOG    /    06 OCT\n\nThree deer on the salt lick. Four reflections in the creek.\nI broke camp before the sun went down.",
@@ -161,7 +163,7 @@ namespace Ridge
         void Upgrade(System.Runtime.Serialization.StreamingContext _)
         {
             if (qty == null) return;
-            if (qty.Length == 40 || qty.Length == (int)I.Corn || qty.Length==(int)I.Glider) Array.Resize(ref qty,(int)I.Count);
+            if (qty.Length == 40 || qty.Length == (int)I.Corn || qty.Length==(int)I.Glider || qty.Length==(int)I.Diamond) Array.Resize(ref qty,(int)I.Count);
             if (qty.Length != (int)I.Count) return;
             int retired = this[I.Maul] + this[I.Hammer] + this[I.Saber];
             if (retired > 0)

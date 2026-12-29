@@ -148,6 +148,7 @@ namespace Ridge.UnityClient
                 m.SetVector("uCave",new Vector4(cave.X,cave.Y,cave.Z,cave.W));
                 m.SetVector("uParams", new Vector4(v.light, v.time, v.fog, v.flash));
                 m.SetVector("uLantern", U(v.lantern));
+                m.SetVector("uBeacon", U(v.beacon));
                 m.SetVector("uFire", new Vector4(v.fire.X, v.fire.Y, v.fire.Z, v.firePower));
             }
             optics.Begin(game,camera);
