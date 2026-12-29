@@ -50,13 +50,13 @@ namespace Ridge
             k.ptt = Hold(Key.V);
             k.drop = Tap(Key.Q);
             k.del = Tap(Key.Backspace);
-            for (int i = 1; i <= 8; i++)
+            for (int i = 1; i <= 6; i++)
                 if (Tap((Key)(48 + i)))
                     k.number = i;
             for (int ch = GetCharPressed(); ch > 0; ch = GetCharPressed())
                 if (ch < 127)
                     k.typed += (char)ch;
-            if (game.page == Page.Join && k.duck && Tap(Key.V)) k.typed = GetClipboardText_() ?? "";
+            if (game.page == Page.Join && (k.duck || (OperatingSystem.IsMacOS() && (Hold(Key.LeftSuper) || Hold(Key.RightSuper)))) && Tap(Key.V)) k.typed = GetClipboardText_() ?? "";
             if (Tap(Key.F11))
             {
                 // Keep the same window, graphics context, input capture and network session.
@@ -129,7 +129,9 @@ namespace Ridge
             bool review = store || film || args.Length > 0 && args[0] == "--review";
             if (review)
                 root = Path.Combine(Path.GetTempPath(), "HushQA-" + Guid.NewGuid().ToString("N"));
-            Directory.SetCurrentDirectory(AppContext.BaseDirectory);
+            var assets = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "../Resources"));
+            Directory.SetCurrentDirectory(OperatingSystem.IsMacOS() && File.Exists(Path.Combine(assets, "Print.png"))
+                ? assets : AppContext.BaseDirectory);
             using var game = new Game(root);
             SetTraceLogLevel(TraceLogLevel.Warning);
             SetConfigFlags(ConfigFlags.ResizableWindow | ConfigFlags.AlwaysRunWindow | ConfigFlags.Msaa4xHint | (review ? ConfigFlags.HiddenWindow : 0));

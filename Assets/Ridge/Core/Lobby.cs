@@ -55,7 +55,19 @@ namespace Ridge
                 File.Exists(Path.Combine(AppContext.BaseDirectory, "../../../HushRidge.csproj")))
                 folder = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "../../../../Lobby"));
 #endif
-            string node = Path.Combine(folder, "node.exe");
+            string node = Path.Combine(folder, Path.DirectorySeparatorChar == '/' ? "node" : "node.exe");
+#if !UNITY_5_3_OR_NEWER
+            if (OperatingSystem.IsMacOS())
+            {
+                var resources = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "../Resources/Lobby"));
+                if (File.Exists(Path.Combine(resources, "lobby.cjs")))
+                {
+                    folder = resources;
+                    node = Path.Combine(AppContext.BaseDirectory, "node");
+                    if (!File.Exists(node)) throw new FileNotFoundException("Missing bundled Mac lobby runtime");
+                }
+            }
+#endif
             if (!File.Exists(node) && Path.DirectorySeparatorChar == (char)92)
                 node = Path.Combine(folder, "node_modules", "node-win-x64", "bin", "node.exe");
             if (!File.Exists(Path.Combine(folder, "lobby.cjs")) || !Directory.Exists(Path.Combine(folder, "node_modules")))

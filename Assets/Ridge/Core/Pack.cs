@@ -248,6 +248,58 @@ namespace Ridge
     "Cook, boil and keep warm.","Aim up to build a ceiling.","Blocks attacks.","Shoot through the opening.","Open and close with interact.","Shelter over a fire heals you.",
     "Aim down indoors. Leave top open.","A low barrier.","Store extra supplies.","Unlocks every recipe nearby.","Collect clean water.","Hurts attackers.","A raised lookout with a ladder.","Triggers once on contact.","Reinforced stone base.","Leave a passage open.","A hinged fence section.","Aim at a wall or the floor.","Equip a sickle to sow corn.","Smelt iron ore using timber.","3 x 1.5 m / Rotate to turn.","1.5 x 1.5 m balcony tile.","Fits half a floor edge.","1.5 m hinged gate.","Equip a sickle to sow beans.","Equip a sickle to sow squash."};
 
+        I draggedItem;
+        int draggedSlot = -1;
+        void DrawHotbar(Hunter h, int left, int top, bool editing)
+        {
+            var slots = settings.hotbar;
+            int hovered = -1;
+            for (int j=0;j<6;j++)
+                if (editing && Hover(left+64*j,top,58,58)) hovered = j;
+            if (hovered >= 0 && k.click && slots[hovered] != I.None)
+            {
+                draggedItem = slots[hovered];
+                draggedSlot = hovered;
+            }
+            if (hovered >= 0 && k.right && draggedItem == I.None)
+                slots[hovered] = I.None;
+            if (editing && draggedItem != I.None && (k.attackUp || !k.held))
+            {
+                if (hovered >= 0 && (draggedSlot >= 0 || h.bag[draggedItem] > 0))
+                {
+                    int previous = Array.IndexOf(slots,draggedItem);
+                    if (previous >= 0 && previous != hovered)
+                        slots[previous] = draggedSlot >= 0 ? slots[hovered] : I.None;
+                    slots[hovered] = draggedItem;
+                }
+                draggedItem = I.None;
+            }
+            for (int j=0;j<6;j++)
+            {
+                int x = left + 64*j;
+                I item = slots[j];
+                bool owned = item != I.None && h.bag[item] > 0;
+                bool active = owned && item == h.held;
+                bool over = j == hovered;
+                Rect(x,top,58,58,over ? Sea : active ? Amber : 0x697b6e,235);
+                Rect(x+2,top+2,54,54,over ? 0x324942 : active ? 0x694329 : Dark,248);
+                if (item != I.None)
+                {
+                    Icon((int)item,x+10,top+7,43,owned ? 255 : 80);
+                    if (h.bag[item] != 1)
+                    {
+                        Rect(x+29,top+38,27,18,Dark,230);
+                        Text(h.bag[item].ToString(),x+42,top+38,16,owned ? Paper : Red,255,true);
+                    }
+                }
+                Text((j+1).ToString(),x+5,top+3,16,active ? Amber : Paper);
+            }
+            if (editing && draggedItem != I.None)
+            {
+                Rect(k.mx-24,k.my-24,48,48,Dark,214);
+                Icon((int)draggedItem,k.mx-22,k.my-22,44);
+            }
+        }
         void Inventory()
         {
             var old = page;
@@ -308,6 +360,11 @@ namespace Ridge
                 if (i >= total)
                     continue;
                 var it = craft ? Catalog.Recipes[i].item : build ? I.None : src.At(i);
+                if (page == Page.Pack && !vr && hover && k.click)
+                {
+                    draggedItem = it;
+                    draggedSlot = -1;
+                }
                 Icon(build ? 100 + PlanId(i) : (int)it, x + (build ? 21 : 9), y + 4, build ? 45 : 54);
                 if (build || craft)
                 {
@@ -329,6 +386,7 @@ namespace Ridge
             Rect(699, 240, 365, 306, 0x1c2925);
             if (total == 0)
             {
+                if (!vr && page == Page.Pack) DrawHotbar(h,212,573,true);
                 Text("Empty", 722, 264, 26);
                 Text(cache ? "Pick a Backpack item to store." : "Collect supplies in the woods.", 722, 328, 20, Ghost);
                 return;
@@ -402,7 +460,8 @@ namespace Ridge
                     if (box != null && Button("STORE ONE", 851, 490, 194, 40, false, 18))
                         Send(Act.Deposit, (int)item);
                 }
-                Text(cache ? "Take supplies, or open Backpack to deposit." : "E marks the item in your hands.", 212, 572, 19, Ghost);
+                if (cache || vr)
+                    Text(cache ? "Take supplies, or open Backpack to deposit." : "E marks the item in your hands.", 212, 572, 19, Ghost);
                 if (Button("BUILD FIRE", 699, 565, 173, 49, false, 18))
                 {
                     page = Page.Build;
@@ -416,6 +475,11 @@ namespace Ridge
             }
             if (h.notice > 0 && h.message.Length < 51)
                 Text(h.message, 212, 637, 17, Amber);
+            if (!vr && page == Page.Pack)
+            {
+                Text("Drag items to slots  /  Right-click to clear",212,551,17,Ghost);
+                DrawHotbar(h,212,573,true);
+            }
         }
     }
 }

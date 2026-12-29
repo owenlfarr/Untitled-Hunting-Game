@@ -16,6 +16,7 @@ namespace Ridge
         public string name = "Ranger", friends = "";
         public float sound = .75f, sensitivity = 1, height = 0, handPitch;
         public bool blur = true;
+        public I[] hotbar = new I[6];
         public int pinSeed, pinIndex;
         public Vector3[] pins = new Vector3[3];
         public bool[] pinned = new bool[3];
@@ -68,6 +69,13 @@ namespace Ridge
                     settings = Codec.Decode<Prefs>(File.ReadAllText(config)) ?? new Prefs();
                 }
                 catch { }
+            if (settings.hotbar == null || settings.hotbar.Length != 6) settings.hotbar = new I[6];
+            for (int slot = 0; slot < 6; slot++)
+            {
+                var it = settings.hotbar[slot];
+                if (it < I.None || it >= I.Count || Array.IndexOf(settings.hotbar,it) != slot)
+                    settings.hotbar[slot] = I.None;
+            }
             if (settings.pinIndex < 0 || settings.pinIndex >= 3 || settings.pins?.Length != 3 || settings.pinned?.Length != 3)
             {
                 settings.pinIndex = 0;
@@ -289,6 +297,7 @@ namespace Ridge
             cmd.pitch = pitch;
             voiceDown = settings.voice && Live && k.ptt && Captured;
             var prior = page;
+            if (page != Page.Pack || vr) draggedItem = I.None;
             Layout();
             if (page == Page.Title || page == Page.Confirm && !replaceAsHost || (Live && S.ended)) CloseLobby();
             if (session.Remote || Live)
@@ -358,8 +367,12 @@ namespace Ridge
             }
             if (k.jump)
                 Send(Act.Jump);
-            if (k.number > 0 && k.number <= Quick.Length)
-                Send(Act.Equip, (int)Quick[k.number - 1]);
+            var slots = vr ? Quick : settings.hotbar;
+            if (k.number > 0 && k.number <= slots.Length)
+            {
+                var chosen = slots[k.number - 1];
+                if (chosen != I.None && h.bag[chosen] > 0) Send(Act.Equip, (int)chosen);
+            }
             if (k.useWater)
                 Send(Act.Equip, (int)I.Water);
             if (k.heal)
@@ -384,13 +397,15 @@ namespace Ridge
             }
             if (k.wheel != 0 || k.next || k.prev)
             {
-                int i = Array.IndexOf(Quick, h.held);
-                for (int j = 0; j < Quick.Length; j++)
+                int i = Array.IndexOf(slots, h.held);
+                int direction = k.wheel > 0 || k.prev ? -1 : 1;
+                if (i < 0 && direction < 0) i = 0;
+                for (int j = 0; j < slots.Length; j++)
                 {
-                    i = (i + (k.wheel > 0 || k.prev ? -1 : 1) + Quick.Length) % Quick.Length;
-                    if (h.bag[Quick[i]] > 0)
+                    i = (i + direction + slots.Length) % slots.Length;
+                    if (slots[i] != I.None && h.bag[slots[i]] > 0 && Catalog.Tool(slots[i]))
                     {
-                        Send(Act.Equip, (int)Quick[i]);
+                        Send(Act.Equip, (int)slots[i]);
                         break;
                     }
                 }

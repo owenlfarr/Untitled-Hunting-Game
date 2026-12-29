@@ -7,8 +7,21 @@ permissions:
   contents: read
 jobs:
   build:
-    runs-on: macos-15-intel
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-15
+            arch: arm64
+            label: Apple-Silicon
+          - runner: macos-15-intel
+            arch: x64
+            label: Intel
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 20
+    env:
+      ARCH: ${{ matrix.arch }}
+      LABEL: ${{ matrix.label }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -20,22 +33,37 @@ jobs:
         with:
           node-version: '24'
       - name: Install lobby dependencies
-        run: npm ci --prefix Lobby --ignore-scripts --no-fund --os=darwin --cpu=x64
-      - name: Run gameplay and lobby checks
+        run: npm ci --prefix Lobby --ignore-scripts --no-fund
+      - name: Run gameplay checks
         run: dotnet run --project Desktop -c Release -- --test
-      - name: Publish macOS x64 client
+      - name: Bundle game, renderer and Photon helper
+        shell: bash
         run: |
-          dotnet publish Desktop/HushRidge.csproj -c Release -r osx-x64 --self-contained true -p:PublishSingleFile=false -p:DebugType=None -o dist
-          mkdir -p dist/Lobby/node_modules
-          cp Lobby/lobby.cjs Lobby/rendezvous.cjs Lobby/relay.json Lobby/package.json Lobby/package-lock.json Lobby/Node-LICENSE.txt dist/Lobby/
-          cp "$(command -v node)" dist/Lobby/node
-          cp -R Lobby/node_modules/. dist/Lobby/node_modules/
-          chmod +x dist/Lobby/node
-          cp -r Licenses dist/
-          cp Desktop/Start-here.txt dist/START_HERE.txt
-          chmod +x dist/HushRidge
-          mkdir -p HushRidge.app/Contents/MacOS
-          cp -R dist/. HushRidge.app/Contents/MacOS/
+          set -euo pipefail
+          dotnet publish Desktop/HushRidge.csproj -c Release -r "osx-$ARCH" --self-contained true -p:PublishSingleFile=true -p:DebugType=None -o dist
+          app=HushRidge.app
+          bin="$app/Contents/MacOS"
+          res="$app/Contents/Resources"
+          mkdir -p "$bin" "$res/Lobby"
+          cp dist/HushRidge dist/*.dylib "$bin/"
+          cp dist/*.wav dist/*.png dist/*.fs dist/*.vs "$res/"
+          cp -R Licenses "$res/"
+          cp Lobby/{lobby.cjs,rendezvous.cjs,relay.json,package.json,package-lock.json,Node-LICENSE.txt} "$res/Lobby/"
+          cp "$(command -v node)" "$bin/node"
+          cp -R Lobby/node_modules "$res/Lobby/"
+          rm -rf "$res/Lobby/node_modules/.bin"
+          find "$res/Lobby/node_modules" -type d -name prebuilds -print0 |
+            while IFS= read -r -d '' dir; do
+              for platform in "$dir"/*; do
+                case "$(basename "$platform")" in
+                  "darwin-$ARCH"|darwin-universal|darwin) ;;
+                  *) rm -rf "$platform" ;;
+                esac
+              done
+            done
+          chmod +x "$bin/HushRidge" "$bin/node"
+          ls "$bin"
+          test -s "$bin/libraylib.dylib"
           cat > HushRidge.app/Contents/Info.plist <<'PLIST'
           <?xml version="1.0" encoding="UTF-8"?>
           <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -48,16 +76,27 @@ jobs:
             <key>CFBundleShortVersionString</key><string>4.1.1</string>
             <key>CFBundlePackageType</key><string>APPL</string>
             <key>CFBundleExecutable</key><string>HushRidge</string>
-            <key>LSMinimumSystemVersion</key><string>11.0</string>
+            <key>LSMinimumSystemVersion</key><string>12.0</string>
+            <key>NSLocalNetworkUsageDescription</key><string>Find and join Hush Ridge games on your local network.</string>
             <key>NSHighResolutionCapable</key><true/>
           </dict>
           </plist>
           PLIST
           plutil -lint HushRidge.app/Contents/Info.plist
-          ditto -c -k --sequesterRsrc --keepParent HushRidge.app HushRidge-macOS-x64.zip
+          find "$app" -type f \( -name '*.dylib' -o -name '*.node' \) -print0 |
+            while IFS= read -r -d '' native; do
+              codesign --force --sign - --timestamp=none "$native"
+            done
+          codesign --verify "$bin/node" || codesign --force --sign - --timestamp=none "$bin/node"
+          codesign --force --sign - --timestamp=none "$app"
+          codesign --verify --deep --strict --verbose=2 "$app"
+          "$bin/node" Lobby/package.cjs --check "$res/Lobby"
+          ditto -c -k --sequesterRsrc --keepParent "$app" "HushRidge-Mac-$LABEL.zip"
       - uses: actions/upload-artifact@v4
         with:
-          name: HushRidge-macOS-x64
-          path: HushRidge-macOS-x64.zip
+          name: HushRidge-Mac-${{ matrix.label }}
+          path: HushRidge-Mac-${{ matrix.label }}.zip
           if-no-files-found: error
           retention-days: 30
+      - name: Exercise public and private Photon play from the packaged app
+        run: HushRidge.app/Contents/MacOS/HushRidge --internet-test
