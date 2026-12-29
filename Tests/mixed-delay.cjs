@@ -26,13 +26,20 @@ if (require.main === module) {
   const proto = Photon.LoadBalancing.LoadBalancingClient.prototype
   const send = proto.raiseEvent
   let frames = 0
-  const deadlines = new WeakMap()
+  const queues = new WeakMap()
   proto.raiseEvent = function (...args) {
     const stall = ++frames % 35 === 0
     if (stall) fs.appendFileSync(process.env.HUSH_DELAY_LOG, '+')
-    const now = Date.now()
-    const due = Math.max(deadlines.get(this) || now, now + 24 + (frames*13)%37 + (stall ? 170 : 0))
-    deadlines.set(this, due)
-    setTimeout(() => send.apply(this, args), due - now)
+    let queue = queues.get(this)
+    if (!queue) queues.set(this, queue = [])
+    const due = Date.now() + 24 + (frames*13)%37 + (stall ? 170 : 0)
+    queue.push({ args, due })
+    // Independent timers can reorder events with equal deadlines.
+    // A single FIFO per client preserves the encrypted byte stream.
+    const drain = () => {
+      while (queue.length && queue[0].due <= Date.now()) send.apply(this, queue.shift().args)
+      if (queue.length) setTimeout(drain, Math.max(1, queue[0].due - Date.now()))
+    }
+    if (queue.length === 1) drain()
   }
 }
