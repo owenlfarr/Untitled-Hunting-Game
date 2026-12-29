@@ -39,9 +39,12 @@ namespace Ridge
             h.yaw=h.pitch=0;
             var wall=new Piece{kind=B.Wall,p=h.p+Dir(0)*1.4f,hp=80};
             s.structures.Add(wall);
-            h.bag[I.Iron]=5; h.bag[I.Rock]=12; h.bag[I.Scrap]=4;
+            // Test the conventional upgrades before gathering stone. MineChecks
+            // covers reinforcing a basic wall directly when stone is on hand.
+            h.bag[I.Iron]=5; h.bag[I.Rock]=0; h.bag[I.Scrap]=4;
             for(int step=1;step<=4;step++)
             {
+                if(step==3) h.bag[I.Rock]=12;
                 sim.Do(h,new Controls{action=Act.Upgrade});
                 Expect(wall.level==step && wall.hp==wall.MaxHP,"in-place upgrade to "+wall.Grade);
             }

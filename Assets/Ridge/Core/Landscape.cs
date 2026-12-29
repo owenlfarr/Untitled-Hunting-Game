@@ -180,7 +180,9 @@ namespace Ridge
                     {
                         float height=(p.Y+row[i-1].Y+old.Y+prev.Y)*.25f;
                         int c=height>90 ? 0xd2e6fa : 0x586278;
-                        g.Quad(prev,old,p,row[i-1],Geo.Tint(c,.72f+.3f*Rand(i,z,12)));
+                        // Mark the far terrain separately from the decorative ridge.
+                        var tag=Up*256;
+                        g.Quad(prev+tag,old+tag,p+tag,row[i-1]+tag,Geo.Tint(c,.72f+.3f*Rand(i,z,12)));
                     }
                     row[i]=p;
                     prev=old;
@@ -198,7 +200,7 @@ namespace Ridge
                 // changing the angular size or bearing of the summits.
                 float scale=Min(1,276/(d+132));
                 Draw(Get("skyline"+land.seed+"/"+peak.id,()=>Skyline(peak)),
-                    Matrix4x4.CreateScale(scale,eye),3);
+                    Matrix4x4.CreateTranslation(-Up*256)*Matrix4x4.CreateScale(scale,eye),3);
             }
         }
         Geo RidgeLine()
@@ -283,6 +285,20 @@ namespace Ridge
                             }
                             if (s.kind==Node.Cave && (dist<54 || land.Below(eye) && land.CaveAt(eye).id==s.id))
                             {
+                                if(s.Alpine)
+                                {
+                                    Put(Get("iceMouth",()=>{
+                                        var g=new Geo();
+                                        for(int side=-1;side<=1;side+=2)
+                                            for(int i=0;i<7;i++)
+                                            {
+                                                var foot=V(side*(2.25f+Rand(i,side,4)*.79f),-.13f,-3+i*.78f);
+                                                var tip=foot+V(side*.44f,1.2f+Rand(side,i,18)*3.4f,.27f);
+                                                g.Tube(foot,tip,.41f,.01f,i%2==0 ? 0x87cede : 0xbbc7ff,5);
+                                            }
+                                        return g;
+                                    }),s.pos);
+                                }
                                 Draw(Get("passage"+land.seed+"/"+s.id,()=>land.Passage(s)),Matrix4x4.Identity);
                                 if (!state.Gone(s.id))
                                 {

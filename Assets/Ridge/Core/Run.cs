@@ -270,7 +270,7 @@ namespace Ridge
                     if (distance < 3.55f && (align > .8f || D(h.p, b.p) < 1.25f || h.vr && q < 3))
                         q = distance * (1 - align) - .88f;
                 }
-                if (Abs(b.p.Y - org.Y) > 2 && part != B.Stand) continue;
+                if (Abs(b.p.Y - org.Y) > (part==B.Lantern && b.mounted ? 3.6f : 2) && part != B.Stand) continue;
                 if (b.Door && q < 4)
                     q -= .65f;
                 if (part == B.Stand && D(h.p, b.p - Dir(b.rot * PI / 2) * 1.56f) < 1.76f)

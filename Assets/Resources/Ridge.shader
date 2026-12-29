@@ -83,7 +83,7 @@ float3 shade(float3 w,float3 N,float3 base,float3 localPos){
     else if(uMode==3){
         // The skydome ridges have local heights below 60. Real peaks
         // yield to the seamless near terrain within its draw radius.
-        if(localPos.y>42. && distance(localPos.xz,uEye.xz)<88.) discard;
+        if(localPos.y>180. && distance(localPos.xz,uEye.xz)<88.) discard;
         result=lerp(base*float3(.46,.61,.77)*(.12+.89*f),horizon,clamp((d-127.)/260.,.14,.93));
     }
     else if(uMode==4&&base.r<.32)result=float3(.027,.023,.019);

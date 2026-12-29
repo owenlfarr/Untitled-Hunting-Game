@@ -93,6 +93,7 @@ namespace Ridge
             Expect(twin.veins.SequenceEqual(mine.veins) && mine.lures.Count>0,"identical multiplayer veins and lures");
             Expect(w.Peaks.Count>0 && w.Peaks.All(p=>p.pos.Y>100 && w.CaveAt(p.pos).id==p.id),"snowy portals indexed");
             var summit=w.Peaks.First();
+            Console.WriteLine("Seed 7524 alpine entrances "+string.Join(", ",w.Peaks.Select(p=>p.pos)));
             var ice=w.MineAt(summit);
             Expect(ice.veins.Any(v=>v.item==I.Froststone) && !mine.veins.Any(v=>v.item==I.Froststone) &&
                 ice.veins.Where(v=>v.item==I.Diamond).Sum(v=>v.amount)>=20,"summit exclusives and enough diamonds for beacon");
@@ -120,6 +121,9 @@ namespace Ridge
             h.pitch=1.5f;
             var ceiling=s.Preview(h,w,B.Lantern,0,out string reason);
             Expect(reason=="" && ceiling.hanging && ceiling.p.Y>h.p.Y+2,"cave ceiling mount "+reason);
+            s.structures.Add(ceiling);
+            sim.Do(h,new Controls{action=Act.Use});
+            Expect(ceiling.open,"extinguish lantern overhead");
             h.p=w.Point(0,0);
             s.structures.Clear();
             s.structures.Add(new Piece{p=h.p+Up*2.5f,kind=B.Floor,hp=100});

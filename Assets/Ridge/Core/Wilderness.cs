@@ -88,7 +88,7 @@ namespace Ridge
                     float angle=(sector+.5f+(Rand(sector,attempt,seed+ring)-.5f)*.92f)*Turn/6;
                     float radius=260+ring*510+attempt*5;
                     var center=V(Round(Sin(angle)*radius),0,Round(Cos(angle)*radius));
-                    if(Shore(center.X,center.Z)<140 ||
+                    if(Shore(center.X,center.Z)<140 || Shore(center.X,center.Z+83)<102 ||
                        Sites.Exists(s=>D(center,s.pos)<(s.kind==Node.Cave ? 215 : 153)) ||
                        Peaks.Exists(s=>D(center,s.pos)<345)) continue;
                     for(int a=Tile(center.X-132);a<=Tile(center.X+132);a++)

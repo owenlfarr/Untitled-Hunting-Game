@@ -55,7 +55,7 @@ vec3 shade(vec3 w,vec3 N,vec3 base){
     if(uMode==3){
         // The skydome ridges have local heights below 60. Real peaks
         // yield to the seamless near terrain within its draw radius.
-        if(localPos.y>42. && distance(localPos.xz,vec2(uEye.x,-uEye.z))<158.) discard;
+        if(localPos.y>180. && distance(localPos.xz,vec2(uEye.x,-uEye.z))<158.) discard;
         return mix(base*vec3(.46,.61,.77)*(.12+.89*f),horizon,clamp((d-127.)/260.,.14,.93));
     }
     if(uMode==4&&base.r<.32)return vec3(.027,.023,.019);
