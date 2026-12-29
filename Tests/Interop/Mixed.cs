@@ -39,12 +39,16 @@ class Mixed {
         void Tap(float x,float y){headset.Step(new Keys{vr=true,mx=x,my=y,click=true,eye=eye,hand=hand},.014f);}
         void TapPc(PC.Game g, int x,int y){g.Step(new PC.Keys {click=true,mx=x,my=y},.014f);}
         PC.Game companion=null;
+        Game second=null;
+        var leftHand=new Vector3(-.32f,1.08f,.42f);
+        var secondKeys=new Keys{vr=true,eye=eye,hand=leftHand,other=hand,fingers=10};
         void Wait(PC.Game g,Func<bool> ok,string label){
             var timer=Stopwatch.StartNew();
             while(!ok()){
                 g.Step(new PC.Keys(),.014f);
                 headset.Step(k,.014f);
                 companion?.Step(new PC.Keys(),.014f);
+                second?.Step(secondKeys,.014f);
                 Thread.Sleep(12);
                 if(timer.Elapsed.TotalSeconds>38)throw new Exception(label+" "+g.page+" "+g.status+" Quest "+headset.page+" "+headset.status+" "+headset.lobby?.status);
             }
@@ -89,8 +93,32 @@ class Mixed {
                 guest.Step(new PC.Keys{typed=PC.Lobby.Format(code).ToLowerInvariant()},.014f);
                 TapPc(guest,998,302);
                 Wait(guest,()=>guest.Live && guest.S.players.Count==2 && guest.session.id!=headset.session.id && guest.S.seed==headset.S.seed && guest.S.players[0].vr,"PC joins private VR host with formatted code, two seats and same world");
-                headset.S.clock=headset.S.NightEnd-.12f;
-                Wait(guest,()=>guest.S.day==2,"dawn on both");
+                using (var mobile=new Game(Path.Combine(path,"secondVR"))) {
+                    mobile.settings.name="Hickory";
+                    second=mobile;
+                    void Invite() {
+                        mobile.Step(new Keys{vr=true,typed=Lobby.Format(code),eye=eye,hand=leftHand},.014f);
+                        mobile.Step(new Keys{vr=true,mx=998,my=302,click=true,eye=eye,hand=leftHand},.014f);
+                    }
+                    mobile.Step(new Keys{vr=true,mx=716,my=352,click=true,eye=eye,hand=leftHand},.014f);
+                    Wait(guest,()=>mobile.lobby?.ready==true,"second VR browser ready");
+                    Invite();
+                    Wait(guest,()=>mobile.Live && mobile.S.players.Count==3 && headset.S.players[2].hand==leftHand &&
+                        guest.S.players.Count==3 && guest.S.players[2].vr && guest.S.players[2].fingers==10 &&
+                        mobile.S.players[0].vr && !mobile.S.players[1].vr,"VR joins VR host alongside PC with independent hand poses");
+                    int seat=mobile.session.id;
+                    headset.S.Find(seat).bag[I.Glider]=1;
+                    Wait(guest,()=>mobile.Self.bag[I.Glider]==1,"VR guest receives glider");
+                    mobile.ReturnToBrowser();
+                    Wait(guest,()=>!headset.S.Find(seat).online && mobile.lobby.ready,"VR guest disconnect");
+                    mobile.invite="";
+                    Invite();
+                    Wait(guest,()=>mobile.Live && mobile.session.id==seat && mobile.Self.bag[I.Glider]==1 &&
+                        headset.S.players.Count==3,"VR reconnect restores owner and inventory without duplicate seat");
+                    headset.S.clock=headset.S.NightEnd-.12f;
+                    Wait(guest,()=>guest.S.day==2 && mobile.S.day==2,"VR host shares dawn with both clients");
+                    second=null;
+                }
                 headset.session.Checkpoint();
                 headset.ReturnToBrowser();
                 Wait(guest,()=>!guest.Live && headset.lobby.ready,"host exits and guest disconnects");

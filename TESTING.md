@@ -8,6 +8,10 @@ The published Windows executable passed 443 gameplay checks and 58 review frames
 
 For the mixed harness set HUSH_PC_LOBBY to the packaged Windows Lobby directory, HUSH_QUEST_NODE to a compatible desktop Node executable, HUSH_QUEST_BUNDLE to the directory extracted from assets/ridge-worker.zip and RIDGE_LIBDIR to the directory with matching host-platform native modules named libudxridge.so and libsodiumridge.so. Run `dotnet run --project Tests/Interop -c Release -- auto`, then repeat with `relay`. This builds the Android C# path and the Windows game side by side. It substitutes a local process for the Android Java service, feeds simulated controller poses and uses the real worker scripts. Check both private and public modes separately using two mobile workers. Do not infer hardware support or store approval from these checks.
 
+The APK-extracted worker matched the shipped PC scripts. Live relay tests passed both public and private exchanges for two mobile workers and for both PC/mobile hosting directions. The three-seat harness passed automatic routing and forced relay with each host type, including a second simulated VR guest, independent hand poses, a glider, disconnect, seat recovery and a new code after resume. Two VR game instances in the harness use separate control connections to the same simulated Android service. The JavaScript two-worker test launches independent processes.
+
+To repeat the impaired network check, use the same environment and run `node Tests/mixed-delay.cjs` after installing the Lobby dependencies. The local bridge forwards to the configured live relay and holds ordered frames for 24–60 ms each way with an extra 170 ms every 50th frame. The first implementation could reorder frames and disconnected a client. The FIFO version passed with 1,877 frames, 1,403,210 payload bytes across both legs and 37 artificial stalls over 34.7 seconds. This tests jitter and simulated retransmission delays. Test actual packet loss, sustained play and hardware separately.
+
 # Verification
 
 ## Version 4.1

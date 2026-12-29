@@ -9,6 +9,8 @@
 - Windows self-contained publish passed 443 checks, three-player LAN and forced relay tests. Render review exported 58 frames. Local mixed gameplay with an additional PC seat passed ownership, hand replication, Blood Moon, King replication, daybreak, both hosting directions and private save resume. Verification details are in TESTING.md.
 - Android IL2CPP build completed. APK SHA-256 1096c7061f70483c41b4931aa17fac14b19da36e4c1ea18885f8634b4664d6fc. Windows ZIP SHA-256 a9c01a233e080dec243c168c6668402455e8fb718de14f2b6e390a806e599dc9. These local builds are for sideload testing. The Quest package is signed with the existing development key.
 
+- Final package checks at 70c6d00 matched 27 changed Unity assets to the build workspace and compared the three lobby scripts/configuration files in the APK and Windows package. Live relay checks passed with two mobile workers. The mixed gameplay harness passed with a second VR guest, inventory recovery on reconnect and 37 ordered simulated network stalls. See Tests/Interop, Tests/mixed-delay.cjs and TESTING.md for reproduction.
+
 ## Known limitations and next work
 
 1. Test real Quest controllers, view comfort, tracking loss, physical swing tolerances, the Android service, voice, reconnect and performance on Wi-Fi between separate networks. Measure longer sessions and impaired networks. No physical headset was available. Relay availability depends on the free service allowance.
