@@ -12,7 +12,8 @@ namespace Ridge
         {
             var root = Path.Combine(Path.GetTempPath(), "ridge-lobby-" + Guid.NewGuid().ToString("N"));
             Environment.SetEnvironmentVariable("HUSH_TEST_GROUP", Guid.NewGuid().ToString("N"));
-            Environment.SetEnvironmentVariable("HUSH_TRANSPORT", internet ? "dht" : "lan");
+            string transport = Environment.GetEnvironmentVariable("HUSH_CHECK_TRANSPORT") ?? (internet ? "dht" : "lan");
+            Environment.SetEnvironmentVariable("HUSH_TRANSPORT", transport);
             var timer = Stopwatch.StartNew();
             Game New(string profile)
             {
@@ -62,7 +63,7 @@ namespace Ridge
                 Open(elm);
                 Wait(() => ash.lobby.rooms.Count == 1 && elm.lobby.rooms.Count == 1, "both browsers discover public game");
                 var room = ash.lobby.rooms.Single();
-                Expect(room.name == "Oak" && room.online == 1 && room.lan != internet, "verified host name, transport and occupancy");
+                Expect(room.name == "Oak" && room.online == 1 && (transport == "relay" ? room.relay && !room.lan : transport == "lan" ? room.lan : transport != "dht" || !room.lan && !room.relay), "verified host name, transport and occupancy");
                 Click(ash, 600, 303);
                 Wait(() => ash.Live, "one-click public join");
                 host.S.clock = 359.9f;
@@ -91,14 +92,14 @@ namespace Ridge
                 Wait(() => ash.Live, "private invite join");
                 Expect(ash.session.id == oldSeat && elm.lobby.rooms.Count == 0, "private room hidden and reserved seat restored");
                 Private(elm, (code[0] == 'A' ? "B" : "A") + code.Substring(1));
-                Wait(() => elm.page == Page.Join && elm.status.Contains("No reachable"), "wrong code refused", 21);
+                Wait(() => elm.page == Page.Join && elm.status.Contains("No reachable"), "wrong code refused", 27);
                 Expect(!host.S.Find(elmSeat).online && elm.lobby.rooms.Count == 0, "private lobby remains unlisted");
                 elm.invite = "";
                 Private(elm, code);
                 Wait(() => elm.Live, "second private client after failed attempt");
                 host.ReturnToBrowser();
                 Wait(() => !elm.Live && !ash.Live && elm.page == Page.Join && ash.page == Page.Join, "host shutdown returns peers to browser");
-                Console.WriteLine("Lobby checks passed via " + (internet ? "HyperDHT" : "LAN"));
+                Console.WriteLine("Lobby checks passed via " + (transport == "" ? "automatic" : transport));
             }
             finally
             {

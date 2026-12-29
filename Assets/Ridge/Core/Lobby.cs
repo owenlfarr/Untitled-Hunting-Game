@@ -19,7 +19,7 @@ namespace Ridge
         {
             public string type, id, name;
             public int day, online, used, ms, port;
-            public bool lan;
+            public bool lan, relay;
             public long seen;
         }
 #if UNITY_ANDROID && !UNITY_EDITOR
@@ -32,7 +32,7 @@ namespace Ridge
         public string status = "Finding lobbies...";
         public bool failed, listed;
         public bool ready { get; private set; }
-        bool local, localFailed, online, offline;
+        bool local, localFailed, online, offline, relayed;
         int lastDay, lastCount = -1, lastOnline = -1;
         readonly Stopwatch timer = Stopwatch.StartNew();
         long lastRefresh = -1000;
@@ -121,7 +121,7 @@ namespace Ridge
         public void Host(Session s)
         {
             // Discovery can finish before the host has announced its own room.
-            online = offline = listed = false;
+            online = offline = relayed = listed = false;
             status = "Opening lobby";
             // Persist only on the host so a returning hunter can reclaim
             // their seat even after a new invite is issued.
@@ -148,7 +148,9 @@ namespace Ridge
                 {
                     case "ready": ready = true; break;
                     case "online": online = listed = true; offline = false; break;
-                    case "offline": offline = true; online = listed = false; break;
+                    case "offline": offline = true; online = false; listed = relayed; break;
+                    case "relay": relayed = listed = true; break;
+                    case "relayLost": relayed = false; listed = online; break;
                     case "lan": local = true; break;
                     case "lanError": localFailed = true; break;
                     case "connect": case "failed": return e;
@@ -160,7 +162,7 @@ namespace Ridge
                         break;
                 }
             }
-            status = failed ? "Lobby service stopped" : !ready ? "Starting multiplayer" : online ? "Online" :
+            status = failed ? "Lobby service stopped" : !ready ? "Starting multiplayer" : online ? "Online" : relayed ? "Relay online" :
                 offline || time > 15000 ? (localFailed && !local ? "Network unavailable" : "Local network only") :
                 local ? "LAN ready / connecting" : "Finding lobbies...";
             return null;

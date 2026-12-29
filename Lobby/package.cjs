@@ -9,7 +9,7 @@ if (!fs.existsSync(path.join(dest, 'HushRidge.exe'))) throw Error('Publish the W
 const output = path.join(dest, 'Lobby')
 const modules = path.join(__dirname, 'node_modules')
 fs.mkdirSync(output, { recursive: true })
-for (const name of ['lobby.cjs', 'package.json', 'package-lock.json', 'Node-LICENSE.txt']) {
+for (const name of ['lobby.cjs', 'rendezvous.cjs', 'relay.json', 'package.json', 'package-lock.json', 'Node-LICENSE.txt']) {
   fs.copyFileSync(path.join(__dirname, name), path.join(output, name))
 }
 fs.copyFileSync(path.join(modules, 'node-win-x64/bin/node.exe'), path.join(output, 'node.exe'))

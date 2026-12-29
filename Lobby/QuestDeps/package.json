@@ -6,6 +6,7 @@
     "@hyperswarm/secret-stream": "6.9.2",
     "hyperdht": "6.37.0",
     "sodium-native": "5.2.2",
-    "udx-native": "1.22.2"
+    "udx-native": "1.22.2",
+    "ws": "8.23.4"
   }
 }

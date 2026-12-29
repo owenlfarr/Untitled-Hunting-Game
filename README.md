@@ -11,7 +11,7 @@ This folder is the Unity project. You can recognize the root by the three folder
 3. Open Assets/Scenes/HushRidge.unity. Use Hush Ridge > Check project for import checks. Press Play and click New solo run.
 4. Use Hush Ridge > Inspect models in a new scene for a separate model gallery. Return with Hush Ridge > Open expedition. The gallery is a disposable scene.
 
-Quest 4.1.1 targets Android build 10 and runs the multiplayer worker in a private Android service. The project targets 6000.0.40f1. The APK uses an Android debug signature for sideloading. Check TESTING.md for hardware checks before distribution.
+Quest 4.1.1 targets Android build 11 and runs the multiplayer worker in a private Android service. The project targets 6000.0.40f1. The APK uses an Android debug signature for sideloading. Check TESTING.md for hardware checks before distribution.
 
 ## Building indoors
 
@@ -83,7 +83,7 @@ Monsters gain health with the night count and party size. A floor overhead shiel
 
 Open **Multiplayer** and choose a call sign. Choose **Private** or **Public**, then **Host new** or **Resume as host**. Private is the default. Each private start generates a new 12-character invite on the HUD and pause screen. Friends can type or paste it. Public rooms appear with the host, day, player count and connection time. Join directly from the list. Keep the same local profile to reclaim a reserved seat. The host must stay connected.
 
-The Windows package bundles a Node.js helper for HyperDHT discovery, NAT traversal and encrypted peer connections. Same-network discovery works without internet access. Public listings require a live response from the host. Private rooms use a separate lookup and verify the code over each encrypted connection. Peers can see each other's network addresses. Display names are unverified. Restrictive NAT or firewalls can prevent direct connections. There is no hosted fallback relay. Solo and hosted scores stay local. For a dedicated server run `HushRidge.exe --server PUBLIC` or omit PUBLIC for a private invite.
+The Windows package bundles a Node.js helper for HyperDHT discovery, NAT traversal and encrypted peer connections. Same-network discovery works without internet access. Public listings require a live response from the host. Private rooms use a separate lookup and verify the code over each encrypted connection. Peers can see each other's network addresses. Display names are unverified. Both packages include an outbound encrypted WebSocket route for discovery and play on networks that block direct connections. The browser labels this route Relay. Hosts must stay online. Use the build 11 APK and its matching Windows package for relay play. The free Railway allowance limits availability. The service sees addresses, hashed topics, public keys and traffic sizes. It keeps room registrations in memory. No code or player profile goes in the listing. The Bun service source is in Lobby/relay-server.cjs. Configure the same WSS endpoint in Lobby/relay.json before packaging both platforms. Solo and hosted scores stay local. For a dedicated server run `HushRidge.exe --server PUBLIC` or omit PUBLIC for a private invite.
 
 From source, install .NET 8 and Node.js 24, then run `npm ci --prefix Lobby --ignore-scripts` before launching the desktop client. On Quest the lobby worker runs in a separate process within the installed package. Select the call sign or invite field to open a controller keyboard. The Windows and Quest clients use the same public list and private invite format.
 

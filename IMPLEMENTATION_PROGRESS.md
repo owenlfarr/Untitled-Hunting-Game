@@ -1,3 +1,12 @@
+# Hush Ridge 4.1.1 build 11
+
+## Networking checkpoint
+
+- Pulled b2cf09b into main and created a local backup branch before editing. This release adds an encrypted WSS route to LAN and HyperDHT. Public and private matchmaking share the Windows and Quest worker implementation. Updates include the browser status, worker packages, Android build settings and validation.
+- Passed the Node manifest suite and live relay PC test with three seats, private codes, reconnect and day transitions. The mixed C# game harness passed discovery, hand poses, both hosting directions and save resume using the staged Android worker on Windows. The older cached Windows worker failed discovery in the harness. Replacing it with the packaged worker fixed it. Update the game folder on every PC.
+- Railway runs the Bun service from Lobby/relay-server.cjs under the free allowance. No billing enabled. Exhausted allowance, service downtime or cold starts can impair connectivity. Direct connections remain available. Confirm on separate real devices and networks including restrictive Wi-Fi. Verify Android process lifecycle, headset controls, voice, frame pacing and long sessions with loss and jitter.
+- The sections below are a historical record. They describe earlier builds.
+
 # Build status
 
 Hush Ridge is a playable development build with an original Unity project and a second Windows rendering host. The project was started from the supplied brief in a workspace that contained no previous Unity files. No existing repository, cloud Unity account or production service was modified.

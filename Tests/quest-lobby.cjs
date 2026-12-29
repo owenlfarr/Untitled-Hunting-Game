@@ -11,7 +11,7 @@ const { setTimeout: delay } = require('node:timers/promises')
 const path = require('node:path')
 const token = randomBytes(16).toString('hex')
 const internet = process.argv.includes('--internet')
-const env = { ...process.env, HUSH_TRANSPORT: internet ? 'dht' : 'lan', HUSH_TEST_GROUP: token }
+const env = { ...process.env, HUSH_TRANSPORT: process.argv.includes('--relay') ? 'relay' : internet ? 'dht' : 'lan', HUSH_TEST_GROUP: token }
 const source = path.join(__dirname,'../Lobby')
 const mobile = process.env.HUSH_QUEST_BUNDLE || source
 const pc = process.env.HUSH_PC_LOBBY || source
@@ -66,15 +66,17 @@ function control (input, output) {
 }
 
 async function check () {
-  const probe = net.createServer().listen(0, address)
-  await once(probe, 'listening')
-  const port = probe.address().port
-  await new Promise(resolve => probe.close(resolve))
+  const both = process.argv.includes('--both-mobile')
+  const reserve = () => net.createServer().listen(0, address)
+  const probes = both ? [reserve(),reserve()] : [reserve()]
+  await Promise.all(probes.map(probe => once(probe,'listening')))
+  const ports = probes.map(probe => probe.address().port)
+  await Promise.all(probes.map(probe => new Promise(resolve => probe.close(resolve))))
   game.listen(0, address)
   await once(game, 'listening')
-  launch('quest.cjs', token, String(port))
-  async function mobileControl () {
-    const socket = await connect(port)
+  for (const port of ports) launch('quest.cjs', token, String(port))
+  async function mobileControl (index = 0) {
+    const socket = await connect(ports[index])
     socket.write(token+'\n')
     const client = control(socket,socket)
     await client.wait('ready')
@@ -86,19 +88,20 @@ async function check () {
   }
   async function exchange (mobileHosts, code, name) {
     const headset = await mobileControl()
-    const windows = desktopControl()
+    const windows = both ? await mobileControl(1) : desktopControl()
     const [host, guest] = mobileHosts ? [headset,windows] : [windows,headset]
     host.send({type:'browse'})
     host.send({type:'host',port:game.address().port,seed:randomBytes(32).toString('hex'),
       code,info:{name,day:9,online:1,used:1}})
-    await host.wait(internet ? 'online' : 'lan')
+    await host.wait(internet ? 'online' : env.HUSH_TRANSPORT)
     guest.send({type:'browse'})
     let id = null
     if (code === 'PUBLIC') {
       const room = await guest.wait('room')
       assert.equal(room.name,name)
       assert.equal(room.online,1)
-      assert.equal(room.lan,!internet)
+      assert.equal(room.lan,env.HUSH_TRANSPORT==='lan')
+      assert.equal(!!room.relay,env.HUSH_TRANSPORT==='relay')
       id = room.id
     }
     guest.send({type:'join',code,id})
@@ -122,7 +125,7 @@ async function check () {
     await once(stream,'close')
     guest.close()
     host.close()
-    console.log('PASS',env.HUSH_TRANSPORT,mobileHosts?'Quest host / PC guest':'PC host / Quest guest',
+    console.log('PASS',env.HUSH_TRANSPORT,both?'Quest host / Quest guest':mobileHosts?'Quest host / PC guest':'PC host / Quest guest',
       code==='PUBLIC'?'public listing':'private code','and binary round trip')
     await delay(300)
   }
@@ -131,7 +134,7 @@ async function check () {
   await exchange(true,'PUBLIC','Mountain')
   await exchange(false,'MNPQRSTU6789','Maple')
 }
-const timer = setTimeout(() => { throw Error('Mobile lobby test timeout') }, internet ? 150000 : 30000)
+const timer = setTimeout(() => { throw Error('Mobile lobby test timeout') }, env.HUSH_TRANSPORT==='lan' ? 30000 : 150000)
 check().catch(error => { console.error(error); process.exitCode = 1 }).finally(() => {
   clearTimeout(timer)
   for (const socket of sockets) socket.destroy()

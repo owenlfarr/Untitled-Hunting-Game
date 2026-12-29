@@ -128,7 +128,7 @@ namespace Ridge
                 float y = 281 + row * 60;
                 Rect(212, y, 496, 54, 0x1d2b25);
                 Text(room.name, 226, y + 6, 20, Paper);
-                Text("Day " + room.day + "   /   " + (room.lan ? "LAN" : room.ms + " ms"), 226, y + 30, 16, Ghost);
+                Text("Day " + room.day + "   /   " + (room.lan ? "LAN" : room.relay ? "Relay" : room.ms + " ms"), 226, y + 30, 16, Ghost);
                 Text(room.online + "/4", 445, y + 14, 20, Sea);
                 if (room.online == 4) Text("FULL", 581, y + 15, 18, Ghost);
                 else if (Button(room.used == 4 ? "REJOIN" : "JOIN", 554, y + 6, 146, 42, false, 19))

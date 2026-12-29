@@ -18,7 +18,7 @@ Copy-Item "$deps/node_modules/sodium-native/prebuilds/android-arm64/sodium-nativ
 Copy-Item "$deps/node_modules/udx-native/prebuilds/android-arm64/udx-native.node" "$arm/libudxridge.so"
 & "$tools/bin/clang.exe" "--target=aarch64-linux-android29" -fPIC -O2 -shared Lobby/quest.c -ldl -o "$arm/libridge.so"
 if($LASTEXITCODE){throw 'Native bridge compilation failed'}
-Copy-Item Lobby/quest.cjs,Lobby/lobby.cjs,Lobby/Node-LICENSE.txt "$work/bundle"
+Copy-Item Lobby/quest.cjs,Lobby/lobby.cjs,Lobby/rendezvous.cjs,Lobby/relay.json,Lobby/Node-LICENSE.txt "$work/bundle"
 robocopy "$deps/node_modules" "$work/bundle/node_modules" /E /NFL /NDL /NJH /NJS /NP /XD prebuilds .bin node-win-x64 /XF .package-lock.json | Out-Null
 if ($LASTEXITCODE -ge 8) { throw 'Cannot stage mobile lobby dependencies' }
 function Write-QuestArchive($from,$to) {

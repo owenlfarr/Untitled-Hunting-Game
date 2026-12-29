@@ -16,13 +16,13 @@ const scope = 'hush-ridge/4.1/' + (process.env.HUSH_TEST_GROUP || 'live') + '/'
 const mode = process.env.HUSH_TRANSPORT
 function lobby (input, output, authorize = null) {
 let dht = null
-if (mode !== 'lan') {
+if (mode !== 'lan' && mode !== 'relay') {
   try { dht = new DHT({ ephemeral: true }) } catch (error) {
-    if (!authorize) throw error
     console.warn('Internet discovery unavailable', error.message)
   }
 }
 const send = (type, data = {}) => output.write(JSON.stringify({ type, ...data }) + '\n')
+const relay = require('./rendezvous.cjs')(mode,send)
 const topic = code => crypto.createHash('sha256').update(scope + code).digest()
 const key = buf => buf.toString('hex')
 const validKey = id => typeof id === 'string' && /^[a-f0-9]{64}$/.test(id)
@@ -96,17 +96,16 @@ async function advertise () {
   if (!dht || closing) return
   try {
     if (!listener) {
-      listener = dht.createServer(accept)
-      await listener.listen(peerKeys)
+      const next = dht.createServer(accept)
+      try { await next.listen(peerKeys) } catch (e) { await next.close().catch(()=>{}); throw e }
+      listener = next
     }
     const stream = dht.announce(topic(hosting.code), peerKeys, listener.relayAddresses)
     await stream.finished()
     if (dht.nodes.toArray().length === 0) throw Error('offline')
-    send('online')
-    setTimeout(advertise, 60000)
+    if (!closing) { send('online'); setTimeout(advertise, 60000).unref() }
   } catch {
-    send('offline')
-    setTimeout(advertise, 8000)
+    if (!closing) { send('offline'); setTimeout(advertise, 8000).unref() }
   }
 }
 
@@ -115,7 +114,11 @@ function host (cmd) {
   search = null
   peerKeys = DHT.keyPair(Buffer.from(cmd.seed, 'hex'))
   info = cmd.info
-  if (mode !== 'dht') {
+  if (relay) relay.host(key(topic(cmd.code)),key(peerKeys.publicKey),raw=>{
+    if (closing || active.size>=24) return raw.destroy()
+    accept(new SecretStream(false,raw,{keyPair:peerKeys}))
+  })
+  if (mode !== 'dht' && mode !== 'relay') {
     lanServer = net.createServer(tcp => {
       if (active.size >= 24) return tcp.destroy()
       tcp.setNoDelay(true)
@@ -156,11 +159,21 @@ function attach (socket, id) {
 
 function request (id, route, target) {
   const kind = target.join ? 'play' : 'info'
-  const index = kind + id + (route.host ? 'lan' : 'dht')
+  const index = kind + id + (route.host ? 'lan' : route.relay ? 'relay' : 'dht')
   if (joined || closing || target !== search || probing.has(index) || probing.size >= 16) return
   probing.add(index)
   const remotePublicKey = Buffer.from(id, 'hex')
   const start = Date.now()
+  // Reuse the authenticated Noise stream over the relay. Only the two
+  // players see the join proof and the game connection inside it.
+  if (route.relay) {
+    if (!relay) return probing.delete(index)
+    relay.dial(key(topic(target.code)),id,raw=>{
+      if (closing || search!==target || joined) { probing.delete(index); return raw.destroy() }
+      authenticate(new SecretStream(true,raw,{remotePublicKey}))
+    },()=>probing.delete(index))
+    return
+  }
   let socket
   try {
     if (route.host) {
@@ -171,32 +184,34 @@ function request (id, route, target) {
       socket = dht.connect(remotePublicKey, { relayAddresses: route.relayAddresses || [] })
     }
   } catch { probing.delete(index); return }
-  watch(socket, target.join ? 11000 : 6500)
-  socket.once('close', () => probing.delete(index))
-  // HyperDHT's NoiseSecretStream emits 'open' after its encrypted handshake.
-  // Waiting for Node's TCP 'connect' event leaves DHT peers unauthenticated.
-  socket.once('open', () => {
-    if (!socket.remotePublicKey.equals(remotePublicKey) || target !== search) return socket.destroy()
-    socket.write(Buffer.from(JSON.stringify({ kind, proof: proof(socket, target.code, kind) })))
-  })
-  first(socket, msg => {
-    if (target !== search || !agrees(socket, target.code, 'reply/' + kind, msg.proof)) return socket.destroy()
-    if (target.join) return attach(socket, id)
-    socket.end()
-    socket.resume()
-    if (!/^[A-Za-z0-9_-]{1,15}$/.test(msg.name) || !Number.isInteger(msg.day) ||
-        !Number.isInteger(msg.used) || !Number.isInteger(msg.online) || msg.day < 1 ||
-        msg.used < 0 || msg.used > 4 || msg.online < 0 || msg.online > msg.used) return
-    if (routes.size >= 128 && !routes.has(id)) return
-    const old = routes.get(id)
-    if (!route.host && old?.host && Date.now() - old.seen < 4000) return
-    routes.set(id, { ...route, seen: Date.now() })
-    send('room', { id, name: msg.name, day: msg.day, used: msg.used, online: msg.online, ms: Date.now() - start, lan: !!route.host })
-  })
+  authenticate(socket)
+
+  function authenticate(socket) {
+    watch(socket, target.join ? 11000 : 6500)
+    socket.once('close', () => probing.delete(index))
+    socket.opened.then(ok=>{
+      if (!ok || socket.destroyed || !socket.remotePublicKey?.equals(remotePublicKey) || target !== search) return socket.destroy()
+      socket.write(Buffer.from(JSON.stringify({ kind, proof: proof(socket, target.code, kind) })))
+    }).catch(()=>socket.destroy())
+    first(socket, msg => {
+      if (target !== search || !agrees(socket, target.code, 'reply/' + kind, msg.proof)) return socket.destroy()
+      if (target.join) return attach(socket, id)
+      socket.end()
+      socket.resume()
+      if (!/^[A-Za-z0-9_-]{1,15}$/.test(msg.name) || !Number.isInteger(msg.day) ||
+          !Number.isInteger(msg.used) || !Number.isInteger(msg.online) || msg.day < 1 ||
+          msg.used < 0 || msg.used > 4 || msg.online < 0 || msg.online > msg.used) return
+      if (routes.size >= 128 && !routes.has(id)) return
+      const old = routes.get(id)
+      if (old && Date.now()-old.seen < 4000 && (old.host && !route.host || route.relay && !old.relay)) return
+      routes.set(id, { ...route, seen: Date.now() })
+      send('room', { id, name: msg.name, day: msg.day, used: msg.used, online: msg.online, ms: Date.now() - start, lan: !!route.host, relay: !!route.relay })
+    })
+  }
 }
 
 function localQuery (target) {
-  if (mode === 'dht') return
+  if (mode === 'dht' || mode === 'relay') return
   if (!lan) {
     lan = udp.createSocket('udp4')
     lan.on('error', () => send('lanError'))
@@ -208,7 +223,7 @@ function localQuery (target) {
       request(id, { host: remote.address, port: +p }, search)
     })
     lan.bind(0, () => {
-      lan.setMulticastTTL(1)
+      try { lan.setMulticastTTL(1); lan.setBroadcast(true) } catch { send('lanError') }
       if (search) localQuery(search)
     })
     return
@@ -216,6 +231,8 @@ function localQuery (target) {
   const data = Buffer.from(key(topic(target.code)))
   lan.send(data, port, group)
   lan.send(data, port, loopback)
+  // Some access points drop multicast even between devices on the same Wi-Fi.
+  lan.send(data, port, '255.255.255.255',()=>{})
 }
 
 async function query (target) {
@@ -223,6 +240,17 @@ async function query (target) {
   for (const [id, route] of routes) if (Date.now() - route.seen > 30000) routes.delete(id)
   localQuery(target)
   if (target.id && routes.has(target.id)) request(target.id, routes.get(target.id), target)
+  if (relay) {
+    const offer = id => {
+      if (!validKey(id) || target.id && id!==target.id) return
+      const recent=routes.get(id)
+      if (!target.join && recent && Date.now()-recent.seen<3800) return
+      request(id,{relay:true},target)
+    }
+    if(target.id) {
+      if (!routes.get(target.id)?.relay) setTimeout(()=>offer(target.id),550).unref()
+    } else relay.list(key(topic(target.code)),ids=>ids.forEach(offer))
+  }
   if (dht && !target.pending) {
     target.pending = true
     try {
@@ -256,12 +284,13 @@ function discover (cmd) {
   }, target.join ? 1700 : 8500)
   if (target.join) setTimeout(() => {
     if (search === target) { search = null; send('failed') }
-  }, 16000)
+  }, 22000)
 }
 
 async function stop () {
   if (closing) return
   closing = true
+  relay?.close()
   search = null
   for (const socket of active) socket.destroy()
   for (const item of [advertiser, proxy, lan, lanServer]) {
