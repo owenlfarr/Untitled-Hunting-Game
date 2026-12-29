@@ -1,0 +1,39 @@
+name: macOS playtest
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: macos-14
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Install lobby dependencies
+        run: npm ci --prefix Lobby --ignore-scripts --no-fund
+      - name: Run gameplay and lobby checks
+        run: dotnet run --project Desktop -c Release -- --test
+      - name: Publish macOS x64 client
+        run: |
+          dotnet publish Desktop/HushRidge.csproj -c Release -r osx-x64 --self-contained true -p:PublishSingleFile=false -p:DebugType=None -o dist
+          node Lobby/package.cjs dist
+          cp -r Licenses dist/
+          cp Desktop/Start-here.txt dist/START_HERE.txt
+          chmod +x dist/HushRidge
+          tar -czf HushRidge-macOS-x64.tar.gz -C dist .
+      - uses: actions/upload-artifact@v4
+        with:
+          name: HushRidge-macOS-x64
+          path: HushRidge-macOS-x64.tar.gz
+          if-no-files-found: error
+          retention-days: 30
