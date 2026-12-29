@@ -139,6 +139,7 @@ namespace Ridge
             }
             frameDt = Clip(now - time, 0, .08f);
             state = run;
+            animationTime = run.elapsed;
             impact = Sat(h.hit * 2);
             land = map;
             time = now;
@@ -302,8 +303,9 @@ namespace Ridge
                     float travel = Vector3.DistanceSquared(mat.Translation, lastPose.Translation);
                     if ((travel > .0011f || Abs(mat.M21 - lastPose.M21) > .13f) && travel < .09f)
                     {
-                        for (int t = 1; t <= 3; t++)
-                            Draw(tool(h.held), Matrix4x4.Lerp(mat, lastPose, t * .155f), 9);
+                        // One trailing silhouette instead of three full tool redraws.
+                        if (frameDt < .025f)
+                            Draw(tool(h.held), Matrix4x4.Lerp(mat, lastPose, .31f), 9);
                     }
                 }
                 prior = h.held;
@@ -395,13 +397,21 @@ namespace Ridge
                 }
             }
         }
+        readonly System.Collections.Generic.Dictionary<int,Geo> rods = new System.Collections.Generic.Dictionary<int,Geo>();
         void Rod(Vector3 a, Vector3 b, float radius, int color)
         {
             var d = b - a;
             float len = d.Length();
             if (len < .0001f)
                 return;
-            Draw(Get("rod" + color, () => { var g = new Geo(); g.Tube(Vector3.Zero, Vector3.UnitZ, 1, .87f, color, 7); return g; }),
+            if (!rods.TryGetValue(color,out var rod))
+            {
+                rod = new Geo();
+                rod.Tube(Vector3.Zero,Vector3.UnitZ,1,.87f,color,7);
+                art["rod"+color] = rod;
+                rods.Add(color,rod);
+            }
+            Draw(rod,
                 Matrix4x4.CreateScale(radius, radius, len) * TR(a, Angle(d), -Asin(Clip(d.Y / len, -1, 1))));
         }
         void Wing(Hunter h)

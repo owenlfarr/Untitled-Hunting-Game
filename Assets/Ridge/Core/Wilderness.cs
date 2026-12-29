@@ -54,7 +54,33 @@ namespace Ridge
             float d = Abs(x - Creek(z)) - 2.9f - 1.3f * Sin(z * .1f);
             return Min(d, Min(Sqrt((x + 46) * (x + 46) + (z - 67) * (z - 67)) - 27, Abs(x - 330 * Sin(z * .003f) - 356) - 6));
         }
+        // Site placement must use the original height field, including on old saves.
+        // Once generation finishes, grade the terrain under the actual foundation.
+        bool sitesReady;
+        internal bool HutPad(float x, float z, out Spot hut, out float edge)
+        {
+            if (sitesReady && sitesByTile.TryGetValue(Key(Tile(x), Tile(z)), out var nearby))
+                foreach (var site in nearby)
+                {
+                    if (!site.Hut) continue;
+                    float d = Max(Abs(x-site.pos.X)-2.66f, Abs(z-site.pos.Z)-2.32f);
+                    if (d >= 3) continue;
+                    hut = site;
+                    edge = d;
+                    return true;
+                }
+            hut = default;
+            edge = 0;
+            return false;
+        }
         public float Y(float x, float z)
+        {
+            if (!HutPad(x,z,out var hut,out float edge)) return NaturalHeight(x,z);
+            // One extra grid cell keeps the fine terrain triangles below the boards.
+            if (edge <= 1) return hut.pos.Y;
+            return Mix(hut.pos.Y, NaturalHeight(x,z), Ease((edge-1)*.5f));
+        }
+        float NaturalHeight(float x, float z)
         {
             float edge = Shore(x, z);
             if (edge <= 0)
@@ -129,6 +155,7 @@ namespace Ridge
                     count++;
                 }
             }
+            sitesReady = true;
         }
         public float Slope(float x, float z) => Max(Abs(Y(x + 2, z) - Y(x - 2, z)), Abs(Y(x, z + 2) - Y(x, z - 2))) * .25f;
         void Site(Node k, float x, float z)
@@ -227,7 +254,13 @@ namespace Ridge
         {
             float x = Abs(s.pos.X - p.X), z = p.Z - s.pos.Z;
             if (s.Hut)
-                return ((Abs(x - 2.6f) < .31f && Abs(z) < 2.5f) || (x < 2.85f && (Abs(z - 2.25f) < .35f || Abs(z + 2.25f) < .35f && x > .64f)));
+            {
+                // Art.Site scales the frame horizontally by 1.75. Reserve the
+                // same .22 m body radius used for constructed doorways.
+                const float opening = (1.132f - .77f / 2) * 1.75f - .22f;
+                return Abs(x - 2.6f) < .31f && Abs(z) < 2.5f ||
+                    x < 2.85f && (Abs(z - 2.25f) < .31f || Abs(z + 2.25f) < .31f && x > opening);
+            }
             if (s.kind == Node.Cave)
                 return x < 3.4f && x > 1.62f && Abs(z)<3.45f;
             if (s.kind >= Node.Mill) return x < 1.58f && z > .13f && z < 1.86f;

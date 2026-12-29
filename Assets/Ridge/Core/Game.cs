@@ -56,7 +56,7 @@ namespace Ridge
         public bool Captured => page == Page.Play;
         public bool Live => S != null && Self != null;
         public int lastSound;
-        public float blink; float recoil;
+        public float blink; float recoil, heldRepeat;
         public string config => Path.Combine(root, "options.json");
         public Game(string path)
         {
@@ -93,6 +93,7 @@ namespace Ridge
             session.audio = x => { if (!settings.mute) speech?.Invoke(x); };
             lastSound = 0;
             matched = 0;
+            heldRepeat = 0;
             visit = -1;
             plan = -1;
             rot = 0;
@@ -146,7 +147,13 @@ namespace Ridge
             view.xr = vr;
             renderBase = null;
             view.Begin(menu ? backdrop.s : S, menu ? backdrop.land : session.Land, menu ? backdrop.s.players[0] : POV, now, menu, settings.low, zoom);
-            if (!vr && !menu && POV==Self) view.eye.Y += session.CameraOffset;
+            if (!menu) view.animationTime = session.AnimationTime;
+            if (!vr && !menu && POV==Self)
+            {
+                var delta = session.RenderFeet - Self.p;
+                if (Abs(session.CameraOffset) > .001f) delta.Y = 0;
+                view.eye += delta + Up * session.CameraOffset;
+            }
         }
         public void Paint()
         {
@@ -156,11 +163,20 @@ namespace Ridge
             view.auxSqueeze = k.auxSqueeze;
             view.supportPose = k.support;
             var model = !Live ? backdrop.s.players[0] : POV;
-            if (vr && Live && model == Self)
+            bool tracked = vr && Live && model == Self;
+            if (Live)
+            {
+                float action = session.DisplayAction(model, out var strike);
+                if (tracked || action > 0 || model.actionTime > 0)
+                {
+                    model = model.PresentationCopy();
+                    model.actionTime = action;
+                    model.strike = strike;
+                }
+            }
+            if (tracked)
             {
                 // Use this frame's tracked hands even between ticks and server snapshots.
-                // Keep the authoritative hunter intact for network and save operations.
-                model = model.PresentationCopy();
                 model.p = renderBase ?? session.RenderFeet;
                 model.vr = true;
                 model.left = settings.left;
@@ -319,6 +335,7 @@ namespace Ridge
         void Play(float dt)
         {
             var h = Self;
+            heldRepeat = k.held ? Max(0,heldRepeat-dt) : 0;
             yaw += k.dx * .00255f * settings.sensitivity;
             pitch = Clip(pitch - k.dy * .00255f * settings.sensitivity, -1.49f, 1.49f);
             if (!vr && k.click && Catalog.Gun(h.held) && h.reload <= 0 && h.cool <= 0 && (h.held == I.Rifle ? h.rounds : h.shells) > 0)
@@ -414,8 +431,13 @@ namespace Ridge
             else
             {
                 pull = 0;
-                if (k.click || k.held && !vr && Catalog.Melee(h.held) && !(Catalog.Axe(h.held) && S.Target(h) != null))
+                // A held button is not a new attack edge on every render frame.
+                if (k.click || k.held && !vr && heldRepeat <= 0 && h.cool <= 0 &&
+                    Catalog.Melee(h.held) && !(Catalog.Axe(h.held) && S.Target(h) != null))
+                {
                     Send(Act.Attack);
+                    heldRepeat = .10f;
+                }
             }
         }
     }

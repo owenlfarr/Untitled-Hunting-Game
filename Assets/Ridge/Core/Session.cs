@@ -537,7 +537,68 @@ namespace Ridge
         Simulation prediction;
         Vector3 correction;
         float cameraOffset;
-        public float CameraOffset => Remote ? cameraOffset : 0;
+        public float CameraOffset => cameraOffset;
+        float animationClock;
+        internal float AnimationTime => Remote ? animationClock : State.elapsed + step;
+        int swingSequence;
+        float swingLeft;
+        Vector3 swingTarget;
+        I swingTool;
+
+        // Keep visual time moving between 20 Hz snapshots. State.elapsed must
+        // stay authoritative for packet ordering and simulation.
+        void AdvanceVisuals(float dt, bool first, bool received, Controls input)
+        {
+            if (first || State.ended || State.elapsed-animationClock > .5f)
+                animationClock = State.elapsed;
+            else
+            {
+                float next = animationClock + dt;
+                if (received)
+                {
+                    float limit = Math.Min(.012f, dt * .4f);
+                    next += M.Clip(State.elapsed-next, -limit, limit);
+                }
+                animationClock = Math.Min(State.elapsed+.45f, next);
+            }
+            var h = Me;
+            if (h == null || !h.Alive || h.climbing || State.ended)
+            {
+                swingSequence = 0;
+                return;
+            }
+            swingLeft -= dt;
+            if (h.held != swingTool || swingLeft < -.6f ||
+                (h.ack >= swingSequence && h.actionTime <= 0))
+                swingSequence = 0;
+            if (input == null || input.vr || input.action != Act.Attack ||
+                !Catalog.Axe(h.held) || h.cool > 0 || h.reload > 0 || swingSequence != 0) return;
+
+            // Predict only the wind-up. The host decides hits, loot and felling.
+            swingSequence = input.seq;
+            swingTool = h.held;
+            swingLeft = .4f;
+            var tree = State.Look(h,Land).s;
+            swingTarget = tree.id != 0 && tree.Tree && M.D(h.p,tree.pos) <= 2.25f
+                ? Simulation.ChopPoint(h,tree) : Vector3.Zero;
+        }
+        internal float DisplayAction(Hunter h, out Vector3 target)
+        {
+            target = h.strike;
+            if (Remote && h.id == id && swingSequence != 0 && h.held == swingTool)
+            {
+                if (h.ack < swingSequence) target = swingTarget;
+                return Math.Max(0,swingLeft);
+            }
+            if (h.actionTime <= 0) return 0;
+            return Math.Max(0,h.actionTime - (AnimationTime-State.elapsed));
+        }
+        void SmoothStep(float oldY, Hunter h)
+        {
+            float rise = h.p.Y - oldY;
+            if (!h.climbing && h.fall == 0 && Math.Abs(rise) > .035f && Math.Abs(rise) <= .62f)
+                cameraOffset = M.Clip(cameraOffset-rise,-.62f,.62f);
+        }
         readonly Dictionary<int, (Vector3 p, float yaw, float gait, float rise)> goals = new Dictionary<int, (Vector3, float, float, float)>();
         readonly Dictionary<int,(Vector3 eye, Vector3 hand, Vector3 off, float aimYaw, float aimPitch, float pitch)> tracking =
             new Dictionary<int,(Vector3,Vector3,Vector3,float,float,float)>();
@@ -650,7 +711,6 @@ namespace Ridge
         {
             if (State.ended)
                 return;
-            cameraOffset *= MathF.Exp(-dt * 14);
             // Follow about 80% of a new pose within one 50 ms host interval.
             float blend = 1 - MathF.Exp(-dt * 32);
             foreach (var a in State.animals)
@@ -687,13 +747,20 @@ namespace Ridge
             var me = Me;
             if (!me.Alive || me.climbing || !c.Valid())
                 return;
-            var shift = correction * (1 - MathF.Exp(-dt * 9));
-            me.p += shift;
-            correction -= shift;
-            // Apply the same correction to outstanding positions to prevent oscillation.
-            for (int n = 0; n < history.Length; n++)
-                if (history[n].seq >= me.ack)
-                    history[n].p += shift;
+            var start = me.p;
+            bool grounded = me.fall == 0;
+            if (correction != Vector3.Zero)
+            {
+                var shift = correction * (1 - MathF.Exp(-dt * 9));
+                correction -= shift;
+                prediction.Slide(me,shift);
+                // Record only movement that actually cleared walls and door frames.
+                var applied = me.p - start;
+                applied.Y = 0;
+                for (int n = 0; n < history.Length; n++)
+                    if (history[n].seq >= me.ack)
+                        history[n].p += applied;
+            }
             if (c.action == Act.Jump && me.fall == 0)
             {
                 me.fall = 5.3f;
@@ -705,11 +772,14 @@ namespace Ridge
                 dt -= sub;
                 me.walk += prediction.Locomotion(me, c, sub, false, out _);
             }
+            if (grounded) SmoothStep(start.Y,me);
         }
         public void Update(float dt, Controls c, bool pause = false)
         {
+            if (!pause) cameraOffset *= MathF.Exp(-dt * 14);
             if (Remote)
             {
+                bool first = State == null;
                 Run latest = null;
                 while (incoming.TryDequeue(out var f))
                 {
@@ -768,6 +838,7 @@ namespace Ridge
                     Me.aiming = c.aiming;
                     Me.moving = Math.Abs(c.forward)+Math.Abs(c.side)>.1f;
                 }
+                if (State != null) AdvanceVisuals(dt, first, latest != null, c);
                 return;
             }
             if (State == null)
@@ -784,8 +855,10 @@ namespace Ridge
                 var local = Me;
                 sampledFeet = local != null;
                 if (sampledFeet) previousFeet = local.p;
+                bool grounded = local != null && !local.climbing && local.fall == 0;
                 Dispatch();
                 sim.Tick(.025f);
+                if (grounded) SmoothStep(previousFeet.Y,local);
                 step -= .025f;
             }
             if (State.ended && !recorded)

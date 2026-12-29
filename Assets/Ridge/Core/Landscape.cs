@@ -14,6 +14,7 @@ namespace Ridge
         public float light, clock, time, fog, fov, firePower, flash;
         public bool title, mobile, mergeTrees, xr;
         public float impact;
+        internal float animationTime;
         // Static far trees share a draw call per chunk on the non-instanced renderer.
         readonly Dictionary<int, (Geo geo, ulong mask)> groves = new Dictionary<int, (Geo, ulong)>();
         void Trees(int key, List<Spot> list)
@@ -67,14 +68,30 @@ namespace Ridge
         }
         Geo home(Node k) => Get("home" + k, () => Art.Site(k));
         Geo part(B k, bool open) => Get("part" + k + open, () => Art.Building(k, open));
-        Geo tool(I i) => Get("gear" + i, () => Art.Tool(i));
+        readonly Geo[] tools = new Geo[(int)I.Count];
+        Geo tool(I i) => tools[(int)i] ??= LoadTool(i);
+        Geo LoadTool(I i) => Get("gear" + i, () => Art.Tool(i));
         Geo Block => Get("block", () => { var g = new Geo(); g.Box(Vector3.Zero, 1, 1, 1, Art.Bark); return g; });
-        Geo Ball(int c) => Get("blob" + c, () => { var g = new Geo(); g.Ball(Vector3.Zero, 1, 1, 1, c, 7, 4, .1f); return g; });
+        readonly Dictionary<int,Geo> balls = new Dictionary<int,Geo>();
+        Geo Ball(int c)
+        {
+            if (balls.TryGetValue(c,out var g)) return g;
+            g = new Geo();
+            g.Ball(Vector3.Zero, 1, 1, 1, c, 7, 4, .1f);
+            art["blob"+c] = g;
+            balls.Add(c,g);
+            return g;
+        }
         void Blob(Vector3 p, int c, float x, float y, float z, int mode = 0) => Draw(Ball(c), Matrix4x4.CreateScale(x, y, z) * TR(p), mode);
+        // Reuse shared corners across all the triangles in a terrain tile.
+        readonly Vector3[] terrainGrid = new Vector3[25*25];
         public Geo Terrain(int a, int b, bool far)
         {
             var g = new Geo();
             int step = far ? 3 : 1;
+            for (int i=0; i<=24; i+=step)
+                for (int j=0; j<=24; j+=step)
+                    terrainGrid[25*i+j] = land.Point(a*24+i,b*24+j);
             int season = state.Season;
             int meadow = season == 2 ? 0xb2b3a3 : season == 1 ? 0x94803f : 0x839149;
             for (int i = 0; i < 24; i += step)
@@ -82,10 +99,11 @@ namespace Ridge
                 {
                     int x = a * 24 + i, z = b * 24 + j;
                     if (!far && land.Portal(V(x+.5f,0,z+.5f))) continue;
-                    var p = land.Point(x, z);
-                    var q = land.Point(x + step, z);
-                    var t = land.Point(x, z + step);
-                    var e = land.Point(x + step, z + step);
+                    int corner = 25*i+j;
+                    var p = terrainGrid[corner];
+                    var q = terrainGrid[corner+25*step];
+                    var t = terrainGrid[corner+step];
+                    var e = terrainGrid[corner+26*step];
                     int c = Blend(season == 2 ? 0x7b8180 : 0x47552e, meadow, land.Noise(x * .238f, z * .238f, 241));
                     float road = Abs(land.Road(z + .5f) - x - .5f) + Rand(x, z, 73) * .63f;
                     if (road < 1.9f)
@@ -123,7 +141,8 @@ namespace Ridge
                         g.Tri(p, t, e, color);
                         g.Tri(e, q, p, Tint(c, .95f + .1f * Rand(x, z, 13)));
                     }
-                    if (!far && !cliff && p.Y > .45f && road > 1.8f && Rand(x, z, 164) > .29f)
+                    if (!far && !cliff && p.Y > .45f && road > 1.8f && Rand(x, z, 164) > .29f &&
+                        !(land.HutPad(x+.5f,z+.5f,out _,out float edge) && edge < .65f))
                     {
                         for (int k = 0; k < 5; k++)
                         {
@@ -247,12 +266,14 @@ namespace Ridge
                 }
             foreach (var t in state.timber)
             {
-                float age = Max(0,state.elapsed - t.at);
+                float age = Max(0,animationTime - t.at);
                 float u = Sat(age/1.65f);
                 float tilt = 1.49f*u*u - .087f*Sin(PI*Sat((age-1.65f)*3.6f));
                 var tree = t.tree;
                 var pivot = TR(Vector3.Zero,tree.yaw-t.yaw,0,0,tree.scale) * TR(tree.pos,t.yaw,tilt);
-                Draw(plant(tree,false),pivot,age < 2.7f ? 0 : 10+(int)(Sat((age-2.7f)/1.3f)*9));
+                float dist = D(eye,tree.pos);
+                if (dist > (mobile ? 100 : 145)) continue;
+                Draw(plant(tree,dist > (mobile ? 17 : 30)),pivot,age < 2.7f ? 0 : 10+(int)(Sat((age-2.7f)/1.3f)*9));
             }
             foreach (var shard in state.shards)
             {
@@ -425,7 +446,7 @@ namespace Ridge
             {
                 if (cue.sound != Sfx.rasp && cue.sound != Sfx.chime && cue.sound != Sfx.fracture)
                     continue;
-                float age = state.elapsed - cue.at;
+                float age = animationTime - cue.at;
                 if (age < .06f || age > .85f || D(cue.p, eye) > 32)
                     continue;
                 // A silhouette caught in the trees for a fraction of a second.

@@ -209,7 +209,7 @@ namespace Ridge
             float y = s.Support(v, land.Surface(v));
             if (land.Below(v)) return y;
             foreach (var a in land.Near(v, 3.3f))
-                if (a.Hut && Abs(v.X - a.pos.X) < 2.65f && Abs(v.Z - a.pos.Z) < 2.33f)
+                if (a.Hut && Abs(v.X - a.pos.X) <= 2.66f && Abs(v.Z - a.pos.Z) <= 2.32f)
                     y = Max(y, a.pos.Y + .07f);
                 else if (D(v, a.pos) < 1.75f && (a.kind == Node.Tower || a.Summit) && v.Y > a.pos.Y + a.Platform-.32f)
                     y = Max(y, a.pos.Y + a.Platform);
@@ -229,14 +229,13 @@ namespace Ridge
                 v+=Dir(s.wind)*dt*(c.crouch || c.vr && c.eye.Y<1.26f ? .38f : 2.65f+1.45f*Sin(s.elapsed*2.1f));
             bool flight = Glide(h,c,dt,ref v,authority);
             if (flight) run=false;
-            // Slide along each axis in steps smaller than a wall, even after a frame hitch.
-            int steps = Math.Max(1, (int)Ceiling(v.Length() / .14f));
-            for (int i = 0; i < steps; i++)
-            {
-                Step(h, V(v.X / steps, 0, 0));
-                Step(h, V(0, 0, v.Z / steps));
-            }
+            var start = h.p;
+            Slide(h, v);
             float y = h.climbing ? h.p.Y : Ground(h.p);
+            // Follow small changes in support going down a sill or a ramp.
+            // Jump, glide and true drop physics still use the normal fall path.
+            if (!flight && !h.climbing && h.fall == 0 && y < h.p.Y && h.p.Y-y <= .18f)
+                h.p.Y = y;
             if (!flight) h.fall -= dt * 18;
             if (h.fall > 0)
                 foreach (var b in s.structures)
@@ -269,7 +268,18 @@ namespace Ridge
                         return 0;
                     }
             }
-            return flight ? 0 : v.Length();
+            return flight ? 0 : D(start,h.p);
+        }
+        // Reconciliation must respect exactly the walls and steps used by input.
+        internal void Slide(Hunter h, Vector3 v)
+        {
+            if (v.X == 0 && v.Z == 0) return;
+            int steps = Math.Max(1, (int)Ceiling(v.Length() / .14f));
+            for (int i = 0; i < steps; i++)
+            {
+                Step(h, V(v.X / steps, 0, 0));
+                Step(h, V(0, 0, v.Z / steps));
+            }
         }
         void Step(Hunter h, Vector3 offset)
         {
@@ -902,6 +912,8 @@ namespace Ridge
                     break;
             }
         }
+        internal static Vector3 ChopPoint(Hunter h, Spot z) =>
+            z.pos + Up * Clip(h.Eye.Y - z.pos.Y - .47f, .38f, 1.55f) - Dir(Angle(z.pos-h.p)) * z.Radius;
         void Chop(Hunter h, Spot z)
         {
             if (h.cool > 0) return;
@@ -912,7 +924,7 @@ namespace Ridge
             if (left <= 0)
                 return;
             int power = h.held == I.SteelAxe ? 3 : h.held == I.IronAxe ? 2 : 1;
-            h.strike = z.pos + Up * Clip(h.Eye.Y - z.pos.Y - .47f, .38f, 1.55f) - Dir(Angle(z.pos-h.p)) * z.Radius;
+            h.strike = ChopPoint(h, z);
             h.cool = h.vr ? .27f : .53f - .04f * power;
             h.actionTime = .43f;
             h.noise = 2;

@@ -1,5 +1,7 @@
 using System.Collections.Concurrent;
 using System.IO;
+using System.Numerics;
+using System;
 using System.Reflection;
 using static Ridge.M;
 namespace Ridge
@@ -50,6 +52,78 @@ namespace Ridge
             Deliver(.65f);
             guest.Update(.01f,new Controls());
             Expect(D(hostPlayer.p,guest.Me.p)<.01f,"large host corrections still take authority");
+            MotionChecks(root);
+        }
+
+        static void MotionChecks(string root)
+        {
+            var sim = new Simulation(7524);
+            var h = sim.Join("Ash");
+            var hut = sim.land.Sites.Find(x=>x.kind==Node.Cabin);
+            h.p = hut.pos + V(.94f,0,-2.9f);
+            var move = new Controls { forward=1 };
+            for (int i=0;i<32;i++) sim.Locomotion(h,move,.025f,true,out _);
+            Expect(h.p.Z>hut.pos.Z && Math.Abs(h.p.X-hut.pos.X-.94f)<.001f &&
+                Math.Abs(h.p.Y-hut.pos.Y-.07f)<.001f && h.fall==0,
+                "walk through the visible side of a cabin opening onto level boards");
+            h.p = hut.pos+V(1.5f,.07f,-1.92f);
+            sim.Slide(h,V(0,0,-.65f));
+            Expect(!Wilderness.Blocks(hut,h.p) && h.p.Z>=hut.pos.Z-1.94f,
+                "client correction cannot cross a cabin wall");
+            var pad = sim.land.Sites.Find(x=>x.Hut && sim.land.Shore(x.pos.X,x.pos.Z)>10);
+            Expect(sim.land.Y(pad.pos.X+2,pad.pos.Z+2)==pad.pos.Y &&
+                   sim.land.Y(pad.pos.X-2,pad.pos.Z-2)==pad.pos.Y,
+                "terrain stays beneath the full cabin floor");
+            var deck = new Piece { kind=B.Floor,p=sim.land.Point(0,0)+Up*.14f,hp=100 };
+            sim.s.structures.Add(deck);
+            h.p=sim.land.Point(0,-2);
+            for(int i=0;i<22;i++) sim.Locomotion(h,move,.014f,false,out _);
+            Expect(h.p.Z> -1.4f && Math.Abs(h.p.Y-deck.p.Y-.19f)<.001f && h.fall==0,
+                "guest steps onto a built floor without bouncing");
+            sim.s.structures.Clear();
+
+            using var game = new Game(Path.Combine(root,"render-cadence"));
+            var client = game.session;
+            client.Remote = true;
+            game.page = Page.Play;
+            var inbox = (ConcurrentQueue<Frame>)typeof(Session).GetField("incoming",
+                BindingFlags.Instance|BindingFlags.NonPublic).GetValue(client);
+            h.p=sim.land.Point(0,0);
+            var tree = sim.land.TileAt(0,0).Find(x=>x.id==-4);
+            sim.s.elapsed=2;
+            sim.s.spent[tree.id]=0;
+            sim.s.timber.Add(new Timber { tree=tree,at=1 });
+            void Packet() => inbox.Enqueue(new Frame { id=h.id,run=sim.s.SnapshotCopy() });
+            Packet();
+            var attack = new Controls { action=Act.Attack };
+            client.Update(.01f,attack);
+            float start=client.DisplayAction(client.Me,out _);
+            Expect(start>0 && client.Me.actionTime==0 && client.State.elapsed==2,
+                "client sees an immediate cosmetic swing without changing the world");
+            Matrix4x4 axe=default,fall=default;
+            game.view.draw=(geo,m,mode)=>{
+                if (mode==0 && game.view.art.TryGetValue("gearAxe",out var tool) && tool==geo) axe=m;
+                if (Vector3.DistanceSquared(m.Translation,tree.pos)<.00001f) fall=m;
+            };
+            game.Prepare(); game.Paint();
+            bool smooth=axe!=default && fall!=default;
+            for(int i=0;i<6;i++)
+            {
+                var oldAxe=axe;
+                var oldTree=fall;
+                client.Update(.013f,new Controls());
+                game.Prepare(); game.Paint();
+                smooth &= oldAxe!=axe && oldTree!=fall;
+            }
+            Expect(smooth && client.State.elapsed==2,"axe and timber transforms advance every render without packets");
+            float prior=client.DisplayAction(client.Me,out _);
+            h.ack=attack.seq;
+            h.actionTime=.4f;
+            sim.s.elapsed+=.05f;
+            Packet();
+            client.Update(.013f,new Controls());
+            Expect(client.DisplayAction(client.Me,out _)<prior && client.Me.actionTime==.4f,
+                "late confirmation does not restart an axe swing");
         }
     }
 }
