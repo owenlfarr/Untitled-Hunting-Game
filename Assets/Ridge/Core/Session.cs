@@ -458,7 +458,7 @@ namespace Ridge
                 {
                     if (req.protocol != 8)
                     {
-                        link.Write(Pack(new Frame { fail = "Everyone needs Hush Ridge 4.1.1 build 12" }));
+                        link.Write(Pack(new Frame { fail = "Update all players to Hush Ridge protocol 8" }));
                         members[link] = -1;
                         continue;
                     }

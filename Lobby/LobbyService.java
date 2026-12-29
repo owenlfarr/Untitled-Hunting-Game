@@ -12,6 +12,9 @@ import android.os.Binder;
 import android.os.IBinder;
 import android.util.Log;
 import java.io.*;
+import java.net.InetAddress;
+import java.net.ServerSocket;
+import java.net.Socket;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
 
@@ -22,7 +25,7 @@ public final class LobbyService extends Service {
     private static ServiceConnection connection;
     private final IBinder binder = new Binder();
     private WifiManager.MulticastLock multicast;
-    private static native int runNode(String script, String token, int port, String libDir);
+    private static native int runNode(String script, String token, int port, String cacheDir);
 
     public static synchronized void open(Activity activity, String token, int port) {
         Context app = activity.getApplicationContext();
@@ -66,16 +69,25 @@ public final class LobbyService extends Service {
             }
         } catch (RuntimeException ex) { Log.w(TAG, "LAN multicast unavailable", ex); }
         new Thread(null, () -> {
+            String stage = "unpack";
             try {
                 // Avoid loading stale files from an older dependency tree on an in-place APK update.
                 long build = getPackageManager().getPackageInfo(getPackageName(),0).getLongVersionCode();
                 File base = new File(getCacheDir(), "ridge-worker-" + build);
+                // Android may evict cache files between sessions. Re-extract
+                // the packaged worker before starting a fresh service.
                 unpack(base);
+                stage = "engine";
                 System.loadLibrary("ridge");
+                stage = "runtime";
                 int result = runNode(new File(base,"quest.cjs").getPath(), token, port,
-                                     getApplicationInfo().nativeLibraryDir);
+                                     getCacheDir().getAbsolutePath());
                 Log.e(TAG, "Lobby stopped: " + result);
-            } catch (Throwable ex) { Log.e(TAG, "Lobby startup failed", ex); }
+                reportFailure(port, stage);
+            } catch (Throwable ex) {
+                Log.e(TAG, "Lobby startup failed at " + stage, ex);
+                reportFailure(port, stage);
+            }
             finally {
                 // Node cannot be restarted in this process. Notify the binding
                 // client of the disconnect so Retry can start a new worker.
@@ -83,6 +95,21 @@ public final class LobbyService extends Service {
             }
         }, "RidgeNetwork", 8L*1024*1024).start();
         return binder;
+    }
+
+    // If the native runtime never got far enough to open its control
+    // listener, return only a stable failure stage on the local control port.
+    private static void reportFailure(int port, String stage) {
+        try (ServerSocket listener = new ServerSocket(port, 1, InetAddress.getByName("127.0.0.1"))) {
+            listener.setSoTimeout(2500);
+            try (Socket client = listener.accept()) {
+                client.setSoTimeout(1000);
+                DataInputStream in = new DataInputStream(client.getInputStream());
+                for (int i = 0; i < 64 && in.readUnsignedByte() != '\n'; i++) {}
+                String msg = "{\"type\":\"startupError\",\"name\":\"" + stage + "\"}\n";
+                client.getOutputStream().write(msg.getBytes("UTF-8"));
+            }
+        } catch (IOException ex) { Log.w(TAG, "Startup status unavailable", ex); }
     }
 
     private void unpack(File base) throws IOException {

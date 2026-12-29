@@ -3,6 +3,8 @@ using PC = pc::Ridge;
 using Ridge;
 using System;
 using System.Numerics;
+using System.Net;
+using System.Net.Sockets;
 using System.Diagnostics;
 using System.Threading;
 using System.IO;
@@ -15,8 +17,10 @@ namespace UnityEngine {
         public AndroidJavaClass(string id){}
         public T GetStatic<T>(string k) where T:new()=>new T();
         static Process proc;
+        internal static Action<int> StartupProbe;
         public void CallStatic(string method, params object[] args) {
             if(method=="close") { if(proc!=null && !proc.HasExited)proc.Kill(); return; }
+            if(StartupProbe!=null) { StartupProbe((int)args[2]); return; }
             if(proc!=null && !proc.HasExited) return;
             var start=new ProcessStartInfo(Environment.GetEnvironmentVariable("HUSH_QUEST_NODE")) { UseShellExecute=false,CreateNoWindow=true,WorkingDirectory=Environment.GetEnvironmentVariable("HUSH_QUEST_BUNDLE") };
             start.ArgumentList.Add("quest.cjs");start.ArgumentList.Add((string)args[1]);start.ArgumentList.Add(args[2].ToString());
@@ -25,7 +29,38 @@ namespace UnityEngine {
     }
 }
 class Mixed {
+    static void CheckStartup(){
+        // Simulate a private process restart before 'ready'. No game/browser
+        // command may be sent to either unauthenticated connection.
+        TcpListener listener=null;
+        UnityEngine.AndroidJavaClass.StartupProbe=port=>{
+            listener=new TcpListener(IPAddress.Loopback,port);
+            listener.Start();
+        };
+        try {
+            using var lobby = new Lobby();
+            lobby.Browse();
+            for(int i=0;i<2;i++){
+                using var tcp=listener.AcceptTcpClientAsync().WaitAsync(TimeSpan.FromSeconds(3)).GetAwaiter().GetResult();
+                tcp.ReceiveTimeout=3000;
+                var stream=tcp.GetStream();
+                using var reader=new StreamReader(stream);
+                if(reader.ReadLine()?.Length!=32 || tcp.Available>0)throw new Exception("Unexpected command before ready");
+                if(i==0)continue;
+                using var writer=new StreamWriter(stream);
+                writer.WriteLine("{\"type\":\"startupError\",\"name\":\"engine\"}");
+            }
+            if(!SpinWait.SpinUntil(()=>{lobby.Poll();return lobby.failure.Contains("engine");},3000) || !lobby.failed || lobby.ready)
+                throw new Exception("Missing startup diagnostic: "+lobby.failure);
+            Console.WriteLine("PASS Quest pre-ready retry and Android engine error");
+        } finally {
+            listener?.Stop();
+            UnityEngine.AndroidJavaClass.StartupProbe=null;
+            QuestLobby.Shutdown();
+        }
+    }
     static void Main(string[] args){
+        CheckStartup();
         string path=Path.Combine(Path.GetTempPath(),Guid.NewGuid().ToString("N"));
         Environment.SetEnvironmentVariable("HUSH_TEST_GROUP",Guid.NewGuid().ToString("N"));
         if(args.Length!=1 || !(args[0]=="auto" || args[0]=="relay" || args[0]=="lan" || args[0]=="dht"))

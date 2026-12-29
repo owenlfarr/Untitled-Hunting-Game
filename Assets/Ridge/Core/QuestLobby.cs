@@ -17,6 +17,7 @@ namespace Ridge
             using(var activity = unity.GetStatic<AndroidJavaObject>("currentActivity"))
             using(var service = new AndroidJavaClass("com.northfork.ridgelobby.LobbyService"))
             {
+                if(activity==null) throw new InvalidOperationException("Missing Unity activity");
                 if(open) service.CallStatic("open",activity,token,port);
                 else service.CallStatic("close",activity);
             }
@@ -33,73 +34,110 @@ namespace Ridge
         readonly ConcurrentQueue<Lobby.Event> events;
         volatile TcpClient connection;
         volatile bool closed;
+        public string Failure { get; private set; }
         public bool HasExited => closed; // A failed worker is unbound by Lobby.Dispose on the Unity thread.
         public QuestLobby(ConcurrentQueue<Lobby.Event> queue)
         {
             events = queue;
-            if (port == 0)
+            string stage = "reserve a local multiplayer port";
+            try
             {
-                var probe = new TcpListener(IPAddress.Loopback,0);
-                probe.Start();
-                port=((IPEndPoint)probe.LocalEndpoint).Port;
-                probe.Stop();
+                if (port == 0)
+                {
+                    var probe = new TcpListener(IPAddress.Loopback,0);
+                    try
+                    {
+                        probe.Start();
+                        port=((IPEndPoint)probe.LocalEndpoint).Port;
+                    }
+                    finally { probe.Stop(); }
+                }
+                stage = "bind the Android lobby service";
+                Service(true);
+                // A retry can select a different port while the previous thread exits.
+                int endpoint = port;
+                stage = "start the local network thread";
+                Start(() => Connect(endpoint));
             }
-            try { Service(true); }
-            catch { port=0; throw; }
-            try { Start(Connect); }
-            catch { Shutdown(); throw; }
+            catch(Exception ex)
+            {
+                Shutdown();
+                throw new InvalidOperationException("Quest could not "+stage+".",ex);
+            }
         }
         static void Start(ThreadStart fn) => new Thread(fn, 4*1024*1024) { IsBackground=true }.Start();
-        void Connect()
+        void Connect(int endpoint)
         {
-            try { ConnectLoop(); }
-            catch(Exception ex) { Debug.LogWarning("Hush Ridge multiplayer startup / "+ex.Message); }
-            finally { Dispose(); }
-        }
-        void ConnectLoop()
-        {
-            for(int i=0;i<400 && !HasExited;i++)
+            bool ready = false, reached = false;
+            var timer = System.Diagnostics.Stopwatch.StartNew();
+            try
             {
-                var c=new TcpClient(AddressFamily.InterNetwork);
-                try { c.Connect(IPAddress.Loopback,port); }
-                catch(SocketException) { c.Close();Thread.Sleep(50);continue; }
-                connection=c;
-                if(closed) { c.Close(); return; }
-                try
+                // A service may restart during launch. Retry only before its ready
+                // acknowledgement, so a command is never replayed into a new session.
+                while(!closed && timer.ElapsedMilliseconds < 20000)
                 {
-                    c.NoDelay=true;
-                    c.ReceiveTimeout=12000;
-                    var stream=c.GetStream();
-                    Start(() =>
+                    using(var c=new TcpClient(AddressFamily.InterNetwork))
+                    try
                     {
-                        try
+                        connection=c;
+                        if(closed)return;
+                        c.Connect(IPAddress.Loopback,endpoint);
+                        reached=true;
+                        c.NoDelay=true;
+                        c.ReceiveTimeout=5000;
+                        var stream=c.GetStream();
+                        using(var reader=new StreamReader(stream))
+                        using(var writer=new StreamWriter(stream,new System.Text.UTF8Encoding(false)) { AutoFlush=true })
                         {
-                            using(var reader=new StreamReader(stream))
+                            writer.WriteLine(token);
+                            string line;
+                            while(!closed && (line=reader.ReadLine())!=null)
                             {
-                                string line;
-                                while((line=reader.ReadLine())!=null && !closed)
-                                    if(line.Length<1024 && events.Count<256)
-                                    {
-                                        var msg=Codec.Decode<Lobby.Event>(line);
-                                        if(msg?.type=="ready") c.ReceiveTimeout=0;
-                                        if(msg!=null)events.Enqueue(msg);
-                                    }
+                                if(line.Length>=1024)continue;
+                                var msg=Codec.Decode<Lobby.Event>(line);
+                                if(msg?.type=="startupError")
+                                {
+                                    events.Enqueue(msg);
+                                    return;
+                                }
+                                if(!ready && msg?.type=="ready")
+                                {
+                                    c.ReceiveTimeout=0;
+                                    ready=true;
+                                    Start(() => SendCommands(writer));
+                                }
+                                if(msg!=null && events.Count<256)events.Enqueue(msg);
                             }
                         }
-                        catch(Exception ex) { if(!closed) Debug.LogWarning("Lobby control read / "+ex.Message); }
-                        finally { Dispose(); }
-                    });
-                    using(var writer=new StreamWriter(stream,new System.Text.UTF8Encoding(false)) { AutoFlush=true })
-                    {
-                        writer.WriteLine(token);
-                        foreach(string cmd in commands.GetConsumingEnumerable())writer.WriteLine(cmd);
+                        if(ready)return;
                     }
+                    catch(Exception ex) when (!ready && (ex is SocketException || ex is IOException))
+                    {
+                        if(closed)return;
+                    }
+                    Thread.Sleep(50);
                 }
-                catch(Exception ex) { if(!closed) Debug.LogWarning("Lobby control write / "+ex.Message); }
-                finally { Dispose(); }
-                return;
+                if(!closed)Failure = reached ? "Quest lobby did not finish startup. Retry." :
+                    "No response from the Android lobby service. Retry.";
             }
-            Dispose();
+            catch(Exception ex)
+            {
+                if(!closed)
+                {
+                    Failure="Quest lobby "+(ready ? "connection" : "startup")+" failed ("+ex.GetType().Name+").";
+                    Debug.LogWarning(Failure+" / "+ex.Message);
+                }
+            }
+            finally { Dispose(); }
+        }
+        void SendCommands(StreamWriter writer)
+        {
+            try
+            {
+                foreach(string cmd in commands.GetConsumingEnumerable())writer.WriteLine(cmd);
+            }
+            catch(Exception ex) { if(!closed) Debug.LogWarning("Lobby control write / "+ex.Message); }
+            finally { Dispose(); }
         }
         public void Write(string line)
         {

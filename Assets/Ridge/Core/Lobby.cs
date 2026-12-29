@@ -159,7 +159,7 @@ namespace Ridge
             {
                 failed = true;
 #if UNITY_ANDROID && !UNITY_EDITOR
-                if (failure=="") failure = ready ? "Quest service stopped. Retry to restart it." : "Quest service did not connect. Retry to restart it.";
+                if (failure=="") failure = worker.Failure ?? "Quest lobby service stopped. Retry to restart it.";
 #else
                 failure = "Check that the full Lobby folder is beside the game.";
 #endif
@@ -169,7 +169,18 @@ namespace Ridge
             {
                 switch (e.type)
                 {
-                    case "startupError": failed=true; failure="Quest could not load the multiplayer modules."; break;
+                    case "startupError":
+                        failed = true;
+                        failure = e.name switch
+                        {
+                            "unpack" => "Quest could not unpack lobby files. Check free space.",
+                            "engine" => "Quest could not load the multiplayer engine.",
+                            "modules" => "Quest could not load the multiplayer modules.",
+                            "transport" => "Quest could not start the network transport.",
+                            "runtime" => "Quest multiplayer runtime stopped during startup.",
+                            _ => "Quest lobby service could not start."
+                        };
+                        break;
                     case "ready": ready = true; break;
                     case "online": online = listed = true; offline = false; break;
                     case "offline": offline = true; online = false; listed = relayed; break;

@@ -2,6 +2,12 @@
 
 Use the same revision on all devices. Run `dotnet run --project Desktop -c Release -- --lobby-test` on LAN. Set HUSH_CHECK_TRANSPORT=relay and run `dotnet run --project Desktop -c Release -- --internet-test` to force Photon over WSS (also the default Internet test). Use HUSH_CHECK_TRANSPORT=dht for the direct transport diagnostic. Use `node Tests/quest-lobby.cjs --relay` and repeat with `--both-mobile` for two mobile worker processes. These tests use isolated discovery groups. They exercise the actual relay and do not test headset hardware. Repeat public join, private code, leave, rejoin and day change on separate headset and Windows networks. Check the remote hand poses and verify the same character inventory after resume.
 
+## 4.1.1 build 13 checks
+
+Build 13 uses the same protocol 8 rooms as PC revision 61e872e. The Android service starts Node with native add-ons disabled. Its staged worker uses sodium-universal’s JavaScript backend with the missing Ed25519 operation provided by libsodium. The Windows worker retains native sodium.
+
+Run the mixed test below with the new Android bundle. The startup probe drops a control socket, reconnects and checks the engine diagnostic before the live session. On a headset, check a cold launch, Retry, return to title, repeated joins and application restart. If startup fails, record the second line and collect the HushRidgeLobby and Unity entries from logcat.
+
 ## 4.1.1 build 12 checks
 
 The three-player test uses a unique Photon room prefix per run in the shipping app version. The mixed test runs the Quest service entry point and Android C# client on Windows with a substitute Java launcher. Run `dotnet run --project Tests/Interop -c Release -- relay` with HUSH_QUEST_NODE and HUSH_QUEST_BUNDLE pointing to the compatible runtime and staged mobile bundle. Repeat with `node Tests/mixed-delay.cjs` for ordered message stalls. This cannot certify native Android startup or headset frame timing.

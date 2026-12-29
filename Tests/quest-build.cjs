@@ -5,7 +5,7 @@ const fs = require('node:fs')
 const path = require('node:path')
 const { checkPackage, libs } = require('../Tools/Quest.cjs')
 const manifest = [
-  "package: name='com.northfork.hushridge' versionCode='12' versionName='4.1.1'",
+  "package: name='com.northfork.hushridge' versionCode='13' versionName='4.1.1'",
   "targetSdkVersion:'34'",
   "uses-permission: name='android.permission.INTERNET'",
   "launchable-activity: name='com.unity3d.player.UnityPlayerActivity'"
@@ -25,21 +25,25 @@ const xml = [
   '        A: android:value(0x01010024)="quest2|questpro|quest3|quest3s"'
 ].join('\r\n')
 const contents = ['classes.dex','assets/ridge-worker.zip','AndroidManifest.xml',...libs.map(x=>'lib/arm64-v8a/'+x)].join('\r\n')
-test('reject Node-API 10 add-ons on the Quest Node-API 9 runtime',()=>{
-  const {checkApi}=require('../Lobby/quest-android.cjs')
-  const header = '#define NAPI_VERSION 9'
-  assert.equal(checkApi(header,'mov w0, #9','mobile'),9)
-  for (const version of ['10','0xa'])
-    assert.throws(()=>checkApi(header,'mov w0, #'+version,'mobile'),/Quest supports 9/)
-  assert.throws(()=>checkApi(header,'','missing'),/verify/)
+test('Quest lobby loads without native transport add-ons',()=>{
+  const {checkBridge}=require('../Lobby/quest-android.cjs')
+  const needed='(NEEDED) [libnode.so]'
+  checkBridge(needed)
+  assert.throws(()=>checkBridge(''),/libnode/)
+  for (const lib of ['libsodiumridge.so','libudxridge.so']) {
+    assert.throws(()=>checkBridge(needed+'\n(NEEDED) ['+lib+']'),/addon/)
+    assert.throws(()=>checkPackage(manifest,contents+'\nlib/arm64-v8a/'+lib,xml),/addon/)
+  }
   const pc = require('../Lobby/package.json')
   const quest = require('../Lobby/QuestDeps/package.json')
   for(const [name,version] of Object.entries(pc.dependencies))
-    assert.equal(quest.dependencies[name],version)
+    if (name!=='hyperdht') assert.equal(quest.dependencies[name],version)
+  assert.ok(quest.dependencies['sodium-javascript'])
+  assert.ok(quest.dependencies['libsodium-wrappers-sumo'])
 })
 test('expected player layout',()=>checkPackage(manifest,contents,xml))
 test('reject older versions and a missing permission',()=>{
-  for (const invalid of [manifest.replace('4.1.1','4.0.0'),manifest.replace("'12'","'11'"),manifest.replace('INTERNET','')])
+  for (const invalid of [manifest.replace('4.1.1','4.0.0'),manifest.replace("'13'","'12'"),manifest.replace('INTERNET','')])
     assert.throws(()=>checkPackage(invalid,contents,xml))
 })
 test('reject a missing ARM64 component',()=>{
@@ -68,7 +72,7 @@ test('Unity uses the same version in project and batch settings',()=>{
   const player = read('ProjectSettings/ProjectSettings.asset')
   const editor = read('Assets/Editor/RidgeBuild.cs')
   assert.match(player,/bundleVersion: 4\.1\.1\s/)
-  assert.match(player,/AndroidBundleVersionCode: 12\s/)
+  assert.match(player,/AndroidBundleVersionCode: 13\s/)
   assert.match(editor,/bundleVersion = "4\.1\.1";/)
-  assert.match(editor,/bundleVersionCode = 12;/)
+  assert.match(editor,/bundleVersionCode = 13;/)
 })

@@ -19,7 +19,7 @@ const apkName = 'HushRidge-Quest-' + version + '.apk'
 const output = join(root, 'Builds', 'Quest')
 const apk = join(output, apkName)
 const libs = ['libunity.so','libil2cpp.so','libopenxr_loader.so','libUnityOpenXR.so',
-  'libridge.so','libnode.so','libsodiumridge.so','libudxridge.so','libc++_shared.so']
+  'libridge.so','libnode.so','libc++_shared.so']
 function ensure(ok, message) { if (!ok) throw new Error(message) }
 function mkdir(p) { fs.mkdirSync(p, {recursive:true}); return p }
 function list(p) { return p && fs.existsSync(p) ? fs.readdirSync(p) : [] }
@@ -73,7 +73,7 @@ function stage(project, work, tools) {
   const clang = join(ndk,'bin/clang'+exe)
   ensure(fs.existsSync(clang),'Missing NDK compiler at '+clang)
   const lobby = join(project,'Lobby')
-  // Keep the PC dependency tree intact. Node Mobile 18 only supports Node-API 9.
+  // Use portable modules on Android. Windows retains its native bindings.
   const mobileDeps = mkdir(join(work,'QuestDeps'))
   for (const file of ['package.json','package-lock.json'])
     fs.copyFileSync(join(lobby,'QuestDeps',file),join(mobileDeps,file))
@@ -87,8 +87,7 @@ function stage(project, work, tools) {
     npm(['pack','nodejs-mobile-react-native@18.20.4','--ignore-scripts','--silent'],work)
   ensure(hash(tarball,'sha512','base64')===integrity,'Unexpected mobile runtime package')
   const nodeLib='package/android/libnode/bin/arm64-v8a/libnode.so'
-  const header='package/android/libnode/include/node/node_version.h'
-  run('tar',['-xzf',mobile,nodeLib,header],work)
+  run('tar',['-xzf',mobile,nodeLib],work)
   const aar = mkdir(join(work,'android'))
   const arm = mkdir(join(aar,'jni/arm64-v8a'))
   const bundle = mkdir(join(work,'bundle'))
@@ -97,12 +96,8 @@ function stage(project, work, tools) {
   for (const file of ['quest.cjs','lobby.cjs','rendezvous.cjs','relay.json','Node-LICENSE.txt'])
     fs.copyFileSync(join(lobby,file),join(bundle,file))
   fs.cpSync(modules,join(bundle,'node_modules'),{recursive:true,
-    filter:p=>!['prebuilds','.bin','node-win-x64','.package-lock.json'].includes(path.basename(p))})
-  for (const name of ['sodium','udx']) {
-    const mod = name+'-native', lib = 'lib'+name+'ridge.so'
-    fs.copyFileSync(join(modules,mod,'prebuilds/android-arm64',mod+'.node'),join(arm,lib))
-  }
-  require(join(lobby,'quest-android.cjs'))(work,tools.sdk,tools.jdk,join(ndk,'bin'),join(work,header))
+    filter:p=>!['prebuilds','.bin','node-win-x64','.package-lock.json','sodium-native'].includes(path.basename(p))})
+  require(join(lobby,'quest-android.cjs'))(work,tools.sdk,tools.jdk,join(ndk,'bin'))
   for (const file of list(arm)) arm64(join(arm,file))
   archive(bundle,join(aar,'assets/ridge-worker.zip'),tools.jdk)
   archive(aar,join(project,'Assets/Plugins/Android/RidgeQuest.aar'),tools.jdk)
@@ -110,7 +105,7 @@ function stage(project, work, tools) {
 }
 function checkPackage(badging, names, xml) {
   const line = badging.split(/\r?\n/).find(x=>x.startsWith("package: ")) || ''
-  ensure(line.includes("name='com.northfork.hushridge'") && line.includes("versionCode='12'") &&
+  ensure(line.includes("name='com.northfork.hushridge'") && line.includes("versionCode='13'") &&
     line.includes("versionName='"+version+"'"),'Unexpected application ID or version: '+line)
   ensure(badging.includes("android.permission.INTERNET"), 'Missing Internet permission')
   ensure(/^targetSdkVersion:'34'$/m.test(badging), 'Quest must target SDK 34')
@@ -130,6 +125,8 @@ function checkPackage(badging, names, xml) {
     'Quest device list must contain only Quest 2, Pro, 3 and 3S')
   const entries = new Set(names.split(/\r?\n/))
   for (const lib of libs) ensure(entries.has('lib/arm64-v8a/'+lib),'APK missing '+lib)
+  for (const addon of ['libsodiumridge.so','libudxridge.so'])
+    ensure(!entries.has('lib/arm64-v8a/'+addon),'Unexpected native addon '+addon)
   const service = blocks.find(b=>b.startsWith('service ') && b.includes('com.northfork.ridgelobby.LobbyService')) || ''
   ensure(service.includes(':ridge_lobby') && entries.has('assets/ridge-worker.zip'),'Missing isolated multiplayer worker')
   ensure(entries.has('classes.dex') && entries.has('AndroidManifest.xml'),'Missing Android player')

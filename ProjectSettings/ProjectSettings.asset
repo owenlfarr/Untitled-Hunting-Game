@@ -24,7 +24,7 @@ PlayerSettings:
   AndroidMinSdkVersion: 29
   AndroidTargetSdkVersion: 34
   AndroidTargetArchitectures: 2
-  AndroidBundleVersionCode: 12
+  AndroidBundleVersionCode: 13
   AndroidPreferredInstallLocation: 0
   defaultScreenOrientation: 3
   ForceInternetPermission: 1

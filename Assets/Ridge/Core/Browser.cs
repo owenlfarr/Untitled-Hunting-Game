@@ -23,8 +23,9 @@ namespace Ridge
             catch (Exception ex)
             {
 #if UNITY_ANDROID && !UNITY_EDITOR
-                UnityEngine.Debug.LogWarning("Multiplayer service startup / "+ex.Message);
-                status = "Quest could not start the lobby service. Retry to reconnect.";
+                UnityEngine.Debug.LogWarning("Multiplayer service startup / "+ex);
+                status = ex is InvalidOperationException && ex.InnerException!=null ? ex.Message :
+                    "Quest lobby startup failed ("+ex.GetType().Name+").";
 #else
                 status = ex is System.IO.FileNotFoundException ? "Missing Lobby folder. Extract the full Windows ZIP." :
                     "Could not launch the Lobby helper. Check Lobby/node.exe.";

@@ -3,7 +3,7 @@ $ErrorActionPreference='Stop'
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 $projectRoot=(Resolve-Path $Project).Path
 $tools=(Resolve-Path "$EditorData/PlaybackEngines/AndroidPlayer/NDK/toolchains/llvm/prebuilt/windows-x86_64").Path
-$work=Join-Path (Split-Path $projectRoot) 'QuestLibraries9'
+$work=Join-Path (Split-Path $projectRoot) 'QuestLibraries13'
 $deps=Join-Path $work 'QuestDeps'
 New-Item -Force -ItemType Directory $deps | Out-Null
 Copy-Item Lobby/QuestDeps/package.json,Lobby/QuestDeps/package-lock.json $deps
@@ -14,10 +14,8 @@ $plugin="$projectRoot/Assets/Plugins/Android"
 New-Item -Force -ItemType Directory $arm,$plugin,"$projectRoot/Assets/Resources","$work/bundle" | Out-Null
 Copy-Item "$NodeMobile/android/libnode/bin/arm64-v8a/libnode.so" $arm
 Copy-Item "$tools/sysroot/usr/lib/aarch64-linux-android/libc++_shared.so" $arm
-Copy-Item "$deps/node_modules/sodium-native/prebuilds/android-arm64/sodium-native.node" "$arm/libsodiumridge.so"
-Copy-Item "$deps/node_modules/udx-native/prebuilds/android-arm64/udx-native.node" "$arm/libudxridge.so"
 Copy-Item Lobby/quest.cjs,Lobby/lobby.cjs,Lobby/rendezvous.cjs,Lobby/relay.json,Lobby/Node-LICENSE.txt "$work/bundle"
-robocopy "$deps/node_modules" "$work/bundle/node_modules" /E /NFL /NDL /NJH /NJS /NP /XD prebuilds .bin node-win-x64 /XF .package-lock.json | Out-Null
+robocopy "$deps/node_modules" "$work/bundle/node_modules" /E /NFL /NDL /NJH /NJS /NP /XD prebuilds sodium-native .bin node-win-x64 /XF .package-lock.json | Out-Null
 if ($LASTEXITCODE -ge 8) { throw 'Cannot stage mobile lobby dependencies' }
 function Write-QuestArchive($from,$to) {
     $file=[IO.File]::Open($to,[IO.FileMode]::Create)
@@ -30,7 +28,7 @@ function Write-QuestArchive($from,$to) {
     } finally { $zip.Dispose(); $file.Dispose() }
 }
 $android=(Resolve-Path "$EditorData/PlaybackEngines/AndroidPlayer").Path
-node Lobby/quest-android.cjs $work "$android/SDK" "$android/OpenJDK" "$tools/bin" "$NodeMobile/android/libnode/include/node/node_version.h"
+node Lobby/quest-android.cjs $work "$android/SDK" "$android/OpenJDK" "$tools/bin"
 if ($LASTEXITCODE) { throw 'Android service compilation failed' }
 Write-QuestArchive "$work/bundle" "$work/android/assets/ridge-worker.zip"
 Write-QuestArchive "$work/android" "$plugin/RidgeQuest.aar"
