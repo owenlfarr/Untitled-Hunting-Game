@@ -9,9 +9,7 @@ namespace Ridge
             if(id>=100) id-=60;
             else if(id>=40)
             {
-                Rect(x+6,y+7,size-12,size-14,0x35413a);
-                string[] glyphs={"PX","SK","Fe","S","BAR","TR","G.T","F","R.F","V","S.V","ST","CORN","BEAN","SQ"};
-                Text(glyphs[id-40],x+size*.5f,y+size*.31f,size*.35f,id==43?Amber:Paper,alpha,true);
+                Supply((I)id,x,y,size,alpha);
                 return;
             }
             if (id >= 36 && id <= 39 || id >= 56)
@@ -80,6 +78,86 @@ namespace Ridge
             }
             Quad(x, y, size, size, 616 + (id % 8) * 48, 80 + (id / 8) * 48, 48, 48, 0xffffff, alpha);
         }
+        // Pixel sprites use a 24 x 24 grid even in the small material-cost row.
+        void Supply(I item,float x,float y,float size,int alpha)
+        {
+            float u=size/24;
+            void P(int a,int b,int w,int h,int c) => Rect(x+a*u,y+b*u,w*u,h*u,c,alpha);
+            const int steel=0xa8bbbe, shine=0xe6eee4, shadow=0x50606a, gold=0xf6c554,
+                brown=0xa56637, green=0x729a42, lime=0xb6cd69, bone=0xe8d6ad;
+            switch(item)
+            {
+                case I.Iron:
+                    for(int i=0;i<5;i++)
+                    {
+                        P(3+i,11-i,14,7,shadow); P(3+i,10-i,14,3,steel);
+                        P(16+i,11-i,1,7,0x75858c);
+                    }
+                    P(4,10,12,1,shine); P(7,7,9,1,shine); P(5,13,10,3,0x87959b);
+                    P(8,9,4,1,shine); P(17,13,1,3,steel); break;
+                case I.Pickaxe:
+                case I.Sickle:
+                    for(int j=0;j<12;j++) P(3+j,19-j,3,2,j<6?brown:0xba8750);
+                    if(item==I.Pickaxe)
+                    {
+                        for(int i=0;i<12;i++) P(7+i,3+i,4,2,steel);
+                        P(5,2,6,2,shine); P(19,14,2,5,shadow); P(12,7,5,5,shadow); P(13,8,3,3,bone);
+                    }
+                    else
+                    {
+                        P(9,3,9,3,steel); P(6,5,5,2,shine); P(14,5,6,3,steel);
+                        P(18,7,3,7,steel); P(15,13,5,3,steel); P(10,15,7,2,shine);
+                        P(14,6,4,4,brown); P(17,8,2,5,shine);
+                    }
+                    break;
+                case I.Ore:
+                case I.Sulfur:
+                    bool sulfur=item==I.Sulfur;
+                    P(3,10,17,9,sulfur?0xb5842f:0x66483c); P(6,6,11,12,sulfur?0xe5ac36:0x826851);
+                    P(8,4,6,4,sulfur?gold:steel); P(4,10,4,4,sulfur?gold:0xd78753);
+                    P(13,9,6,4,sulfur?0xffdf52:steel); P(9,14,5,3,sulfur?0xffdc57:0xc97948);
+                    P(7,7,3,2,shine); P(15,10,3,1,shine); break;
+                case I.Fish:
+                case I.Fillet:
+                    bool grilled=item==I.Fillet;
+                    int skin=grilled?0xd28646:0x67a6a5;
+                    P(2,8,4,9,skin); P(5,10,15,5,skin); P(9,8,12,7,skin); P(13,6,3,3,skin);
+                    P(8,14,11,2,bone); P(17,9,3,3,shine); P(18,10,2,2,Dark);
+                    for(int j=0;j<3;j++) P(8+j*3,10+j%2,1,grilled?4:2,grilled?0x86452a:shadow);
+                    break;
+                case I.Poultry:
+                case I.RoastBird:
+                    bool roast=item==I.RoastBird;
+                    P(3,16,5,4,bone); P(5,15,5,6,bone); P(7,13,5,5,bone);
+                    P(9,7,10,9,roast?0x893f26:0xb56660); P(12,4,9,10,roast?brown:0xe89990);
+                    P(11,8,7,5,roast?0xcf7339:0xe89990); P(13,6,5,2,roast?gold:bone); break;
+                case I.Venison:
+                case I.Haunch:
+                    int meat=item==I.Venison?0xbc4942:0x9a482c;
+                    P(3,9,17,9,bone); P(9,5,11,11,bone); P(4,10,14,6,meat); P(10,6,11,8,meat);
+                    P(7,8,6,4,meat); P(13,8,4,4,bone); P(14,9,2,2,meat);
+                    P(6,11,3,2,item==I.Venison?0xf18a80:0x5c2e20); break;
+                case I.Stew:
+                    P(3,10,18,6,brown); P(5,16,14,3,brown); P(7,19,10,2,bone); P(3,9,18,3,bone);
+                    P(5,9,14,2,0xaf4d26); P(7,8,3,3,green); P(13,8,4,2,gold);
+                    P(8,3,1,3,shine); P(13,4,2,3,steel); P(5,13,3,3,0xcf8642); break;
+                case I.Corn:
+                    P(9,3,6,17,gold); P(8,5,8,11,0xd89729);
+                    for(int row=0;row<4;row++) for(int n=0;n<3;n++) P(8+n*3,5+3*row,2,2,gold);
+                    for(int n=0;n<6;n++) { P(4+n,10+n,3,5,green); P(17-n,11+n,3,5,lime); }
+                    P(10,17,4,5,green); break;
+                case I.Bean:
+                    for(int j=0;j<14;j++)
+                    {
+                        P(4+j,15-j+j*j/35,3,4,green); P(6+j,18-j+j*j/39,2,3,lime);
+                    }
+                    P(17,4,3,4,green); P(9,11,2,2,lime); P(14,8,2,2,lime); break;
+                case I.Squash:
+                    P(11,3,3,6,green); P(13,3,4,2,lime); P(3,9,18,9,0xd66926);
+                    P(5,7,14,13,0xe2842d); P(9,7,6,13,gold);
+                    P(6,10,2,7,gold); P(16,9,2,8,0xb75424); P(10,9,2,6,bone); break;
+            }
+        }
         string NotesFor(I i)
         {
             switch (i)
@@ -91,7 +169,7 @@ namespace Ridge
                 case I.Axe:
                     return "Chop trees or swing at a build\nto dismantle it.";
                 case I.Pickaxe: return "Strike rock for ore and sulfur.";
-                case I.Sickle: return "Reap more berries and fiber.";
+                case I.Sickle: return "Equip to sow, water and harvest crops.";
                 case I.IronAxe: return "Fells a tree in three strikes.";
                 case I.SteelAxe: return "Fells a tree in two strikes.";
                 case I.Corn: return "Restores 20 hunger.";
@@ -159,7 +237,7 @@ namespace Ridge
         static int PlanId(int slot) => slot >= (int)B.Roof ? slot + 1 : slot;
         static string[] plansInfo ={
     "Cook, boil and keep warm.","Aim up to build a ceiling.","Blocks attacks.","Shoot through the opening.","Open and close with interact.","Shelter over a fire heals you.",
-    "Leave the ramp top open.","A low barrier.","Store extra supplies.","Unlocks every recipe nearby.","Collect clean water.","Hurts attackers.","A raised lookout with a ladder.","Triggers once on contact.","Reinforced stone base.","Leave a passage open.","A hinged fence section.","Interact to toggle the light.","Sow corn. Rain speeds growth.","Smelt iron ore using timber.","3 x 1.5 m / Rotate to turn.","1.5 x 1.5 m balcony tile.","Fits half a floor edge.","1.5 m hinged gate.","Sow beans for stamina.","Grow squash for hydration."};
+    "Aim down indoors. Leave top open.","A low barrier.","Store extra supplies.","Unlocks every recipe nearby.","Collect clean water.","Hurts attackers.","A raised lookout with a ladder.","Triggers once on contact.","Reinforced stone base.","Leave a passage open.","A hinged fence section.","Aim at a wall or the floor.","Equip a sickle to sow corn.","Smelt iron ore using timber.","3 x 1.5 m / Rotate to turn.","1.5 x 1.5 m balcony tile.","Fits half a floor edge.","1.5 m hinged gate.","Equip a sickle to sow beans.","Equip a sickle to sow squash."};
 
         void Inventory()
         {

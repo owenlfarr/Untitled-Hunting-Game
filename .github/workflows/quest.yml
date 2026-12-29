@@ -48,20 +48,20 @@ jobs:
           buildMethod: Ridge.Editor.RidgeBuild.Quest
           androidExportType: androidPackage
           versioning: Custom
-          version: 4.1.0
+          version: 4.1.1
           allowDirtyBuild: true
       - name: Verify signed APK
         id: verify
         if: steps.activation.outputs.ready == 'true'
         run: |
           node Tools/Quest.cjs --verify
-          cp Builds/Quest/HushRidge.apk HushRidge-Quest-4.1.0.apk
+          cp Builds/Quest/HushRidge.apk HushRidge-Quest-4.1.1.apk
           echo apk=yes >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: steps.verify.outputs.apk == 'yes'
         with:
           name: HushRidge-Quest
-          path: HushRidge-Quest-4.1.0.apk
+          path: HushRidge-Quest-4.1.1.apk
           if-no-files-found: error
           compression-level: 0
   publish:
@@ -78,8 +78,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          tag="quest-4.1.0-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
-          gh release create "$tag" HushRidge-Quest-4.1.0.apk --prerelease \
+          tag="quest-4.1.1-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          gh release create "$tag" HushRidge-Quest-4.1.1.apk --prerelease \
             --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
-            --title "Hush Ridge 4.1.0 for Quest" --notes "ARM64 OpenXR sideload build. Use Windows 4.1 for co-op."
-          echo "[Download Quest APK](https://github.com/$GITHUB_REPOSITORY/releases/download/$tag/HushRidge-Quest-4.1.0.apk)" >> "$GITHUB_STEP_SUMMARY"
+            --title "Hush Ridge 4.1.1 for Quest" --notes "ARM64 OpenXR sideload build. Use Windows 4.1.1 for co-op."
+          echo "[Download Quest APK](https://github.com/$GITHUB_REPOSITORY/releases/download/$tag/HushRidge-Quest-4.1.1.apk)" >> "$GITHUB_STEP_SUMMARY"

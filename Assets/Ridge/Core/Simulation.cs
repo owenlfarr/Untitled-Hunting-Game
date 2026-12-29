@@ -15,6 +15,8 @@ namespace Ridge
         public Simulation(Run existing, Wilderness reuse = null)
         {
             s = existing;
+            // Numeric slot 19 remains reserved so older saves keep their other creatures.
+            if (reuse == null) s.animals.RemoveAll(a => a.kind == K.Longman);
             if (reuse == null)
                 foreach (var hunter in s.players)
                     if (hunter.held == I.Hammer || hunter.held == I.Maul || hunter.held == I.Saber)
@@ -132,16 +134,16 @@ namespace Ridge
                 if (b.Door || b.kind == B.Chest)
                     b.hinge = Clip(b.hinge + (b.open ? 1 : -1) * dt * 2.7f, 0, 1);
                 if (b.kind == B.Fire)
-                    b.fuel = Max(0, b.fuel - dt * (s.Wet ? 1.25f : 1));
+                    b.fuel = Max(0, b.fuel - dt * (s.Wet && !Cover(b.p,.6f) ? 1.25f : 1));
                 if (b.kind == B.Furnace && b.fuel > 0)
                 {
                     b.fuel = Max(0,b.fuel-dt);
                     if (b.fuel == 0) { b.open = true; s.Sound(Sfx.chime,b.p); }
                 }
                 if (Catalog.Bed(b.kind) && b.fuel > 0)
-                    b.fuel = Min(180, b.fuel + dt * (s.Wet ? 2 : 1));
+                    b.fuel = Min(180, b.fuel + dt * (s.Wet && !Cover(b.p,.35f) ? 2 : 1));
                 if (b.kind == B.Catcher)
-                    b.fuel = Min(4, b.fuel + dt * (s.Wet ? .03f : .002f));
+                    b.fuel = Min(4, b.fuel + dt * (Cover(b.p,1.02f) ? 0 : s.Wet ? .03f : .002f));
             }
             foreach (var h in s.players)
                 if (h.online)
@@ -334,9 +336,12 @@ namespace Ridge
                     h.shells += n;
                 }
             }
+            h.remount = Max(0,h.remount-dt);
+            if (!h.climbing && c.action!=Act.Use && !c.menu && h.remount == 0 && Abs(c.forward) > .25f && h.fall <= 0)
+                WalkToLadder(h,c);
             if (h.climbing)
             {
-                float delta = c.vr ? c.climb * 3.5f : c.forward * 2.28f;
+                float delta = c.vr && Abs(c.climb) > .01f ? c.climb * 3.5f : c.forward * 2.28f;
                 float rung = h.p.Y + dt * delta;
                 if ((int)(rung * 3) != (int)(h.p.Y * 3))
                     s.Sound(Sfx.step, h.p);
@@ -363,18 +368,13 @@ namespace Ridge
             h.water = Max(0, h.water - dt * (run ? .171f : .113f));
             bool underground=land.Below(h.p);
             if (underground) CaveEvent(h,dt);
-            bool warm = false, shelter = underground;
+            bool warm = false, shelter = Cover(h.p);
             foreach (var b in s.structures)
                 if (D(h.p, b.p) < 4.7f && Abs(h.p.Y-b.p.Y)<3.2f)
                 {
                     if (b.kind == B.Fire && b.fuel > 0)
                         warm = true;
-                    if (b.Slab && b.Covers(h.p) && b.Datum > h.p.Y + 1.5f && b.Datum < h.p.Y + 3.1f)
-                        shelter = true;
                 }
-            foreach (var a in land.Near(h.p, 2.6f))
-                if (a.kind == Node.Cabin || a.kind == Node.Shed || a.kind == Node.Ranger || a.kind == Node.Cave)
-                    shelter = true;
             h.sheltered = shelter && warm;
             if (h.sheltered)
                 h.hp = Min(100, h.hp + dt * .45f);
@@ -409,10 +409,16 @@ namespace Ridge
                 return;
             switch (i.action)
             {
+                case Act.MarkTrader:
+                    var visitor = s.traveller;
+                    if (visitor != null && visitor.id == i.visitor && visitor.change == 0 && !visitor.leaving)
+                        visitor.impostor = true;
+                    break;
                 case Act.Jump:
                     if (h.climbing)
                     {
                         h.climbing = false;
+                        h.remount = .65f;
                         break;
                     }
                     if (h.fall == 0) h.fall = 5.3f;
@@ -586,6 +592,27 @@ namespace Ridge
                     break;
             }
         }
+        void WalkToLadder(Hunter h, Controls c)
+        {
+            bool Mount(Vector3 center, float height, int rotation)
+            {
+                var front = Dir(rotation * PI/2);
+                if (Vector3.Dot(Dir(c.yaw),front) < .55f) return false;
+                if (c.forward > 0)
+                {
+                    var foot = center-front*1.94f;
+                    if (D(h.p,foot) > .66f || Abs(h.p.Y-land.Walk(foot).Y) > .74f ||
+                        Vector3.Dot(h.p-foot,front) > .34f) return false;
+                }
+                else if (D(h.p,center-front*.93f) > .58f || Abs(h.p.Y-center.Y-height) > .42f) return false;
+                Climb(h,center,height,rotation);
+                return true;
+            }
+            foreach (var stand in s.structures)
+                if (stand.kind == B.Stand && Mount(stand.p,2.59f,stand.rot)) return;
+            foreach (var tower in land.Near(h.p,3))
+                if (tower.kind == Node.Tower && Mount(tower.pos,4.32f,0)) return;
+        }
         void Climb(Hunter h, Vector3 center, float height, int rotation)
         {
             var front = Dir(rotation * PI / 2);
@@ -595,7 +622,7 @@ namespace Ridge
             h.climbing = true;
             h.fall = 0;
             h.p = V(h.ladder.X, Clip(h.p.Y, h.climbBase, h.landing.Y), h.ladder.Z);
-            h.Say(h.vr ? "Grip a rung and pull" : "Hold W to climb   /   S to descend");
+            h.Say(h.vr ? "Push stick to climb or pull a rung" : "Hold W to climb   /   S to descend");
         }
         void Use(Hunter h)
         {
@@ -655,6 +682,7 @@ namespace Ridge
                 if (o.kind == B.Lantern) { o.open = !o.open; s.Sound(Sfx.latch,o.p); }
                 if (Catalog.Bed(o.kind))
                 {
+                    if (h.held != I.Sickle || b[I.Sickle] <= 0) { h.Say("Equip a sickle to farm"); return; }
                     if (o.fuel >= 180) { o.fuel = 0; Grant(h,Catalog.Crop(o.kind),o.kind==B.BeanBed?6:o.kind==B.Garden?4:3); }
                     else if (o.fuel == 0) { o.fuel = 1; h.Say("Planted / Rain helps it grow"); }
                     else if (o.fuel > 0 && b[I.Dirty] > 0) { b[I.Dirty]--; o.fuel = Min(180,o.fuel+60); s.Sound(Sfx.splash,o.p); }
@@ -768,12 +796,12 @@ namespace Ridge
             h.drip = 7 + 8*R();
             var sound = land.Chamber(cave,R()<.5f?-1:1,Clip(z+R()*14-7,1,27));
             s.Sound(z<6 ? Sfx.creak : R()<.34f ? Sfx.breath : R()<.54f ? Sfx.rasp : Sfx.step,sound);
-            if (Almanac.Region(cave.pos)!=2 || z<6 || s.Gone(cave.id)) return;
+            if (Almanac.Region(cave.pos,s.seed)!=2 || z<6 || s.Gone(cave.id)) return;
             s.silence=5;
             if (!s.animals.Any(a=>a.kind==K.Burrower && D(a.p,cave.pos)<38) && (z>17 || R()<.36f))
             {
                 var nest=land.Chamber(cave,0,z<16 ? 17 : 26);
-                if (D(nest,h.p)>4 && Almanac.Region(h.p)==2) Den(nest,PI);
+                if (D(nest,h.p)>4 && Almanac.Region(h.p,s.seed)==2) Den(nest,PI);
             }
         }
         void Explore(Hunter h, Spot z)

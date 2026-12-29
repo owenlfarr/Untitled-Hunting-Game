@@ -143,6 +143,8 @@ namespace Ridge.UnityClient
                 m.SetVector("uSun", U(v.star));
                 m.SetVector("uBeam", U(v.beam));
                 m.SetVector("uOrigin", U(v.beamOrigin));
+                var cave = v.caveVolume;
+                m.SetVector("uCave",new Vector4(cave.X,cave.Y,cave.Z,cave.W));
                 m.SetVector("uParams", new Vector4(v.light, v.time, v.fog, v.flash));
                 m.SetVector("uLantern", U(v.lantern));
                 m.SetVector("uFire", new Vector4(v.fire.X, v.fire.Y, v.fire.Z, v.firePower));

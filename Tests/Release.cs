@@ -90,9 +90,18 @@ namespace Ridge
             s.structures.Clear();
             s.structures.Add(deck);
             s.structures.Add(next);
-            s.structures.Add(new Piece { kind = B.Ramp, p = deck.p });
             s.structures.Add(upper);
+            for(int side=-1;side<=1;side+=2)
+                s.structures.Add(new Piece {kind=B.Wall, hp=190, rot=1, p=deck.p+Vector3.UnitX*(1.5f*side)});
             h.p = deck.p + Up * .19f - Vector3.UnitZ * 1.4f;
+            h.pitch=-.95f;
+            h.bag[I.Wood]=80;
+            var stairs=s.Preview(h,w,B.Ramp,0,out reason);
+            Expect(reason=="" && stairs.p==deck.p, "indoor ramp between two walls against a built landing " + reason);
+            sim.Do(h,new Controls {action=Act.Place,arg=(int)B.Ramp});
+            Expect(s.structures.Last().kind==B.Ramp && h.bag[I.Wood]==71,"host accepts indoor stairs and charges once");
+            s.Preview(h,w,B.Ramp,0,out reason);
+            Expect(reason=="Space occupied","no duplicate ramp");
             h.pitch = 1;
             s.Preview(h, w, B.Floor, 0, out reason);
             Expect(reason == "Leave the ramp opening clear", "keep stairwell open");

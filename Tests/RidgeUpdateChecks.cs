@@ -63,6 +63,7 @@ namespace Ridge
             {
                 var bed=new Piece{kind=kind,p=w.Point(0,1.4f),hp=80};
                 s.structures.Add(bed);
+                h.held=I.Sickle; h.bag[I.Sickle]=1;
                 Use(); Expect(bed.fuel>0,"plant "+kind);
                 bed.fuel=179.99f;
                 Tick(2); Use();
@@ -77,13 +78,13 @@ namespace Ridge
             var upgraded=Codec.Decode<Bag>(Codec.Encode(old));
             Expect(upgraded.qty.Length==(int)I.Count && upgraded.Slots==1 && upgraded[I.Scrap]==9,"retired tools in 4.0 save");
             Expect(Catalog.Recipes.All(r=>r.item!=I.Maul && r.item!=I.Saber && r.item!=I.Hammer),"retired recipes");
-            Expect(Almanac.Book.Select(e=>e.kind).Distinct().Count()==15,"complete bestiary");
+            Expect(Almanac.Book.Select(e=>e.kind).Distinct().Count()==14 && !Almanac.Book.Any(e=>e.kind==K.Longman),"complete bestiary");
             foreach(var e in Almanac.Book)
                 Expect(Game.Portrait(e.kind).Cast<int>().Count(p=>p!=0)>80,"illustrated "+e.kind);
             for(int r=0;r<5;r++)
             {
-                var p=r==0?Vector3.Zero:Dir((r-1)*PI/2)*460;
-                Expect(Almanac.Region(p)==r && Enumerable.Range(0,50).All(n=>
+                var p=Almanac.Anchor(r,7524);
+                Expect(Almanac.Region(p,7524)==r && Enumerable.Range(0,50).All(n=>
                     Almanac.Book.Any(e=>e.kind==Almanac.Choose(r,14,n,n/50f) && e.region==r)),"exclusive habitat "+r);
             }
             {
@@ -96,7 +97,7 @@ namespace Ridge
                 {
                     state.clock=490;
                     state.animals.Clear();
-                    var point=region==0 ? Vector3.Zero : Dir((region-1)*PI/2)*460;
+                    var point=Almanac.Anchor(region,state.seed);
                     scout.p=regional.land.Ground(point);
                     for(int i=0;i<4 && state.animals.Count==0;i++)
                     {
@@ -104,7 +105,7 @@ namespace Ridge
                         regional.Tick(.025f);
                     }
                     Expect(state.animals.Count==1 && state.animals.All(a => a.territory==region+1 &&
-                        Almanac.Region(a.p)==region && Almanac.Book.Any(e=>e.region==region && e.kind==a.kind)),
+                        Almanac.Region(a.p,state.seed)==region && Almanac.Book.Any(e=>e.region==region && e.kind==a.kind)),
                         "director enforces regional spawns " + region);
                 }
             }
@@ -154,7 +155,7 @@ namespace Ridge
                 Expect(g.page==Page.Guide && g.ui.Count>300,"open illustrated guide");
                 g.page=Page.Map;
                 g.Step(new Keys{mx=800,my=105,click=true},.02f);
-                g.Step(new Keys{mx=520,my=215,click=true},.02f);
+                g.Step(new Keys{mx=522,my=382,click=true},.02f);
                 Expect(g.page==Page.Guide && g.backPage==Page.Map,"regional map opens local book pages");
                 g.page=Page.Play; g.Self.held=I.Glass;
                 g.Step(new Keys{right=true},.02f);

@@ -20,6 +20,12 @@ namespace Ridge
         public bool Tree => kind <= Node.Birch;
         public bool Site => kind >= Node.Cabin && kind <= Node.Stash || kind >= Node.Mill;
         public bool Hut => kind == Node.Cabin || kind == Node.Shed || kind == Node.Ranger || kind == Node.Chapel;
+        public bool RoofOver(Vector3 point)
+        {
+            var d=point-pos;
+            if (Hut) return Abs(d.X)<=3 && Abs(d.Z)<=2.61f && d.Y<3.96f-.515f*Abs(d.X);
+            return kind==Node.Tower && Abs(d.X)<=1.87f && Abs(d.Z)<=1.87f && d.Y<6.52f;
+        }
         public bool Cache => Hut || kind == Node.Camp || kind == Node.Stash || kind == Node.Relay || kind == Node.Graveyard || kind == Node.Tower;
         public Vector3 Chest => pos + (Hut ? V(-1.28f, .12f, 1.53f) : kind == Node.Camp ? V(1.68f, .01f, -.93f) : kind == Node.Tower ? V(.48f, 4.32f, .75f) : kind == Node.Stash ? Vector3.Zero : V(1.24f, .05f, 0));
         public float Radius => Tree ? .28f * scale : kind == Node.Rock ? .43f * scale : Hut ? 2.6f : kind == Node.Tower ? 1.5f : kind == Node.Cave ? 2.2f : .25f;
@@ -166,6 +172,13 @@ namespace Ridge
                 if (k == Node.Drop || (k <= Node.Birch && (h > .65f || Shore(x, z) < 7 && r > .136f || Noise(x / 92, z / 92, 110) > .65f && r > .12f)))
                     continue;
                 bool cliff = Slope(x, z) > .49f;
+                if (k <= Node.Birch && !cliff)
+                {
+                    int habitat=Almanac.Region(V(x,0,z),seed);
+                    if (habitat==1 || habitat==2 && h<.52f) k=Node.Pine;
+                    if (habitat==3) k=r<.22f ? Node.Birch : Node.Oak;
+                    if (habitat==4 && h>.34f) k=Node.Oak;
+                }
                 if (cliff && k <= Node.Birch)
                     k = Node.Rock;
                 l.Add(new Spot(slot + 1, k, Point(x, z), (cliff ? 1.3f : .72f) + .73f * Rand(slot, 3, seed), Turn * Rand(slot, 4, seed)));

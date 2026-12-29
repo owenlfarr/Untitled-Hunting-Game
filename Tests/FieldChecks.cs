@@ -24,23 +24,31 @@ namespace Ridge
             s.clock = 359;
             guest.Connect("127.0.0.1", host.code, "Ash");
             bool move = false;
-            void Wait(Func<bool> ready)
+            var tracked = new Controls { vr=true,eye=Up*1.65f,hand=V(.3f,1.2f,.45f),off=V(-.24f,1,.3f) };
+            for (int n=0;n<128;n++)
+                s.structures.Add(new Piece {kind=B.Wall,hp=180,p=V(100+n%16*3,15,100+n/16*3)});
+            void Wait(Func<bool> ready, [System.Runtime.CompilerServices.CallerLineNumber] int line=0)
             {
                 for (int i = 0; i < 500 && !ready(); i++)
                 {
-                    host.Update(.025f, new Controls());
+                    host.Update(.025f, tracked);
                     guest.Update(.025f, new Controls { forward = move ? 1 : 0 });
                     if (second.Remote) second.Update(.025f, new Controls());
                     if (guest.Me != null && guest.Me.p.Y > deck.p.Y - 1.2f)
                         throw new Exception("Client teleported onto raised deck");
                     Thread.Sleep(5);
                 }
-                if (!ready()) throw new Exception("Three hunter timeout " + guest.error + second.error);
+                if (!ready()) throw new Exception("Three hunter timeout at "+line+" " + guest.error + second.error);
             }
             Wait(() => guest.Me != null && guest.State.Night);
             second.Connect("127.0.0.1", host.code, "Elm");
             Wait(() => second.Me != null && guest.State.players.Count == 3);
             Expect(second.State.Night && second.id != guest.id && guest.id != host.id, "night arrival has an independent seat");
+            Wait(()=>guest.State.Find(host.id).vr && guest.State.structures.Count(b=>b.kind==B.Wall)==128);
+            float oldHand=guest.State.Find(host.id).hand.X;
+            tracked.hand.X=.62f;
+            Wait(()=>guest.State.Find(host.id).hand.X>oldHand+.02f);
+            Expect(guest.State.Find(host.id).hand.X<.62f && !guest.Me.vr,"PC guest interpolates tracked VR host with a large base");
             var owned = s.Find(guest.id);
             var other = s.Find(second.id);
             var start = other.p;
@@ -48,6 +56,15 @@ namespace Ridge
             Wait(() => owned.p.Z > 3.6f && guest.Me.p.Z > 3.5f);
             move = false;
             Expect(Abs(owned.p.Y - host.Land.Y(owned.p.X, owned.p.Z)) < .05f && other.p == start && host.Me.p.Z == 0, "guest crosses between posts below floor without moving peers");
+            var t=s.traveller=host.sim.NewTraveller(host.Land.Point(0,1.7f));
+            t.ask=I.Wood; t.count=2; t.impostor=false;
+            Wait(()=>guest.State.traveller?.id==t.id);
+            guest.Update(.016f,new Controls{action=Act.MarkTrader,visitor=t.id});
+            Wait(()=>t.impostor && second.State.traveller?.impostor==true);
+            Expect(t.change==0 && !t.leaving,"PC guest marks active visit on VR host without transforming");
+            tracked.action=Act.Use;
+            Wait(()=>guest.State.traveller?.change>0 && second.State.traveller?.change>0);
+            Expect(host.Me.bag[I.Wood]==0 && t.change>0,"host payment starts transformation for all clients");
             s.clock = Run.Dawn - .06f;
             Wait(() => guest.State.day == 2 && second.State.day == 2);
             Expect(!second.State.Night && !guest.State.Night && s.players.Count == 3, "three-player dawn replication");
@@ -122,6 +139,8 @@ namespace Ridge
             var garden = new Piece { kind = B.Garden, p = w.Point(0, 1.4f), hp = 80 };
             s.structures.Add(garden); h.bag[I.Berry] = 1;
             Use();
+            Expect(garden.fuel == 0, "cannot farm with an axe");
+            h.held=I.Sickle; h.bag[I.Sickle]=1; Use();
             Expect(garden.fuel > 0 && h.bag[I.Berry] == 1, "sow corn without berries");
             garden.fuel = 179.99f; Step(); Use();
             Expect(h.bag[I.Corn] == 4 && garden.fuel == 0, "harvest and reset");

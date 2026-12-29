@@ -10,13 +10,46 @@ namespace Ridge
     public static class Almanac
     {
         public static readonly string[] Names = { "Laurel Hollow", "Frostcap", "Coal Run", "The Lowlands", "Chapel Ridge" };
-        public static readonly string[] Bearings = { "CENTER", "NORTH", "EAST", "SOUTH", "WEST" };
         public static readonly int[] Ink = { 0x97bd87, 0x9edaf1, 0xe4ac71, 0xa28fae, 0xd17760 };
-        public static int Region(Vector3 p)
+        // Seeded patches repeat across the backcountry. Keep one accessible
+        // example of each habitat on the map, without fixed compass sectors.
+        const float Spacing = 402;
+        static Vector3 Center(int x,int z,int seed)
         {
-            if (p.X*p.X + p.Z*p.Z < 240*240) return 0;
-            if (Abs(p.Z) >= Abs(p.X)) return p.Z > 0 ? 1 : 3;
-            return p.X > 0 ? 2 : 4;
+            if (x==0 && z==0) return Vector3.Zero;
+            return V(x+(Rand(x,z,seed+841)-.5f)*.45f,0,z+(Rand(x,z,seed+842)-.5f)*.45f)*Spacing;
+        }
+        static int Habitat(int x,int z,int seed)
+        {
+            if (x==0 && z==0) return 0;
+            if (Abs(x)+Abs(z)==1)
+            {
+                int compass = x==0 ? (z>0 ? 0 : 2) : (x>0 ? 1 : 3);
+                return 1+((compass+Hash(41,72,seed))&3);
+            }
+            return Hash(x,z,seed+843)%5;
+        }
+        public static Vector3 Anchor(int region,int seed)
+        {
+            for(int x=-1;x<=1;x++) for(int z=-1;z<=1;z++)
+                if (Abs(x)+Abs(z)<=1 && Habitat(x,z,seed)==region) return Center(x,z,seed);
+            return Vector3.Zero;
+        }
+        public static int Region(Vector3 p,int seed)
+        {
+            float phase = (seed & 255)*.035f;
+            float x=p.X+32*Sin(p.Z*.018f+phase)+11*Sin(p.X*.041f+p.Z*.05f);
+            float z=p.Z+31*Cos(p.X*.015f-phase)+12*Cos(p.Z*.055f-p.X*.038f);
+            int cx=(int)Round(x/Spacing), cz=(int)Round(z/Spacing);
+            int area=0;
+            float best=float.MaxValue;
+            for(int a=cx-1;a<=cx+1;a++) for(int b=cz-1;b<=cz+1;b++)
+            {
+                var center=Center(a,b,seed);
+                float d=(x-center.X)*(x-center.X)+(z-center.Z)*(z-center.Z);
+                if(d<best) { best=d; area=Habitat(a,b,seed); }
+            }
+            return area;
         }
 
         public class Entry
@@ -32,10 +65,9 @@ namespace Ridge
         }
 
         public static readonly Entry[] Book = {
-            new Entry(0,K.Watcher,1,"The head tilts. The feet go still.","Closes in when you look away.","Watch in shifts. It can still rush."),
+            new Entry(0,K.Watcher,1,"The head tilts. The feet go still.","Closes in when you look away.","Take turns keeping it in sight."),
             new Entry(0,K.Hollow,1,"A buck that never flees.","It unfolds under a steady gaze.","Break eye contact or brace for a sprint."),
             new Entry(0,K.Mimic,2,"A familiar voice among the trunks.","Singles out isolated hunters.","Stay within nine metres of a friend."),
-            new Entry(1,K.Longman,1,"A head high above the brush.","Walks you down on long legs.","Keep your lamp trained on its face."),
             new Entry(1,K.Wendigo,6,"A pale rack. A voice behind you.","Runs at noise or turns of your back.","Face it. Stay quiet. Back away."),
             new Entry(1,K.Wechuge,10,"Bone muzzle and a crown of ice.","Ice shards drain warmth on impact.","Sidestep when it raises its hand."),
             new Entry(2,K.Burrower,1,"Low body tucked against stone.","Ambushes close to its nest.","Stay clear of the den. Watch cave bends."),
@@ -49,10 +81,12 @@ namespace Ridge
             new Entry(4,K.Tempest,12,"Wings above a bright ground mark.","Calls lightning onto the mark.","Leave the circle. A floor buys time.")
         };
 
+        public static int First(int region) => Array.FindIndex(Book,e=>e.region==region);
+        public static int Count(int region) => (region==Names.Length-1 ? Book.Length : First(region+1))-First(region);
         public static K Choose(int region, int day, int encounter, float roll)
         {
-            int start = region * 3, count = 1;
-            while (count < 3 && Book[start + count].night <= day) count++;
+            int start = First(region), count = 1;
+            while (count < Count(region) && Book[start + count].night <= day) count++;
             if (day == 1 && region == 0 && encounter == 0) return K.Watcher;
             if (encounter == 0 && Book[start+count-1].night == day) return Book[start+count-1].kind;
             int index = encounter < count ? encounter : Math.Min(count - 1,(int)(roll*count));
@@ -74,19 +108,10 @@ namespace Ridge
         {
             const int width = 88, height = 100;
             var g = new Geo();
-            var r = Art.Animal(species);
-            var pose = TR(Vector3.Zero,.53f,.06f);
-            g.Join(r.core,pose);
-            g.Join(r.head,TR(r.neck,0,0,species==K.Watcher?.81f:0)*pose);
-            for (int side=-1;side<=1;side+=2)
-            {
-                var arm=r.shoulder; arm.X*=side;
-                var leg=r.hip; leg.X*=side;
-                g.Join(side<0?r.left:r.right,TR(arm,0,side*.17f)*pose);
-                g.Join(side<0?r.hindL:r.hindR,TR(leg,0,-side*.12f)*pose);
-                if(species==K.Tempest || species==K.Mothman)
-                    g.Join(Art.Wing(),TR(V(.14f*side,1.6f,-.07f),side<0?PI-.44f:.44f)*pose);
-            }
+            // Use the very same bones, attachments and transformation as the live creature.
+            var model=new View { eye=V(0,1.6f,5) };
+            model.draw=(mesh,pose,mode)=> { if (mode!=4) g.Join(mesh,pose); };
+            model.Creature(new Beast { kind=species, yaw=.53f, raise=species==K.Hollow?1:0, gait=.38f });
             Vector3 lo = new Vector3(100), hi = new Vector3(-100);
             foreach (var p in g.pos) { lo=Vector3.Min(lo,p); hi=Vector3.Max(hi,p); }
             float scale=Min((width-6)/(hi.X-lo.X),(height-6)/(hi.Y-lo.Y));
@@ -117,11 +142,12 @@ namespace Ridge
         void Bestiary()
         {
             Panel("Field guide   /   Night visitors");
-            leaf=(leaf+15+(k.wheel<0?1:k.wheel>0?-1:0))%15;
+            int total=Almanac.Book.Length;
+            leaf=(leaf+total+(k.wheel<0?1:k.wheel>0?-1:0))%total;
             for(int i=0;i<5;i++)
-                if(Button(Almanac.Names[i],212+171*i,157,166,38,i==leaf/3,18)) leaf=i*3;
-            int start=leaf/3*3;
-            for(int i=0;i<3;i++)
+                if(Button(Almanac.Names[i],212+171*i,157,166,38,i==Almanac.Book[leaf].region,18)) leaf=Almanac.First(i);
+            int area=Almanac.Book[leaf].region, start=Almanac.First(area);
+            for(int i=0;i<Almanac.Count(area);i++)
                 if(Button(Almanac.Book[start+i].Name,212+285*i,202,279,37,leaf==start+i,18)) leaf=start+i;
             var e=Almanac.Book[leaf];
             Rect(212,254,851,314,0x342f26);
@@ -135,7 +161,7 @@ namespace Ridge
                     while(x<88 && plate[x,y]==color) x++;
                     if(color!=0) Rect(226+begin*3,260+y*3,(x-begin)*3,3,color);
                 }
-            Text(Almanac.Bearings[e.region]+"   /   NIGHT "+e.night+"+",529,278,18,Almanac.Ink[e.region]);
+            Text(Almanac.Names[e.region].ToUpperInvariant()+"   /   NIGHT "+e.night+"+",529,278,18,Almanac.Ink[e.region]);
             Text(e.Name.ToUpperInvariant(),529,305,31);
             Text("IDENTIFICATION",529,354,16,Amber);
             Text(e.sign,529,376,21);
@@ -143,10 +169,10 @@ namespace Ridge
             Text(e.danger,529,440,21);
             Text("SURVIVAL",529,482,16,Amber);
             Text(e.counter,529,504,21);
-            if(Button("< Previous",212,589,176)) leaf=(leaf+14)%15;
+            if(Button("< Previous",212,589,176)) leaf=(leaf+total-1)%total;
             if(Button("Controls",406,589,155)) leaf=-1;
-            Text((leaf+1)+" / 15",680,598,21,Ghost,255,true);
-            if(Button("Next >",884,589,178)) leaf=(leaf+1)%15;
+            Text((leaf+1)+" / "+total,680,598,21,Ghost,255,true);
+            if(Button("Next >",884,589,178)) leaf=(leaf+1)%total;
         }
 
         void BinocularMask()

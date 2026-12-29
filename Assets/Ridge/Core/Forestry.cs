@@ -40,22 +40,25 @@ namespace Ridge
                         var top = Up * (y + high * (lod ? .32f : .202f));
                         if (j == layers - 1)
                             top = Up * (high * 1.083f);
-                        var prev = V(0, y, width);
-                        for (int q = 1; q <= a; q++)
+                        // One connected skirt per bough, with the seam closed at the first vertex.
+                        float phase=j*.43f;
+                        var first=Dir(phase)*width + Up*y;
+                        var prev=first;
+                        var shoulder=Vector3.Lerp(first,top,.48f);
+                        for(int q=1;q<=a;q++)
                         {
-                            var v = Dir(q * Turn / a) * width * (q == a ? 1 : q % 2 == 0 ? .99f + R() * .21f : .63f) + Up * (y + (q == a ? 0 : q % 2 == 0 ? -R() * .61f : .25f * R()));
-                            g.Tri(prev, v, top, Tint(c, .84f + R() * .24f));
-                            if (!lod)
+                            var v=q==a ? first : Dir(phase+q*Turn/a)*width*(.85f+.18f*R())+Up*(y-.19f*R());
+                            int face=Tint(c,.88f+R()*.18f);
+                            if(lod) g.Tri(prev,v,top,face);
+                            else
                             {
-                                g.Tri(prev, v, Up * (y + .29f), Tint(c, .64f));
-                                if (q % 2 == 0)
-                                {
-                                    var tip = v - Up * .53f;
-                                    var w = Vector3.Cross(Up, Safe(v - Up * y)) * .35f;
-                                    g.Tri(v + w + Up * .41f, v - w + Up * .41f, tip, c);
-                                }
+                                var next=Vector3.Lerp(v,top,.48f);
+                                g.Quad(prev,v,next,shoulder,face);
+                                g.Tri(shoulder,next,top,Tint(face,1.07f));
+                                shoulder=next;
                             }
-                            prev = v;
+                            g.Tri(v,prev,Up*(y+.19f),Tint(c,.65f));
+                            prev=v;
                         }
                     }
                     if (!lod)
@@ -245,8 +248,9 @@ namespace Ridge
             }
             else if (b == B.Catcher)
             {
-                g.Tube(Vector3.Zero, Up, .39f, .48f, Bark, 12);
-                g.Tube(Up, Up * 1.03f, .44f, .44f, Glass, 12);
+                g.Tube(Vector3.Zero, Up, .39f, .48f, Bark, 12, false);
+                g.Tube(Vector3.Zero, Up*.035f,.39f,.39f, Ink, 12);
+                g.Tube(Up*.957f,Up*1.014f,.486f,.49f,Iron,12,false);
                 for (int j = 0; j < 2; j++)
                     g.Tube(Up * (.15f + j * .65f), Up * (.214f + j * .65f), .422f + j * .069f, .423f + j * .069f, Iron, 12);
             }

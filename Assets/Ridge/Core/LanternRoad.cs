@@ -8,9 +8,10 @@ namespace Ridge
 {
     public sealed class Traveller
     {
+        internal Traveller Copy() => (Traveller)MemberwiseClone();
         public Vector3 p;
         public float yaw, stride, age, change;
-        public int style;
+        public int style, id;
         public I ask, reward;
         public int count, quantity;
         public bool impostor, leaving, hailed;
@@ -50,7 +51,7 @@ namespace Ridge
         {
             int i=Math.Min(requests.Length-1,(int)(R()*requests.Length));
             int j=Math.Min(gifts.Length-1,(int)(R()*gifts.Length));
-            return new Traveller {p=position,ask=requests[i],count=prices[i],reward=gifts[j],
+            return new Traveller {id=s.serial++,p=position,ask=requests[i],count=prices[i],reward=gifts[j],
                 quantity=amounts[j],style=Hash(s.serial,4,s.seed)%3,impostor=FalseTraveller(R())};
         }
 

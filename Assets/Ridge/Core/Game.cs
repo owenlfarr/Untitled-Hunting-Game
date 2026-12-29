@@ -92,6 +92,8 @@ namespace Ridge
             session = new Session(root);
             session.audio = x => { if (!settings.mute) speech?.Invoke(x); };
             lastSound = 0;
+            matched = 0;
+            visit = -1;
             plan = -1;
             rot = 0;
             pull = 0;
@@ -144,6 +146,7 @@ namespace Ridge
             view.xr = vr;
             renderBase = null;
             view.Begin(menu ? backdrop.s : S, menu ? backdrop.land : session.Land, menu ? backdrop.s.players[0] : POV, now, menu, settings.low, zoom);
+            if (!vr && !menu && POV==Self) view.eye.Y += session.CameraOffset;
         }
         public void Paint()
         {
@@ -189,6 +192,7 @@ namespace Ridge
             toastTime -= dt;
             ui.Clear();
             cmd = new Controls();
+            if (page != Page.Play || k.back || k.tab || k.cancel) matched = 0;
             zoom = false;
             if (page == Page.Play && Live)
             {
@@ -292,6 +296,24 @@ namespace Ridge
             }
         }
         public static I[] Quick = { I.Axe, I.Knife, I.Bow, I.Rifle, I.Shotgun, I.Glass, I.Lamp, I.Torch, I.Spear, I.Rod, I.IronAxe, I.SteelAxe, I.Pickaxe, I.Sickle };
+        int visit = -1, matched;
+        internal bool MarkVisitor(Traveller trader, string typed)
+        {
+            const string sequence = "321go";
+            if (trader == null || trader.leaving || trader.change > 0 || visit != trader.id)
+            {
+                matched = 0;
+                visit = trader?.id ?? -1;
+            }
+            if (trader == null || trader.leaving || trader.change > 0 || string.IsNullOrEmpty(typed)) return false;
+            foreach (char key in typed)
+            {
+                char ch = char.ToLowerInvariant(key);
+                matched = ch == sequence[matched] ? matched + 1 : ch == sequence[0] ? 1 : 0;
+                if (matched == sequence.Length) { matched = 0; return true; }
+            }
+            return false;
+        }
         void Play(float dt)
         {
             var h = Self;
@@ -309,6 +331,12 @@ namespace Ridge
             cmd.forward = k.y;
             cmd.sprint = k.shift;
             cmd.crouch = k.duck;
+            if (MarkVisitor(S.traveller, k.typed))
+            {
+                cmd.visitor = S.traveller.id;
+                Send(Act.MarkTrader);
+                return;
+            }
             if (k.jump)
                 Send(Act.Jump);
             if (k.number > 0 && k.number <= Quick.Length)
@@ -317,7 +345,7 @@ namespace Ridge
                 Send(Act.Equip, (int)I.Water);
             if (k.heal)
                 Send(Act.Equip, (int)I.Wrap);
-            if (k.useFood)
+            if (k.useFood && matched != 4)
                 Send(Act.Equip, (int)(h.bag[I.Stew]>0 ? I.Stew : h.bag[I.Haunch]>0 ? I.Haunch : h.bag[I.Fillet]>0 ? I.Fillet : h.bag[I.RoastBird]>0 ? I.RoastBird : h.bag[I.Steak] > 0 ? I.Steak : h.bag[I.Jerky] > 0 ? I.Jerky : h.bag[I.Corn]>0 ? I.Corn : h.bag[I.Bean]>0 ? I.Bean : h.bag[I.Squash]>0 ? I.Squash : I.Berry));
             if (k.light)
                 Send(Act.Light);

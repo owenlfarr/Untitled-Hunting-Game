@@ -1,4 +1,4 @@
-HUSH RIDGE   /   4.1   /   WINDOWS X64
+HUSH RIDGE   /   4.1.1   /   WINDOWS X64
 Windows x64   •   Public and private co-op for up to four players
 
 START
@@ -6,7 +6,7 @@ START
 Extract the entire ZIP and open HushRidge.exe inside the extracted folder.
 Keep the WAV files, Print.png and shaders next to the executable.
 This Windows client includes its own .NET runtime. No Unity install is needed.
-F11 toggles fullscreen. Esc goes back. Options includes a shorter view distance.
+F11 toggles borderless fullscreen. Esc goes back. Options includes a shorter view distance.
 
 FIRST DAY
 
@@ -16,8 +16,8 @@ FIRST DAY
    Aim at a clear spot and left-click when the preview is green.
    Press R to rotate a piece and Esc to leave building mode.
 3. Use B to place a Workbench for 5 timber and 2 stone. Stand beside it.
-   Press C. Make a longbow with 3 sticks and 3 fiber. Craft six arrows
-   with 2 sticks and 1 stone. Open Tab to equip the bow or press 3.
+   Press C. Make a longbow with 3 sticks and 3 fiber. Craft three arrows
+   with 3 sticks, 2 stone and 1 fiber. Open Tab to equip the bow or press 3.
 4. Hold left mouse to draw and release to shoot. Use E to harvest, roast,
    fill from the creek, boil water or add timber to a lit fire.
 5. Press M. Look for the tent a few steps north. Aim at the cache and
@@ -50,14 +50,18 @@ Rotate with R. A short fence or short gate spans one small edge. Aim down
 to place a railing across the middle of a full floor. E swings a gate.
 Aim at a built piece and swing any axe once to take it down and recover
 roughly half the materials. Empty caches and collect iron first.
+Aim down to place stairs between walls. Leave a hole above the ramp and
+a landing at the high end. Aim a lantern at a solid wall to hang it.
+The rain barrel holds four drinks. Blue marks show what you can draw.
 
-Choose a corn, bean or squash bed. E sows the bed and harvests it when ripe.
+Equip a sickle. Use E to plant, water or harvest corn, beans and squash.
 Rain speeds growth. E with creek water saves a minute. Beans also restore
 stamina and squash restores water. Wild blackberries still grow in the woods.
 Hunt farther from camp. Bucks yield six venison and two pelts.
 
+Region boundaries change with the world seed.
 Press M and choose REGIONS. Select any region for an illustrated guide to
-its three monsters. Esc > Monster book starts on the local page. A Hollow
+its local monsters. Esc > Monster book starts on the local page. A Hollow
 waits for a hunter to look directly at it. Looking away stalls its change.
 Equip binoculars with 6 and hold right mouse to scan from cover.
 
@@ -78,7 +82,7 @@ WASD / mouse       Move / look
 Shift / Ctrl       Sprint / crouch
 Space              Jump or release a ladder
 E                  Interact, revive, use door or attach to ladder
-W / S on ladder    Climb up / down
+W / S at ladder    Walk into the ladder to climb or back down to descend
 1 to 8 / wheel     Switch gear. Wheel also cycles new melee weapons
 Left / right mouse Attack / aim. Use R to reload
 F                  Toggle flashlight
@@ -118,6 +122,6 @@ This version uses expedition-v3.json and records-v3.json. The old files stay
 in place. Back up your save before upgrading. Retired tools turn into scrap.
 Starting a new expedition replaces the active save.
 
-This build is for keyboard and mouse. Everyone in a party needs version 4.1.
+This build is for keyboard and mouse. Everyone in a party needs version 4.1.1.
 Before release, play a full night on separate PCs and check sound, voice,
 performance and reconnects on your target hardware.

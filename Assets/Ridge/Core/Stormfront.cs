@@ -7,13 +7,13 @@ namespace Ridge
 {
     public partial class Simulation
     {
-        bool Cover(Vector3 p)
+        bool Cover(Vector3 p, float clearance=1.6f)
         {
             if (land.Below(p)) return true;
             foreach (var b in s.structures)
-                if ((b.Slab || b.kind == B.Stand) && b.Covers(p) && b.Top(p) > p.Y + 1.6f && b.Top(p) < p.Y + 9) return true;
+                if ((b.Slab || b.kind==B.Stand || b.kind==B.Ramp) && b.Top(p)>p.Y+clearance) return true;
             foreach (var spot in land.Near(p, 4))
-                if (spot.Hut && D(spot.pos,p) < 2.5f) return true;
+                if (spot.RoofOver(p+Up*clearance)) return true;
             return false;
         }
 
@@ -75,7 +75,7 @@ namespace Ridge
                         {
                             a.recovery=7.4f; s.Sound(Sfx.scream,a.p);
                             foreach(var h in s.players)
-                                if(h.online && h.Alive && (a.territory==0 || Almanac.Region(h.p)==a.territory-1) && D(a.p,h.p)<17 && Visible(a.p+Up*1.5f,h.Eye))
+                                if(h.online && h.Alive && (a.territory==0 || Almanac.Region(h.p,s.seed)==a.territory-1) && D(a.p,h.p)<17 && Visible(a.p+Up*1.5f,h.Eye))
                                 {
                                     h.energy=Max(0,h.energy-50); h.noise=8;
                                     h.Hurt(13,"Bellwether",false); h.Say("Ringing ears / Break line of sight");

@@ -7,6 +7,7 @@ namespace Ridge
 {
     public class Shaft
     {
+        internal Shaft Copy() => (Shaft)MemberwiseClone();
         public Vector3 tip, velocity;
         public float damage, remaining, stuck;
         public int owner;

@@ -12,7 +12,7 @@ const win = process.platform === 'win32'
 const exe = win ? '.exe' : ''
 const repo = 'owenlfarr/Untitled-Hunting-Game'
 const homepage = 'https://github.com/' + repo
-const version = '4.1.0'
+const version = '4.1.1'
 const mobile = 'nodejs-mobile-react-native-18.20.4.tgz'
 const integrity = 'Lba5nYNwEbw+K9WQnxcyY/9Beagw+NIVbyrCU6burCJZ1p1iKxSXTp5rctgvRxzQb4ARY0r9Uy1k7Dseb1FhVw=='
 const apkName = 'HushRidge-Quest-' + version + '.apk'
@@ -111,7 +111,7 @@ function stage(project, work, tools) {
 }
 function checkPackage(badging, names, xml) {
   const line = badging.split(/\r?\n/).find(x=>x.startsWith("package: ")) || ''
-  ensure(line.includes("name='com.northfork.hushridge'") && line.includes("versionCode='9'") &&
+  ensure(line.includes("name='com.northfork.hushridge'") && line.includes("versionCode='10'") &&
     line.includes("versionName='"+version+"'"),'Unexpected application ID or version: '+line)
   ensure(badging.includes("android.permission.INTERNET"), 'Missing Internet permission')
   ensure(/^targetSdkVersion:'34'$/m.test(badging), 'Quest must target SDK 34')
@@ -163,7 +163,7 @@ function publish(revision, work) {
   const url = homepage+'/releases/download/'+tag+'/'+apkName
   if (spawnSync('gh',['auth','status','--hostname','github.com'],{stdio:'ignore'}).status===0) {
     run('gh',['release','create',tag,apk,'--repo',repo,'--target',revision,'--prerelease',
-      '--title','Hush Ridge '+version+' for Quest','--notes','ARM64 OpenXR sideload build from '+revision+'. Use Windows 4.1 for co-op.'])
+      '--title','Hush Ridge '+version+' for Quest','--notes','ARM64 OpenXR sideload build from '+revision+'. Use Windows 4.1.1 for co-op.'])
     return url
   }
   // Standalone tag, not a branch. Keep the binary outside the history pulled by PC players.

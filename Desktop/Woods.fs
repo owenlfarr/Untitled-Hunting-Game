@@ -4,7 +4,7 @@ in vec3 norm;
 in vec3 col;
 out vec4 finalColor;
 uniform vec3 uEye,uMist,uSky,uSun,uBeam,uOrigin,uLantern;
-uniform vec4 uParams,uFire;
+uniform vec4 uParams,uFire,uCave;
 uniform int uMode;
 float noiseCell(vec3 p) {
     p = fract(p * 0.1031);
@@ -76,6 +76,13 @@ vec3 shade(vec3 w,vec3 N,vec3 base){
         float rip=sin(w.z*12.+t*1.36+sin(w.x*.73+t*.55))+.13*grainB*broad;
         base=mix(base,horizon,.16+.21*smoothstep(.79,1.04,rip)*broad);
     }
+    // Attenuate skylight inside the mountain, leaving fire and carried lights intact.
+    vec3 localCave=w-uCave.xyz;
+    float tunnelZ=-localCave.z;
+    float shelter=uCave.w*smoothstep(-1.,7.,tunnelZ)*(1.-smoothstep(31.,34.,tunnelZ))
+        *(1.-smoothstep(10.,12.,abs(localCave.x)))*smoothstep(.15,2.75,-localCave.y);
+    light=mix(light,vec3(.027,.034,.052),shelter);
+    horizon=mix(horizon,vec3(.009,.013,.021),shelter);
     float r=length(w-uFire.xyz);
     light+=vec3(2.36,.91,.28)*uFire.w*clamp(1.-r/8.,0.,1.)/(1.+r*.2);
     float lamp=length(w-uLantern);

@@ -11,6 +11,7 @@ namespace Ridge.UnityClient
     sealed class Optics : IDisposable
     {
         Camera scope;
+        float focus;
         RenderTexture texture;
         Material lens;
         Mesh quad;
@@ -48,6 +49,7 @@ namespace Ridge.UnityClient
                 !game.k.pose.HasValue || !game.renderBase.HasValue || game.plan>=0 ||
                 (game.Self.held != I.Rifle && game.Self.held != I.Glass))
             {
+                focus=0;
                 if (scope) scope.enabled=false;
                 return;
             }
@@ -59,7 +61,8 @@ namespace Ridge.UnityClient
             pose = Matrix4x4.TRS(hand,rotation,Vector3.one);
             var origin = pose.MultiplyPoint3x4(rifle ? new Vector3(0,.174f,0) : Vector3.zero);
             scope.transform.SetPositionAndRotation(origin,rotation);
-            scope.fieldOfView = rifle ? 18 : 19;
+            focus=Mathf.Min(1,focus+Time.unscaledDeltaTime/.17f);
+            scope.fieldOfView = Mathf.SmoothStep(53,rifle ? 18 : 19,focus);
             var sky=U(game.view.sky);
             scope.backgroundColor = new Color(sky.x,sky.y,sky.z);
             scope.enabled=true;

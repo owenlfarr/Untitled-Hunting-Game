@@ -1,6 +1,6 @@
-# Hush Ridge 4.1 for Quest and Windows
+# Hush Ridge 4.1.1 for Quest and Windows
 
-Use version 4.1 on every device in a party. The Windows x64 game runs as a standalone .NET desktop client. The Android build uses Unity OpenXR. Both share the world, game rules and lobby protocol. Back up existing saves before upgrading. Version 4.1 upgrades old inventories in place. Hammers and machetes become scrap. On Windows back up `%LOCALAPPDATA%\NorthFork\HushRidge` first.
+Use version 4.1.1 on every device in a party. The Windows x64 game runs as a standalone .NET desktop client. The Android build uses Unity OpenXR. Both share the world, game rules and lobby protocol. Back up existing saves before upgrading. Version 4.1 upgrades old inventories in place. Hammers and machetes become scrap. On Windows back up `%LOCALAPPDATA%\NorthFork\HushRidge` first.
 
 This folder is the Unity project. You can recognize the root by the three folders named Assets, Packages and ProjectSettings. The game generates the forest, camera, interface and visible characters in Play mode. An empty-looking Scene view before pressing Play is expected.
 
@@ -11,13 +11,17 @@ This folder is the Unity project. You can recognize the root by the three folder
 3. Open Assets/Scenes/HushRidge.unity. Use Hush Ridge > Check project for import checks. Press Play and click New solo run.
 4. Use Hush Ridge > Inspect models in a new scene for a separate model gallery. Return with Hush Ridge > Open expedition. The gallery is a disposable scene.
 
-Quest 4.1 build 8 includes the multiplayer worker in a private Android service. It was built with Unity 6000.0.32f1 in an isolated copy. The project still targets 6000.0.40f1. The APK uses an Android debug signature for sideloading. Check TESTING.md for hardware checks before distribution.
+Quest 4.1.1 targets Android build 10 and runs the multiplayer worker in a private Android service. The project targets 6000.0.40f1. The APK uses an Android debug signature for sideloading. Check TESTING.md for hardware checks before distribution.
+
+## Building indoors
+
+Aim down at an existing floor to fit a ramp between walls. Keep the tile above it open and put the upper landing beside its high end. Aim the lantern preview at a solid wall to hang it or down at the floor to stand it up. Blue marks on a rain barrel show the number of full servings.
 
 ## Try the first night
 
 Start with the hatchet. Walk up to a tree, face its trunk, and hold the left mouse button through six hits. Look at a small rock and press E. Open B, select Campfire, click Place, aim at clear ground, and click when the preview turns green. Put the fire close to where you plan to spend the night. Use E to add timber. Six minutes of daylight are followed by seven minutes of night.
 
-Campfire requires 3 timber and 2 stone. Workbench requires 5 timber and 2 stone. Both are in Build. Stand near the bench and press C. Select the longbow to see 3 sticks and 3 fiber. Select arrows to make six from 2 sticks and 1 stone. The button under a locked recipe takes you directly to the workbench blueprint. Open Tab to equip items. A green bar indicates a ready recipe. Red counts indicate a shortage.
+Campfire requires 3 timber and 2 stone. Workbench requires 5 timber and 2 stone. Both are in Build. Stand near the bench and press C. Select the longbow to see 3 sticks and 3 fiber. Select arrows to make three from 3 sticks, 2 stone and 1 fiber. The button under a locked recipe takes you directly to the workbench blueprint. Open Tab to equip items. A green bar indicates a ready recipe. Red counts indicate a shortage.
 
 Look at the chest beside the tent north of spawn and press E. Select a supply and take one. Switch to Backpack while near the chest to store something. Face the paper on the floor to read it. Orange trail flags mark more caches. Look for the chapel northeast, the lookout northwest, the old graves southeast and the relay southwest of camp.
 
@@ -31,7 +35,7 @@ If somebody goes down, stand beside them and press E before they bleed out. Spec
 
 Open **B** to build half floors (3 × 1.5 m), quarter floors (1.5 × 1.5 m), short fences and short gates. Aim up to extend a balcony from an upper floor. Rotate with R. Aim down to position railings on the 1.5 m grid, including the middle of a full floor. Press E to swing gates. With a hatchet, iron axe or steel axe, aim and left-click once to dismantle a piece. Each material refunds half its cost rounded down. Empty caches and collect smelted iron first.
 
-Choose a corn, bean or squash bed, then press E to plant. Press E again with creek water to speed growth or wait for rain. Harvest the ripe crop with E. Beans restore extra stamina and squash restores water. Blackberries still grow wild. Hunt farther from camp for meat and pelts. Select **C → More** near a workbench for fishing and upgraded tools. Cast near open water and click at the bite.
+Choose a corn, bean or squash bed. Equip a sickle to plant, water or harvest. Press E to plant. Press E again with creek water to speed growth or wait for rain. Harvest the ripe crop with E. Beans restore extra stamina and squash restores water. Blackberries still grow wild. Hunt farther from camp for meat and pelts. Select **C → More** near a workbench for fishing and upgraded tools. Cast near open water and click at the bite.
 
 Travellers with lanterns approach hunters and make offers. Face one and press E to exchange timber, stone, scrap, pelts or cloth for bars, ammunition, trauma kits, stew or a steel axe. One hunter can accept the deal.
 
@@ -39,15 +43,17 @@ Explore a mill, spring, apiary, kiln, infirmary, fishery and shrine. Enter the c
 
 ### Monster territories
 
-Press **M → Regions** and select a region for its illustrated monster entries. **Esc → Monster book** starts with the three creatures native to your location. A Hollow only changes while at least one active hunter has a clear view and is looking directly at it. Scoping in quickens its change. Looking away stalls it until someone looks back.
+Press **M → Regions** and select a region for its illustrated monster entries. **Esc → Monster book** starts with the creatures native to your location. A Watcher freezes when any hunter keeps it in sight. A Hollow only changes while at least one active hunter has a clear view and is looking directly at it. Scoping in quickens its change. Looking away stalls it until someone looks back.
 
-| Region | Location | Local monsters and earliest night |
-| --- | --- | --- |
-| Laurel Hollow | Within 240 m of the origin | Watcher (1), Hollow (1), Mimic (2) |
-| Frostcap | North | Longman (1), Wendigo (6), Wechuge (10) |
-| Coal Run | East | Burrower (1), Raker (3), Warden (9) |
-| The Lowlands | South | Whistler (1), Mothman (4), Widow (7) |
-| Chapel Ridge | West | El Silbon (1), Bellwether (5), Tempest (12) |
+The world seed determines the size, shape and placement of each region. Laurel Hollow surrounds your starting point. The same habitat can appear in several places. Use the regional map for nearby examples and the local map for distant boundaries.
+
+| Region | Local monsters and earliest night |
+| --- | --- |
+| Laurel Hollow | Watcher (1), Hollow (1), Mimic (2) |
+| Frostcap | Wendigo (6), Wechuge (10) |
+| Coal Run | Burrower (1), Raker (3), Warden (9) |
+| The Lowlands | Whistler (1), Mothman (4), Widow (7) |
+| Chapel Ridge | El Silbon (1), Bellwether (5), Tempest (12) |
 
 Monsters gain health with the night count and party size. A floor overhead shields you from hail and hurricane gusts. Crouch in strong winds. Leave caves during quakes.
 
@@ -61,7 +67,7 @@ Monsters gain health with the night count and party size. A floor overhead shiel
 | --- | --- |
 | WASD, mouse | Move and look |
 | Left Shift, left Ctrl, Space | Sprint, crouch, jump |
-| E | Gather, loot, harvest, revive, use or grab a ladder. Hold W or S to climb or descend. Space releases. |
+| E | Gather, loot, harvest, revive, use or grab a ladder. Walk forward into a ladder to climb automatically. S backs down and Space releases. |
 | Left mouse, right mouse | Use tool or attack, aim with optics or firearms |
 | 1–8, mouse wheel | Equip hatchet, knife, bow, rifle, shotgun, binoculars, flashlight, torch. The wheel also cycles all owned tools. |
 | F, R | Toggle light, reload |
@@ -93,7 +99,7 @@ Install the Android Build Support, SDK & NDK Tools and OpenJDK modules for Unity
 
 From a clean project folder in Windows PowerShell, run `./Quest.bat` for a local APK or `./Quest.bat --publish` to build and share the latest main. The script builds a temporary copy of the committed project. It stages the ARM64 multiplayer libraries, then verifies the package name, version, signature and required native libraries.
 
-The sideload package is `Builds/Quest/HushRidge-Quest-4.1.0.apk`. The build log is `Builds/Quest/Unity.log`. Publishing creates a public prerelease with an authenticated GitHub CLI. With Git alone, builds below 100 MiB go into a separate download tag outside main. The script prints the partner URL and saves it to `Builds/Quest/Partner-link.txt`. Keep using the same signing machine for upgrades. Store distribution needs a release key.
+The sideload package is `Builds/Quest/HushRidge-Quest-4.1.1.apk`. The build log is `Builds/Quest/Unity.log`. Publishing creates a public prerelease with an authenticated GitHub CLI. With Git alone, builds below 100 MiB go into a separate download tag outside main. The script prints the partner URL and saves it to `Builds/Quest/Partner-link.txt`. Keep using the same signing machine for upgrades. Store distribution needs a release key.
 
 ### Touch controller gestures
 

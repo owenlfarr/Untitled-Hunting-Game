@@ -80,7 +80,7 @@ namespace Ridge
             float volume = game.Live && game.S.silence > 0 ? .035f : .77f;
             Loop("grove", v.light * volume);
             Loop("hollow", (1 - v.light) * volume);
-            Loop("rain", game.Live && game.S.Wet ? .64f : 0);
+            Loop("rain", game.Live ? v.RainVolume : 0);
             Loop("fire", v.firePower > 0 ? .58f * M.Sat(1 - Vector3.Distance(v.fire, v.eye) / 9) : 0);
             Loop("water", game.Live ? .41f * M.Sat(1 - Math.Abs(game.session.Land.Shore(v.eye.X, v.eye.Z)) / 10) : 0);
             if (game.Live)

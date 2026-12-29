@@ -182,6 +182,9 @@ namespace Ridge
                     bool far = d > (mobile ? 30 : 46);
                     int key = Wilderness.Key(a, b) * 2 + (far ? 1 : 0);
                     used.Add(key);
+                    // Keep the tile cached when turning, but skip distant scenery behind the camera.
+                    if (!xr && d>40 && Abs(dir.Y)<.78f &&
+                        dir.X*(center.X-eye.X)+dir.Z*(center.Z-eye.Z)<-.32f*d) continue;
                     if (!tiles.TryGetValue(key, out var terrain))
                     {
                         terrain = Terrain(a, b, far);
@@ -304,6 +307,26 @@ namespace Ridge
                     float width = b.kind == B.Wicket ? .46f : 1;
                     Draw(gate,Matrix4x4.CreateScale(width,1,1)*TR(V(-1.35f*width,0,0),-1.58f*Ease(b.hinge))*TR(b.p,yaw));
                 }
+                if (b.mounted && b.kind==B.Lantern)
+                {
+                    var hook=b.p+Up*.65f;
+                    Rod(hook,hook-Dir(yaw)*.32f,.029f,Art.Iron);
+                    Rod(hook,hook-Dir(yaw)*.29f-Up*.17f,.02f,Art.Iron);
+                }
+                if (b.kind==B.Catcher)
+                {
+                    if (b.fuel>.01f) Put(Get("barrelWater",()=>{
+                        var water=new Geo();
+                        water.Tube(Vector3.Zero,Up*.022f,.453f,.453f,0x55b6cf,12);
+                        return water;
+                    }),b.p+Up*(.054f+.226f*b.fuel),0,.84f+.045f*b.fuel);
+                    for(int tick=1;tick<=4;tick++)
+                    {
+                        var mark=b.p+Up*(.098f+.184f*tick)-Dir(yaw)*(.41f+.017f*tick);
+                        var edge=Dir(yaw+PI/2)*.094f;
+                        Rod(mark-edge,mark+edge,.029f,b.fuel>=tick ? 0x63dcfc : 0x241c17);
+                    }
+                }
                 if (b.kind == B.Lantern && !b.open)
                     Blob(b.p+Up*.32f,0xffc46a,.104f,.154f,.104f,5);
                 if (Catalog.Bed(b.kind) && b.fuel > 0)
@@ -405,7 +428,7 @@ namespace Ridge
             for (int j = 0; j < 7; j++)
                 Blob(p + Dir(j * 1.28f + time) * .31f + Up * (.46f + (time + j * .65f) % 1.31f), 0xffba51, .012f, .034f, .014f, 5);
         }
-        void Creature(Beast a,float collapse = 0)
+        internal void Creature(Beast a,float collapse = 0)
         {
             if (!animals.TryGetValue(a.kind, out var r))
             {

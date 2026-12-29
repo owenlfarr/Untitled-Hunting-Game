@@ -9,12 +9,13 @@ namespace Ridge
 {
     public class Controls
     {
+        internal Controls Copy() => (Controls)MemberwiseClone();
         public float yaw, pitch, side, forward, aimY, aimP, draw;
         public bool sprint, crouch, vr, left, aiming, menu;
         public int seq; public float climb; public int fingers, support;
         public Vector3 hand, off, eye;
         public Act action;
-        public int arg, rot;
+        public int arg, rot, visitor;
         public bool Valid()
         {
             return Abs(yaw) < 100000 && Abs(pitch) < 1.6f && Abs(side) <= 1.01f && Abs(forward) <= 1.01f &&
@@ -27,7 +28,7 @@ namespace Ridge
         public string name; public int id;
         public bool online = true, light, dead, vr, left, moving, aiming, menu, climbing, sheltered;
         public Vector3 ladder, landing;
-        public float aimYaw, aimPitch; public int ack; public float climbBase, damageYaw; public int fingers, support;
+        public float aimYaw, aimPitch; public int ack; public float climbBase, remount, damageYaw; public int fingers, support;
         public Vector3 p, hand, off, eye;
         public float yaw, pitch, hp = 100, food = 90, water = 90, warm = 72, energy = 100, cell = 100, down, cool, flash, walk, fall, notice, hit, lift, noise, reload, actionTime;
         public string message = "", cause = "";
@@ -60,6 +61,7 @@ namespace Ridge
     }
     public class Beast
     {
+        internal Beast Copy() => (Beast)MemberwiseClone();
         public int territory;
         public bool startled;
         public float leap, recovery, air, windup;
@@ -73,8 +75,9 @@ namespace Ridge
     }
     public partial class Piece
     {
+        internal Piece Copy() => (Piece)MemberwiseClone();
         public Vector3 p; public B kind; public int rot, hp, level; public float fuel;
-        public bool open; public Bag box; public float hinge; public int site;
+        public bool open, mounted; public Bag box; public float hinge; public int site;
         public bool Low => Catalog.SmallEdge(kind) || kind == B.Fence || kind == B.Gate || kind == B.Spikes;
         public float Width => Catalog.SmallEdge(kind) || kind == B.QuarterFloor ? .75f : 1.5f;
         public float Depth => Solid ? 0 : kind == B.QuarterFloor || kind == B.HalfFloor ? .75f : 1.5f;
@@ -101,6 +104,12 @@ namespace Ridge
         public bool Solid => Catalog.Edge(kind);
         public bool Blocks(Vector3 v, float extra = .22f, bool closed = false)
         {
+            if (kind == B.Bench)
+            {
+                var bounds = Half;
+                return v.Y >= p.Y - 1.2f && v.Y < p.Y + 2 * bounds.Y &&
+                    Abs(p.X-v.X) < bounds.X + extra && Abs(p.Z-v.Z) < bounds.Z + extra;
+            }
             if (!Solid || v.Y > p.Y + (Low ? 1.15f : 2.54f) || v.Y < p.Y - 1.0f)
                 return false;
             float x = Abs(p.X - v.X), z = Abs(p.Z - v.Z);
@@ -112,10 +121,12 @@ namespace Ridge
     }
     public class Parcel
     {
+        internal Parcel Copy() => (Parcel)MemberwiseClone();
         public K species; public float yaw; public Vector3 p; public I item; public int count; public float time = 920; public bool carcass;
     }
     public class Trail
     {
+        internal Trail Copy() => (Trail)MemberwiseClone();
         public Vector3 p; public float yaw, life = 60; public bool blood;
     }
     public class Cue
@@ -256,12 +267,12 @@ namespace Ridge
                 {
                     best = q;
                     string t = part == B.Furnace ? (b.fuel > 0 ? "Smelting  /  " + (int)Ceiling(b.fuel) + "s" : b.open ? "Collect iron bar" : "Smelt 2 ore + 2 timber") :
-                        Catalog.Bed(part) ? b.fuel == 0 ? "Sow " + Catalog.Name(Catalog.Crop(part)) : b.fuel >= 180 ? "Harvest " + Catalog.Name(Catalog.Crop(part)) : "Water bed / " + (int)(b.fuel / 1.8f) + "%" :
+                        Catalog.Bed(part) ? h.held != I.Sickle ? "Equip a sickle to farm" : b.fuel == 0 ? "Sow " + Catalog.Name(Catalog.Crop(part)) : b.fuel >= 180 ? "Harvest " + Catalog.Name(Catalog.Crop(part)) : "Water bed / " + (int)(b.fuel / 1.8f) + "%" :
                   part == B.Lantern ? (b.open ? "Light lantern" : "Extinguish lantern") :
                   part == B.Wicket || part == B.Gate ? b.open ? "Close gate" : "Open gate" :
                   b.Door ? b.open ? "Close door" : "Open door" :
                   part == B.Fire ? Catalog.Raw(h.bag) != I.None && b.fuel > 0 ? "Roast meat" : h.bag[I.Dirty] > 0 && b.fuel > 0 ? "Boil water" : "Feed fire  /  " + (int)b.fuel + "s" :
-                  part == B.Catcher ? "Draw water" : part == B.Stand ? "Climb stand" : part == B.Chest ? "Open cache" : part == B.Bench ? "Use workbench" : Catalog.Plans[(int)part].name + "  " + b.hp + " HP";
+                  part == B.Catcher ? (b.fuel >= 4 ? "FULL  4/4  /  Draw water" : b.fuel < 1 ? "Filling  0/4" : "Draw water  " + (int)b.fuel + "/4") : part == B.Stand ? "Climb stand" : part == B.Chest ? "Open cache" : part == B.Bench ? "Use workbench" : Catalog.Plans[(int)part].name + "  " + b.hp + " HP";
                     f = new Focus { piece = b, label = t };
                 }
             }
@@ -310,7 +321,7 @@ namespace Ridge
             var shape = new Piece { kind = b, rot = r };
             bool fine = b == B.QuarterFloor || b == B.HalfFloor || Catalog.SmallEdge(b);
             float reach = upper && h.pitch > .85f ? 0 : Catalog.Edge(b) ? 1.65f : fine ? 2.24f : 2.62f;
-            if ((fine || b == B.Fence || b == B.Gate) && h.pitch < -.42f) reach = Clip(1.55f / Tan(-h.pitch), .05f, 3.85f);
+            if ((fine || b == B.Fence || b == B.Gate || b == B.Ramp) && h.pitch < -.42f) reach = Clip(1.55f / Tan(-h.pitch), .05f, 3.85f);
             var v = h.p + Dir(h.yaw) * reach;
             var aim = v;
             Vector3 axis = Dir(r * PI / 2);
@@ -368,7 +379,7 @@ namespace Ridge
                 Consider(a.Datum);
                 if (deck && (a.kind == B.Wall || a.kind == B.Window || a.kind == B.Frame ||
                     a.kind == B.Door || a.kind == B.Stand || a.kind == B.Ramp &&
-                    Vector3.Dot(v - a.p, Dir(a.rot * PI / 2)) > 2.9f))
+                    Vector3.Dot(v - a.p, Dir(a.rot * PI / 2)) > 1.49f))
                     Consider(a.p.Y + Piece.Story);
             }
             foreach (var a in structures)
@@ -403,7 +414,10 @@ namespace Ridge
                     Abs(a.p.X-v.X) < a.XExtent+shape.XExtent-.001f && Abs(a.p.Z-v.Z) < a.ZExtent+shape.ZExtent-.001f)
                     error = "Space occupied";
                 if (edge && a.Solid && Abs(a.p.Y-v.Y)<.6f && a.rot%2==r%2 && Touches(a)) error = "Fence or wall in the way";
-                if (D(a.p, v) > .5f && !(Touches(a) && (b == B.Ramp || a.kind == B.Ramp))) continue;
+                // Shared edges belong to the landing or the side rails, not the stairwell.
+                bool overlap = Abs(a.p.X-v.X) < a.XExtent+shape.XExtent-.001f &&
+                    Abs(a.p.Z-v.Z) < a.ZExtent+shape.ZExtent-.001f;
+                if (D(a.p, v) > .5f && !(overlap && (b == B.Ramp || a.kind == B.Ramp))) continue;
                 if ((deck && a.kind == B.Ramp && Abs(v.Y - a.p.Y - Piece.Story) < .1f) ||
                     (b == B.Ramp && a.Slab && Abs(a.Datum - v.Y - Piece.Story) < .1f))
                     error = "Leave the ramp opening clear";
@@ -415,7 +429,7 @@ namespace Ridge
             foreach (var m in players)
                 if (m.online && (p.Blocks(m.p, .46f) || p.Blocks(m.p + Up * 1.45f, .46f) ||
                     (deck || b == B.Ramp) && p.Covers(m.p, .01f) &&
-                    v.Y < m.p.Y + 1.8f && v.Y + (deck ? .19f : 2.55f) > m.p.Y + .6f))
+                    v.Y < m.p.Y + 1.8f && p.Support(m.p, v.Y + Piece.Story, v.Y) > m.p.Y + .6f))
                     error = "Move clear";
             var cost = BuildCost(b, v);
             if (!h.bag.Pay(cost, false))

@@ -121,6 +121,10 @@ namespace Ridge.UnityClient
                     Application.targetFrameRate = -1;
                 }
             }
+#if UNITY_STANDALONE_WIN && !UNITY_EDITOR
+            if (!xr && Tap(KeyCode.F11))
+                Screen.fullScreenMode = Screen.fullScreen ? FullScreenMode.Windowed : FullScreenMode.FullScreenWindow;
+#endif
             Keys input = xr ? motion.Read(game) : Desktop();
             if (game.plan >= 0 && !xr)
                 input.right = Input.GetMouseButtonDown(1);
@@ -249,7 +253,7 @@ namespace Ridge.UnityClient
         static Vector2 Axis(InputDevice d) => d.TryGetFeatureValue(CommonUsages.primary2DAxis, out Vector2 v) ? v : Vector2.zero;
         public Keys Read(Game g)
         {
-            var k = new Keys { vr = true };
+            var k = new Keys { vr = true, typed = Input.inputString };
             var head = InputDevices.GetDeviceAtXRNode(XRNode.Head);
             var l = InputDevices.GetDeviceAtXRNode(XRNode.LeftHand);
             var r = InputDevices.GetDeviceAtXRNode(XRNode.RightHand);
@@ -431,7 +435,8 @@ namespace Ridge.UnityClient
                         k.climb = Mathf.Clamp(1.28f * pull / (3.5f * dt), -1, 1);
                     }
                     k.interact = k.click = k.openPack = false;
-                    k.x = k.y = 0;
+                    k.x = 0;
+                    if (grab || two) k.y=0;
                 }
                 else if (g.plan < 0)
                 {

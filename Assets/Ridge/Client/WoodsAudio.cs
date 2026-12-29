@@ -131,7 +131,7 @@ namespace Ridge.UnityClient
             float env = g.Live && g.S.silence > 0 ? .055f : .74f;
             grove.volume = env * light;
             hollow.volume = env * (1 - light);
-            rain.volume = g.Live && g.S.Wet ? .51f : 0;
+            rain.volume = g.Live ? g.view.RainVolume : 0;
             fire.volume = g.view.firePower > 0 ? Mathf.Clamp01(1 - Vector3.Distance(U(g.view.fire), U(g.view.eye)) / 9) * .59f : 0;
             water.volume = g.Live ? .32f * Mathf.Clamp01(1 - Mathf.Abs(g.session.Land.Shore(g.view.eye.X, g.view.eye.Z)) / 10) : 0;
             if (g.Live)

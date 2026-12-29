@@ -5,7 +5,7 @@ const fs = require('node:fs')
 const path = require('node:path')
 const { checkPackage, libs } = require('../Tools/Quest.cjs')
 const manifest = [
-  "package: name='com.northfork.hushridge' versionCode='9' versionName='4.1.0'",
+  "package: name='com.northfork.hushridge' versionCode='10' versionName='4.1.1'",
   "targetSdkVersion:'34'",
   "uses-permission: name='android.permission.INTERNET'",
   "launchable-activity: name='com.unity3d.player.UnityPlayerActivity'"
@@ -39,7 +39,7 @@ test('reject Node-API 10 add-ons on the Quest Node-API 9 runtime',()=>{
 })
 test('expected player layout',()=>checkPackage(manifest,contents,xml))
 test('reject older versions and a missing permission',()=>{
-  for (const invalid of [manifest.replace('4.1.0','4.0.0'),manifest.replace("'9'","'5'"),manifest.replace('INTERNET','')])
+  for (const invalid of [manifest.replace('4.1.1','4.0.0'),manifest.replace("'10'","'9'"),manifest.replace('INTERNET','')])
     assert.throws(()=>checkPackage(invalid,contents,xml))
 })
 test('reject a missing ARM64 component',()=>{
@@ -67,8 +67,8 @@ test('Unity uses the same version in project and batch settings',()=>{
   const read = file=>fs.readFileSync(path.join(__dirname,'..',file),'utf8')
   const player = read('ProjectSettings/ProjectSettings.asset')
   const editor = read('Assets/Editor/RidgeBuild.cs')
-  assert.match(player,/bundleVersion: 4\.1\.0\s/)
-  assert.match(player,/AndroidBundleVersionCode: 9\s/)
-  assert.match(editor,/bundleVersion = "4\.1\.0";/)
-  assert.match(editor,/bundleVersionCode = 9;/)
+  assert.match(player,/bundleVersion: 4\.1\.1\s/)
+  assert.match(player,/AndroidBundleVersionCode: 10\s/)
+  assert.match(editor,/bundleVersion = "4\.1\.1";/)
+  assert.match(editor,/bundleVersionCode = 10;/)
 })

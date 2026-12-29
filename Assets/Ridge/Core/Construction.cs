@@ -84,7 +84,30 @@ namespace Ridge
             float reach = h.pitch < -.38f ? Clip((h.Eye.Y - h.p.Y) / Tan(-h.pitch), .55f, 4.1f) : 2.62f;
             // Preserve lateral aim while sliding the footprint flush to a wall.
             var v = h.p + Dir(h.yaw) * reach;
-            foreach (var b in structures)
+            bool mounted = false;
+            if (kind == B.Lantern)
+            {
+                var ray = Dir(h.yaw,h.pitch);
+                float nearest = 4.15f;
+                foreach (var wall in structures)
+                {
+                    if (wall.kind != B.Wall) continue;
+                    var normal = Dir(wall.rot * PI/2);
+                    float dot = Vector3.Dot(normal,ray);
+                    if (Abs(dot)<.08f) continue;
+                    float t = Vector3.Dot(normal,wall.p-h.Eye)/dot;
+                    if (t <= .38f || t >= nearest) continue;
+                    var hit = h.Eye + ray*t;
+                    if (Abs(Vector3.Dot(hit-wall.p,Dir((wall.rot+1)*PI/2))) > wall.Width-.19f ||
+                        hit.Y < wall.p.Y+.64f || hit.Y > wall.p.Y+2.38f) continue;
+                    nearest = reach = t;
+                    rot = (wall.rot + (dot>0 ? 2 : 0))%4;
+                    v = hit + Dir(rot*PI/2)*.33f;
+                    v.Y = Clip(hit.Y-wall.p.Y-.32f,.44f,1.76f)+wall.p.Y;
+                    mounted = true;
+                }
+            }
+            if (!mounted) foreach (var b in structures)
             {
                 if (!b.Solid || Abs(h.p.Y - b.p.Y) > 1.3f) continue;
                 var normal = Dir(b.rot * PI / 2);
@@ -97,10 +120,10 @@ namespace Ridge
                     v += normal * side * (depth + .1f - gap);
             }
             float ground = w.Surface(v);
-            v.Y = Support(v, ground);
+            if (!mounted) v.Y = Support(v, ground);
             var part = new Piece
             {
-                p = v,
+                p = v, mounted = mounted,
                 kind = kind,
                 rot = rot,
                 hp = Catalog.Plans[(int)kind].life,
@@ -108,7 +131,8 @@ namespace Ridge
                 fuel = kind == B.Fire ? 425 : 0
             };
             error = "";
-            if (v.Y < .12f && !w.Below(v) || Abs(v.Y - h.p.Y) > 1.5f || (ground == v.Y && w.Slope(v.X, v.Z) > .42f))
+            if (kind == B.Bench && players.Exists(m => m.online && part.Blocks(m.p,.27f))) error = "Move clear";
+            if (!mounted && (v.Y < .12f && !w.Below(v) || Abs(v.Y - h.p.Y) > 1.5f || (ground == v.Y && w.Slope(v.X, v.Z) > .42f)))
                 error = "Uneven ground";
             foreach (var b in structures)
                 if (part.Overlaps(b))

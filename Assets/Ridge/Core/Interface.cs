@@ -207,6 +207,27 @@ namespace Ridge
                 Rect(640 - dx, 360 + y, dx - inner, 3, 0x384341, 189);
                 Rect(640 + inner, 360 + y, dx - inner, 3, 0x252b2b, 225);
             }
+            // Knurled metal, worn index ticks, recessed screws and elevation cap.
+            for (int tick=0;tick<120;tick++)
+            {
+                float a=tick*Turn/120;
+                float sx=Sin(a), sy=-Cos(a);
+                int length=tick%10==0 ? 11 : tick%5==0 ? 7 : 3;
+                for(int d=0;d<length;d+=2)
+                    Rect(Round(639+sx*(301-d)),Round(359+sy*(301-d)),2,2,
+                        tick%10==0 ? 0xd1b079 : 0x89938c,210);
+                if (tick%30==15)
+                {
+                    float x=Round(640+sx*295),y=Round(360+sy*295);
+                    Rect(x-6,y-6,12,12,0x101316);
+                    Rect(x-4,y-4,8,8,0xa79c83);
+                    Rect(x-3,y-1,6,2,0x433f38);
+                }
+            }
+            Rect(598,31,84,25,0x343a38);
+            Rect(602,27,76,4,0x7c7764);
+            for(int j=0;j<14;j++) Rect(601+j*6,34,3,18,0x111614);
+            Rect(638,50,4,15,0xe3b66c);
             Rect(353, 359, 574, 2, 0x0c0d0c);
             Rect(639, 73, 2, 574, 0x0c0d0c);
             for (int j = -1; j <= 1; j += 2)
@@ -220,7 +241,13 @@ namespace Ridge
             }
             Rect(637, 357, 6, 6, 0xf05234);
             Rect(636, 467, 8, 176, 0x0d0e0d);
-            Text("4X", 705, 542, 16, 0xb2ceb8);
+            for (int n=1;n<=3;n++)
+            {
+                int span=7+9*n;
+                Rect(640-span,359+n*36,span*2,2,0x101411);
+                Text((n*2).ToString(),646+span,350+n*36,15,0x171b17);
+            }
+            Text("4X   /   40", 697, 542, 15, 0xb2ceb8);
         }
         public void DrawHud()
         {
@@ -251,7 +278,7 @@ namespace Ridge
             }
             Rect(28, 24, 228, 76, Dark, 181);
             Rect(28, 24, 4, 76, S.Night ? Sea : Amber);
-            int region=Almanac.Region(h.p);
+            int region=Almanac.Region(h.p,S.seed);
             Text(Almanac.Names[region].ToUpperInvariant(),46,91,16,Almanac.Ink[region]);
             Text(phase + S.day.ToString("00"), 46, 32, 27);
             Text(((int)seconds / 60).ToString("00") + ":" + ((int)seconds % 60).ToString("00"), 158, 35, 21, Amber);
@@ -419,7 +446,7 @@ namespace Ridge
                 Text(lobby.status,679,340,20,lobby.failed ? Red : lobby.listed ? Sea : Amber);
             if (Button("Monster book", 679, 485, 330))
             {
-                leaf = Almanac.Region(Self.p)*3;
+                leaf = Almanac.First(Almanac.Region(Self.p,S.seed));
                 Open(Page.Guide);
             }
             Text("Dawns survived   " + (S.day - 1), 679, 386, 22);
@@ -527,7 +554,7 @@ namespace Ridge
             if (leaf >= 0) { Bestiary(); return; }
             Panel("Field guide");
             if (Button("Open illustrated bestiary", 211, 599, 370))
-                leaf = Live ? 3*Almanac.Region(Self.p) : 0;
+                leaf = Live ? Almanac.First(Almanac.Region(Self.p,S.seed)) : 0;
             string[] pc = { "WASD  Move    Shift  Run    Ctrl  Crouch    Space  Jump", "E  Interact / revive    LMB  Attack    RMB  Aim    R  Reload", "1-8 / Wheel  Equipment    F  Light    V  Talk    Esc  Pause", "Tab  Pack    C  Craft    B  Build    R  Rotate    LMB  Place", "H  Heal   G  Eat   T  Drink   J  Repair   U  Upgrade   Axe  Dismantle   M  Map" };
             string[] xr = { "Left stick moves. Right turns. Menu opens map and saves.", "Grip and pull to grab. Swing to chop. Hold trigger to dismantle.", "B pack   X build   Y craft   A light / rotate   Grip + lower to place", "Raise your off wrist and look at it. Press A to cycle the watch.", "Draw with off grip. Grip by gun and slide to reload." };
             int i = 0;

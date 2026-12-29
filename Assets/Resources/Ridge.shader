@@ -27,7 +27,7 @@ SubShader {
         return o;
     }
 float3 uEye,uMist,uSky,uSun,uBeam,uOrigin,uLantern;
-float4 uParams,uFire;
+float4 uParams,uFire,uCave;
 float uMode;
 float4 uComfort;
 float noiseCell(float3 p) {
@@ -107,6 +107,13 @@ float3 shade(float3 w,float3 N,float3 base,float3 localPos){
             float rip=sin(w.z*12.+t*1.36+sin(w.x*.73+t*.55))+.13*grainB*broad;
             base=lerp(base,horizon,.16+.21*smoothstep(.79,1.04,rip)*broad);
         }
+        // Attenuate skylight inside the mountain, leaving fire and carried lights intact.
+        float3 localCave=w-uCave.xyz;
+        float tunnelZ=localCave.z;
+        float shelter=uCave.w*smoothstep(-1.,7.,tunnelZ)*(1.-smoothstep(31.,34.,tunnelZ))
+            *(1.-smoothstep(10.,12.,abs(localCave.x)))*smoothstep(.15,2.75,-localCave.y);
+        light=lerp(light,float3(.027,.034,.052),shelter);
+        horizon=lerp(horizon,float3(.009,.013,.021),shelter);
         float r=length(w-uFire.xyz);
         light+=float3(2.36,.91,.28)*uFire.w*clamp(1.-r/8.,0.,1.)/(1.+r*.2);
         float lamp=length(w-uLantern);

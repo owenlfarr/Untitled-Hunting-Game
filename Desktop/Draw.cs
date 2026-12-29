@@ -63,6 +63,10 @@ namespace Ridge
             if (!v.mobile)
             {
                 int width = Math.Max(4, GetScreenWidth()), height = Math.Max(4, GetScreenHeight());
+                // Bound the post-processing pass on high-DPI displays. HUD stays native.
+                float scale = Math.Min(1f,MathF.Sqrt(2073600f / ((float)width*height)));
+                width=(int)MathF.Round(width*scale);
+                height=(int)MathF.Round(height*scale);
                 if (target.Texture.Width != width || target.Texture.Height != height)
                 {
                     if (target.Id != 0)
@@ -81,6 +85,7 @@ namespace Ridge
             Set("uOrigin", Flip(v.beamOrigin));
             Set("uBeam", Flip(v.beam));
             Set("uLantern", Flip(v.lantern));
+            Set4("uCave",new Vector4(v.caveVolume.X,v.caveVolume.Y,-v.caveVolume.Z,v.caveVolume.W));
             Set4("uFire", new Vector4(Flip(v.fire), v.firePower));
             Set4("uParams", new Vector4(v.light, v.time, v.fog, v.flash));
             mode = -1;
@@ -96,7 +101,8 @@ namespace Ridge
                 EndTextureMode();
                 BeginShaderMode(film);
                 SetShaderValue(film, filmId, new Vector4(current.light, current.impact, 0, 0), ShaderUniformDataType.Vec4);
-                DrawTextureRec(target.Texture, new Rectangle(0, 0, target.Texture.Width, -target.Texture.Height), Vector2.Zero, Color.White);
+                DrawTexturePro(target.Texture, new Rectangle(0,0,target.Texture.Width,-target.Texture.Height),
+                    new Rectangle(0,0,GetScreenWidth(),GetScreenHeight()), Vector2.Zero, 0, Color.White);
                 EndShaderMode();
             }
         }

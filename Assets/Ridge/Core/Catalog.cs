@@ -50,7 +50,7 @@ namespace Ridge
     }
     public enum Act
     {
-        None, Use, Attack, Equip, Craft, Place, Repair, Upgrade, Reload, Drop, Deposit, Withdraw, Light, Climb, Jump, Salvage
+        None, Use, Attack, Equip, Craft, Place, Repair, Upgrade, Reload, Drop, Deposit, Withdraw, Light, Climb, Jump, Salvage, MarkTrader
     }
     public enum Sky
     {
@@ -95,7 +95,7 @@ namespace Ridge
         }
         const int w = (int)I.Wood, r = (int)I.Rock, t = (int)I.Stick, f = (int)I.Fiber, m = (int)I.Scrap, h = (int)I.Hide, c = (int)I.Cloth;
         public static Recipe[] Recipes ={
-        new Recipe(I.Bow,1,true,t,3,f,3),new Recipe(I.Arrow,6,true,t,2,r,1),
+        new Recipe(I.Bow,1,true,t,3,f,3),new Recipe(I.Arrow,3,true,t,3,r,2,f,1),
         new Recipe(I.Wrap,1,true,c,1,f,2),new Recipe(I.Torch,1,true,t,1,f,2),
         new Recipe(I.Cloth,1,true,f,3),new Recipe(I.Stick,4,true,w,1),
         new Recipe(I.Axe,1,true,t,2,r,2,f,1),new Recipe(I.Knife,1,true,t,1,r,1),

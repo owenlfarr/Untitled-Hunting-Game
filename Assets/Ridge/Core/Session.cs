@@ -73,7 +73,7 @@ namespace Ridge
     public class Link : IDisposable
     {
         readonly TcpClient sock;
-        readonly BlockingCollection<byte[]> queue = new BlockingCollection<byte[]>(32);
+        readonly BlockingCollection<object> queue = new BlockingCollection<object>(32);
         public volatile bool closed;
         byte[] newest;
         static readonly byte[] marker = Array.Empty<byte>();
@@ -104,7 +104,8 @@ namespace Ridge
             {
                 foreach (var queued in queue.GetConsumingEnumerable())
                 {
-                    var b = queued == marker ? Interlocked.Exchange(ref newest, null) : queued;
+                    var b = queued == marker ? Interlocked.Exchange(ref newest, null) :
+                        queued is Request req ? Codec.Packet(req) : (byte[])queued;
                     if (b != null)
                         str.Write(b, 0, b.Length);
                 }
@@ -114,7 +115,9 @@ namespace Ridge
         {
             new Thread(() => { try { job(); } catch (Exception e) { if (!closed) error(e.Message); } finally { Dispose(); } }) { IsBackground = true }.Start();
         }
-        public void Write(byte[] msg)
+        public void Write(byte[] msg) => Enqueue(msg);
+        public void Input(Controls input) => Enqueue(new Request { input = input.Copy() });
+        void Enqueue(object msg)
         {
             if (closed)
                 return;
@@ -230,6 +233,7 @@ namespace Ridge
         TcpListener server;
         volatile Link client;
         volatile bool quit;
+        readonly SnapshotSender sender = new SnapshotSender();
         float snapshot, sendIn, autosave = 12, step;
         System.Numerics.Vector3 previousFeet;
         bool sampledFeet;
@@ -513,7 +517,11 @@ namespace Ridge
         readonly (int seq, Vector3 p)[] history = new (int, Vector3)[64];
         Simulation prediction;
         Vector3 correction;
+        float cameraOffset;
+        public float CameraOffset => Remote ? cameraOffset : 0;
         readonly Dictionary<int, (Vector3 p, float yaw, float gait, float rise)> goals = new Dictionary<int, (Vector3, float, float, float)>();
+        readonly Dictionary<int,(Vector3 eye, Vector3 hand, Vector3 off, float aimYaw, float aimPitch, float pitch)> tracking =
+            new Dictionary<int,(Vector3,Vector3,Vector3,float,float,float)>();
         void ReceiveWorld(Run update)
         {
             Run previous = State;
@@ -523,6 +531,9 @@ namespace Ridge
                 Land = new Wilderness(State.seed);
             prediction = new Simulation(State, Land);
             goals.Clear();
+            tracking.Clear();
+            float renderedY = (before?.p.Y ?? 0) + cameraOffset;
+            cameraOffset = 0;
             if (previous == null || State.ended)
                 return;
             var current = Me;
@@ -537,8 +548,23 @@ namespace Ridge
                 if (delta.LengthSquared() < 2.25f && Vector3.DistanceSquared(current.p, before.p) < 6.25f)
                 {
                     correction = delta;
-                    // Interpolate horizontally only. Predicted heights must not select a different storey.
+                    // Keep vertical velocity and elevation during a predicted jump. Resolve
+                    // steps against the floor at the predicted XZ, not the host's older XZ.
                     correction.Y = 0;
+                    if (Math.Abs(before.p.Y-current.p.Y)<.75f)
+                    {
+                        if (before.fall!=0 && Math.Abs(delta.Y)<.65f)
+                        {
+                            current.p.Y=before.p.Y;
+                            current.fall=before.fall;
+                        }
+                        else if (current.fall==0)
+                        {
+                            float localFloor=prediction.Ground(before.p);
+                            if (Math.Abs(localFloor-current.p.Y)<.62f) current.p.Y=localFloor;
+                        }
+                        if (Math.Abs(renderedY-current.p.Y)<.6f) cameraOffset=renderedY-current.p.Y;
+                    }
                     current.p = new Vector3(before.p.X, current.p.Y, before.p.Z);
                     current.walk = before.walk;
                     current.lift = before.lift;
@@ -559,6 +585,19 @@ namespace Ridge
                 h.p = last.p;
                 h.yaw = last.yaw;
                 h.walk = last.walk;
+                if (h.vr && last.vr && last.left==h.left)
+                {
+                    tracking[h.id]=(h.eye,h.hand,h.off,h.aimYaw,h.aimPitch,h.pitch);
+                    h.eye=last.eye; h.hand=last.hand; h.off=last.off;
+                    h.aimYaw=last.aimYaw; h.aimPitch=last.aimPitch; h.pitch=last.pitch;
+                }
+            }
+            if (State.traveller != null && previous.traveller != null && State.traveller.id == previous.traveller.id &&
+                Vector3.DistanceSquared(State.traveller.p,previous.traveller.p)<4)
+            {
+                var t = State.traveller;
+                goals[int.MinValue] = (t.p,t.yaw,t.stride,0);
+                t.p=previous.traveller.p; t.yaw=previous.traveller.yaw; t.stride=previous.traveller.stride;
             }
             foreach (var a in State.animals)
             {
@@ -576,6 +615,7 @@ namespace Ridge
         {
             if (State.ended)
                 return;
+            cameraOffset *= MathF.Exp(-dt * 14);
             float blend = 1 - MathF.Exp(-dt * 19);
             foreach (var a in State.animals)
                 if (goals.TryGetValue(a.id, out var goal))
@@ -591,7 +631,23 @@ namespace Ridge
                     h.p = Vector3.Lerp(h.p, target.p, blend);
                     h.yaw += M.Delta(h.yaw, target.yaw) * blend;
                     h.walk = M.Mix(h.walk, target.gait, blend);
+                    if (tracking.TryGetValue(h.id,out var pose))
+                    {
+                        h.eye=Vector3.Lerp(h.eye,pose.eye,blend);
+                        h.hand=Vector3.Lerp(h.hand,pose.hand,blend);
+                        h.off=Vector3.Lerp(h.off,pose.off,blend);
+                        h.aimYaw+=M.Delta(h.aimYaw,pose.aimYaw)*blend;
+                        h.aimPitch=M.Mix(h.aimPitch,pose.aimPitch,blend);
+                        h.pitch=M.Mix(h.pitch,pose.pitch,blend);
+                    }
                 }
+            if(State.traveller != null && goals.TryGetValue(int.MinValue,out var visitor))
+            {
+                var t=State.traveller;
+                t.p=Vector3.Lerp(t.p,visitor.p,blend);
+                t.yaw+=M.Delta(t.yaw,visitor.yaw)*blend;
+                t.stride=M.Mix(t.stride,visitor.gait,blend);
+            }
             var me = Me;
             if (!me.Alive || me.climbing || !c.Valid())
                 return;
@@ -646,7 +702,7 @@ namespace Ridge
                         sendIn = .030f;
                         c.seq = ++sequence;
                         history[sequence & 63] = (sequence, Me.p);
-                        client?.Write(Pack(new Request { input = c }));
+                        client?.Input(c);
                     }
                     Predict(c, Math.Min(.1f, dt));
                     Me.yaw = c.yaw;
@@ -702,11 +758,9 @@ namespace Ridge
                 }
             if (Serving && (snapshot -= dt) <= 0 && members.Count != 0)
             {
-                snapshot = .05f;
-                var packet = Pack(new Frame { run = State, board = State.ended ? scores.Take(40).ToList() : null });
-                foreach (var e in members)
-                    if (e.Value > 0)
-                        e.Key.Snapshot(packet);
+                snapshot = Math.Max(0, snapshot + .05f);
+                sender.Offer(new Frame { run = State, board = State.ended ? scores.Take(40).ToList() : null },
+                    members.Where(e => e.Value>0).Select(e => e.Key).ToArray());
             }
             if ((autosave -= dt) <= 0)
             {

@@ -58,7 +58,13 @@ namespace Ridge
                     k.typed += (char)ch;
             if (game.page == Page.Join && k.duck && Tap(Key.V)) k.typed = GetClipboardText_() ?? "";
             if (Tap(Key.F11))
-                ToggleFullscreen();
+            {
+                // Keep the same window, graphics context, input capture and network session.
+                ToggleBorderlessWindowed();
+                if (game.Captured) DisableCursor();
+                k.dx=k.dy=0;
+                k.click=k.back=false;
+            }
             return k;
         }
         static void Server(string root, string code)
@@ -126,7 +132,7 @@ namespace Ridge
             Directory.SetCurrentDirectory(AppContext.BaseDirectory);
             using var game = new Game(root);
             SetTraceLogLevel(TraceLogLevel.Warning);
-            SetConfigFlags(ConfigFlags.ResizableWindow | ConfigFlags.Msaa4xHint | (review ? ConfigFlags.HiddenWindow : 0));
+            SetConfigFlags(ConfigFlags.ResizableWindow | ConfigFlags.AlwaysRunWindow | ConfigFlags.Msaa4xHint | (review ? ConfigFlags.HiddenWindow : 0));
             InitWindow(store ? 1920 : 1280, store ? 1080 : 720, "Hush Ridge");
             SetWindowMinSize(854, 480);
             SetExitKey(Key.Null);
@@ -151,7 +157,7 @@ namespace Ridge
             int frame = 0;
             while (!game.exit && !WindowShouldClose())
             {
-                if (review && frame > 48)
+                if (review && frame > 57)
                     break;
                 Keys k = review ? Review(game, frame) : Input(game);
                 float dt = review ? .035f : GetFrameTime();
@@ -194,6 +200,28 @@ namespace Ridge
         static Keys Review(Game g, int frame)
         {
             var k = new Keys();
+            if (frame>=49)
+            {
+                if(frame==49) g.Start(false,false,7524);
+                g.S.clock=130;
+                g.page=Page.Play;
+                g.yaw=g.pitch=0;
+                if(frame<=53)
+                {
+                    g.Self.held=I.Rifle;
+                    g.Self.bag[I.Rifle]=1;
+                    k.right=true;
+                }
+                if(frame==54)
+                {
+                    for(int id=(int)I.Pickaxe;id<(int)I.Count;id++) g.Self.bag[(I)id]=1;
+                    g.page=Page.Pack;
+                }
+                if(frame==55) { g.page=Page.Pause; k.mx=720; k.my=503; k.click=true; }
+                if(frame==56) { g.page=Page.Guide; k.wheel=-1; }
+                if(frame==57) { g.page=Page.Map; k.mx=800; k.my=105; k.click=true; }
+                return k;
+            }
             if (frame >= 46)
             {
                 if (frame == 46)

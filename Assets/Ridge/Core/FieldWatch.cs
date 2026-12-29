@@ -105,7 +105,7 @@ namespace Ridge
                         (delta<-.09f?"< LEFT":delta>.09f?"RIGHT >":"AHEAD")+"  "+(int)D(p,h.p)+"m");
                 }
                 FitLine(pin,274,90,Amber);
-                FitLine(Almanac.Names[Almanac.Region(h.p)]+" / "+S.Weather,383,76,Sea);
+                FitLine(Almanac.Names[Almanac.Region(h.p,S.seed)]+" / "+S.Weather,383,76,Sea);
                 FitLine("E "+(int)h.p.X+"   N "+(int)h.p.Z,474,73,Paper);
             }
             else

@@ -11,7 +11,38 @@ namespace Ridge
         // Foot targets follow a critically damped spring. Ground contact uses the
         // same terrain sampler as the simulation. Poses never move the camera.
         readonly Vector3[] soles = new Vector3[12], velocities = new Vector3[12];
-        float frameDt;
+        float frameDt, focus, sight=18, precipitation, cloud, mist, muffling;
+        bool snowing;
+        public float RainVolume => snowing ? 0 : .16f * precipitation * (1-.84f*muffling);
+        public Vector4 caveVolume;
+        readonly System.Collections.Generic.List<Piece> roofs = new System.Collections.Generic.List<Piece>();
+        readonly System.Collections.Generic.List<Spot> sites = new System.Collections.Generic.List<Spot>();
+
+        void WeatherFrame(Run run, Wilderness map, bool menu)
+        {
+            var cave = map.CaveAt(eye);
+            caveVolume = new Vector4(cave.pos,cave.id==0 ? 0 : 1);
+            bool falling = !menu && (run.Wet || run.Weather==Sky.Snow);
+            if (falling) snowing=run.Weather==Sky.Snow;
+            precipitation = Sat(precipitation + (falling ? frameDt/7 : -frameDt/5));
+            mist = Sat(mist + (run.Weather==Sky.Mist ? frameDt : -frameDt)/6);
+            cloud = Max(.7f*precipitation,.57f*mist);
+            roofs.Clear(); sites.Clear();
+            if (precipitation <= 0) { muffling=0; return; }
+            foreach (var b in run.structures)
+                if ((b.Slab || b.kind==B.Stand || b.kind==B.Ramp) && D(eye,b.p)<15) roofs.Add(b);
+            foreach (var site in map.Near(eye,16))
+                if (site.Hut || site.kind==Node.Tower) sites.Add(site);
+            muffling=Mix(muffling,Sheltered(eye)?1:0,1-Exp(-frameDt*5));
+        }
+        internal bool Sheltered(Vector3 point)
+        {
+            foreach (var roof in roofs)
+                if (roof.Top(point) >= point.Y-.05f) return true;
+            foreach (var site in sites)
+                if (site.RoofOver(point)) return true;
+            return caveVolume.W>0 && land.Below(point);
+        }
         public readonly Vector3[] joints = new Vector3[12];
         readonly Vector3[] anchors = new Vector3[12], footGoals = new Vector3[12];
         readonly bool[] stepping = new bool[12];
@@ -116,20 +147,19 @@ namespace Ridge
             eye = menu ? V(-1.44f, 2.94f, .41f) : h.Eye + Up * (h.Alive ? 0 : -.99f);
             dir = menu ? Dir(.035f * Sin(time * .063f), .034f) : Dir(h.yaw, h.pitch);
             light = menu ? .51f : Sat(run.Light + Max(0, run.lightning) * 2.8f);
-            float depth = menu || !map.Below(h.p) ? 0 : Sat((map.Y(h.p.X,h.p.Z)-h.p.Y)/4.5f);
-            light *= 1-depth;
+            WeatherFrame(run,map,menu);
             clock = run.clock;
-            fov = zoom ? (h.held == I.Glass ? 19 : h.held == I.Rifle ? 18 : 37) : 67;
-            float over = run.Wet || run.Weather == Sky.Snow ? .7f : run.Weather == Sky.Mist ? .57f : 0;
+            if (zoom) sight = h.held==I.Glass ? 19 : h.held==I.Rifle ? 18 : 37;
+            focus = menu ? 0 : Sat(focus + (zoom ? frameDt/.17f : -frameDt/.14f));
+            fov = Mix(67,sight,Ease(focus));
+            float over = cloud;
             float gold = Sat(1 - Abs(light - .54f) * 2.18f);
             int top = Blend(Blend(0x04061a, 0x4784ac, light), 0x7b8989, over * (.05f + .95f * light));
             int horizon = Blend(Blend(Blend(0x111831, 0xf4eac9, light), 0xffb067, gold), 0x9da5a3, over * (.05f + .95f * light));
             sky = RGB(top);
             haze = RGB(horizon);
             star = Safe(V(.397f, .194f + .44f * (menu ? 0 : Abs(Sin(clock * .0087f))), .9f));
-            fog = (quest ? 91 : 157) * (.53f + .47f * light) * (run.Weather == Sky.Mist ? .41f : run.Wet ? .69f : 1);
-            fog=Mix(fog,19,depth);
-            haze=Vector3.Lerp(haze,V(.009f,.013f,.021f),depth);
+            fog = (quest ? 91 : 157) * (.53f + .47f * light) * (1-Max(.59f*mist,.31f*precipitation));
             fire = V(0, -1000, 0);
             lantern = fire;
             firePower = 0;
@@ -174,7 +204,7 @@ namespace Ridge
             worldComplete?.Invoke();
             if (title)
                 return;
-            if (state.Wet || state.Weather == Sky.Snow)
+            if (precipitation>0)
                 Rain();
             if (!h.Alive)
                 return;
@@ -328,17 +358,21 @@ namespace Ridge
         static int Sleeve(Hunter h) => h.bag[I.Coat] > 0 ? 0x92613a : h.id % 2 == 0 ? Art.Pine : Art.Rust;
         void Rain()
         {
-            bool snow = state.Weather == Sky.Snow;
-            for (int j = 0; j < (mobile ? 46 : 142); j++)
+            bool snow = snowing;
+            for (int j = 0; j < (int)((mobile ? 46 : 142)*precipitation); j++)
             {
                 var p = eye + V((Rand(j, 8, 45) - .5f) * 16, 4.9f - (Rand(j, 12, 5) * 10 + time * (snow ? 1.72f : 14)) % 10, (Rand(11, j, 5) - .5f) * 16);
                 if (xr && Vector3.Dot(p-eye,dir) < -.71f) continue;
+                if (Sheltered(p)) continue;
                 if (state.Weather==Sky.Hail)
                     Blob(p,0xade0ff,.043f,.045f,.043f);
                 else if (snow)
                     Blob(p, 0xeae7df, .021f, .025f, .021f);
                 else
-                    Rod(p, p + (state.Weather==Sky.Hurricane ? Up*.36f-Dir(state.wind)*.56f : V(.063f,.41f,.041f)), .008f, 0x9caeb4);
+                {
+                    var tip = p + (state.Weather==Sky.Hurricane ? Up*.36f-Dir(state.wind)*.56f : V(.063f,.41f,.041f));
+                    if (!Sheltered(tip)) Rod(p,tip,.008f,0x9caeb4);
+                }
             }
         }
         void Rod(Vector3 a, Vector3 b, float radius, int color)

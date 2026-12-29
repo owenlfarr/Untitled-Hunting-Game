@@ -7,6 +7,7 @@ namespace Ridge
 {
     public class Shard
     {
+        internal Shard Copy() => (Shard)MemberwiseClone();
         public Vector3 p, velocity;
         public bool ice;
         public float life = 3;

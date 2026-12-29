@@ -15,7 +15,7 @@ namespace Ridge
                 page = Page.Title;
                 return;
             }
-            Panel(Almanac.Names[Almanac.Region(Self.p)] + "   /   North up");
+            Panel(Almanac.Names[Almanac.Region(Self.p,S.seed)] + "   /   North up");
             if (Button(regionalMap ? "LOCAL MAP" : "REGIONS",761,80,166,42,regionalMap,20))
                 regionalMap = !regionalMap;
             var origin = regionalMap ? Vector3.Zero : Self.p;
@@ -34,8 +34,8 @@ namespace Ridge
                     int level = (int)(elev * .22f);
                     bool contour = Level(x + 5, z) != level || Level(x, z + 5) != level;
                     int c = elev < .15f ? 0x4c7981 : Abs(w.Road(z) - x) < 2.7f ? 0xbba889 : contour ? 0x85825d : Geo.Blend(0x414d36, 0x94875c, Sat(.1f + elev / 61));
-                    int region = Almanac.Region(V(x,0,z));
-                    bool border = region != Almanac.Region(V(x+8/scale,0,z)) || region != Almanac.Region(V(x,0,z+8/scale));
+                    int region = Almanac.Region(V(x,0,z),S.seed);
+                    bool border = region != Almanac.Region(V(x+8/scale,0,z),S.seed) || region != Almanac.Region(V(x,0,z+8/scale),S.seed);
                     c = border ? Paper : Geo.Blend(c,Almanac.Ink[region],regionalMap ? .54f : .24f);
                     Rect(u + i * 8 - 4, v + j * 8 - 4, 8, 8, c);
                 }
@@ -45,13 +45,13 @@ namespace Ridge
                 Rect(u + j * 72, v - 228, 1, 456, Paper, 43);
             if (regionalMap)
             {
-                int local = Almanac.Region(Self.p);
+                int local = Almanac.Region(Self.p,S.seed);
                 for (int i=0;i<5;i++)
                 {
-                    var pt = i==0 ? Vector3.Zero : Dir((i-1)*PI/2) * (i%2==1 ? 411 : 517);
+                    var pt = Almanac.Anchor(i,S.seed);
                     if (Button(Almanac.Names[i],X(pt)-83,Y(pt)-29,166,34,i==local,18))
                     {
-                        leaf = i*3;
+                        leaf = Almanac.First(i);
                         Open(Page.Guide);
                     }
                 }
@@ -61,9 +61,9 @@ namespace Ridge
                 Text("YOUR REGION",855,182,19,Amber);
                 Text(Almanac.Names[local],855,211,21,Almanac.Ink[local]);
                 Text("NIGHT VISITORS",855,279,18,Amber);
-                for(int n=0;n<3;n++)
+                for(int n=0;n<Almanac.Count(local);n++)
                 {
-                    var entry=Almanac.Book[local*3+n];
+                    var entry=Almanac.Book[Almanac.First(local)+n];
                     Text(entry.Name,855,311+n*43,20);
                     Text("Night "+entry.night+"+",855,331+n*43,16,Ghost);
                 }
@@ -123,8 +123,8 @@ namespace Ridge
             Text("FIELD KEY", 859, 181, 21, Amber);
             Text("+  Landmark\n\nC  Campsite\n\nT  Lookout\n\n?  Cave\n\nF  Your fire\n\no  Teammate\n\n!  Downed", 859, 207, 16);
             Text("E " + (int)origin.X + " / N " + (int)origin.Z, 859, 538, 18, Sea);
-            int area = Almanac.Region(origin);
-            for(int n=0;n<3;n++) Text(Almanac.Book[area*3+n].Name,859,562+21*n,16,Almanac.Ink[area]);
+            int area = Almanac.Region(origin,S.seed);
+            for(int n=0;n<Almanac.Count(area);n++) Text(Almanac.Book[Almanac.First(area)+n].Name,859,562+21*n,16,Almanac.Ink[area]);
             Rect(244, 595, 77, 3, Paper);
             Text("50 m", 327, 584, 19);
         }
