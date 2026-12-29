@@ -20,13 +20,17 @@ jobs:
         with:
           node-version: '24'
       - name: Install lobby dependencies
-        run: npm ci --prefix Lobby --ignore-scripts --no-fund
+        run: npm ci --prefix Lobby --ignore-scripts --no-fund --os=darwin --cpu=x64
       - name: Run gameplay and lobby checks
         run: dotnet run --project Desktop -c Release -- --test
       - name: Publish macOS x64 client
         run: |
           dotnet publish Desktop/HushRidge.csproj -c Release -r osx-x64 --self-contained true -p:PublishSingleFile=false -p:DebugType=None -o dist
-          node Lobby/package.cjs dist
+          mkdir -p dist/Lobby/node_modules
+          cp Lobby/lobby.cjs Lobby/rendezvous.cjs Lobby/relay.json Lobby/package.json Lobby/package-lock.json Lobby/Node-LICENSE.txt dist/Lobby/
+          cp "$(command -v node)" dist/Lobby/node
+          cp -R Lobby/node_modules/. dist/Lobby/node_modules/
+          chmod +x dist/Lobby/node
           cp -r Licenses dist/
           cp Desktop/Start-here.txt dist/START_HERE.txt
           chmod +x dist/HushRidge
