@@ -66,7 +66,7 @@ namespace Ridge
             public River(int strip,int salt,int span)
             {
                 float phase=Turn*Rand(strip,0,salt), bend=Turn*Rand(strip,1,salt);
-                float size=span>800 ? 1.53f : 1;
+                float size=span>800 ? 1.06f : 1;
                 float width=4+Rand(strip,2,salt)*5;
                 for(int i=0;i<line.Length;i++)
                 {
@@ -140,7 +140,7 @@ namespace Ridge
                     Protect(p.X,p.Z+12,27,20);
                     Protect(p.X,p.Z+57,39,22);
                 }
-                else Protect(p.X,p.Z,spot.kind==Node.Stash ? 2 : 9,Clip(p.Y*.8f,8,64));
+                else Protect(p.X,p.Z,spot.kind==Node.Stash ? 2 : 9,Clip(p.Y*.8f,24,64));
             }
             // Only old worlds need these fixed pads. Building in an updated
             // world never moves the river or changes terrain under a client.
@@ -168,7 +168,7 @@ namespace Ridge
                     float inside=pad.radius+pad.fade-Sqrt(u*u+v*v);
                     d=Max(d,inside);
                     if(inside<=0) continue;
-                    preserve=Max(preserve,Ease(Sat(inside/pad.fade)));
+                    preserve=Max(preserve,Sat(inside/pad.fade));
                 }
             return d;
         }
@@ -252,7 +252,9 @@ namespace Ridge
         {
             float edge = OriginalShore(x, z);
             if (edge <= 0)
-                return Max(-1.6f, edge * .23f);
+                // At a confluence the deeper channel continues through the
+                // original bank instead of rising to zero in one terrain cell.
+                return Max(-1.6f, Min(edge,NewShore(x,z,out _)) * .23f);
             // A broad alluvial bench separates the creek from the foothills.
             float meadow = 1.6f + Noise(x / 72, z / 72, 52) * 3.4f + Noise(x / 17, z / 17, 38) * .45f;
             float hills = Noise(x / 104, z / 104, 6) * 12 * Ease(Sat((Noise(x / 192, z / 192, 41) - .29f) * 3.2f));
@@ -267,10 +269,10 @@ namespace Ridge
             float bank=NewShore(x,z,out float preserve);
             if(bank>=96 || preserve>=1) return natural;
             if(bank<=0) return Max(-1.6f,bank*.23f);
-            // Keep the first twenty metres walkable, then ease into the hills.
-            float rise=Max(0,bank-20);
-            float cut=bank*.185f+.014f*rise*rise;
-            return Mix(Min(natural,cut),natural,preserve);
+            // Grade shallow banks first, then blend uphill beyond the flats.
+            float rise=Max(0,bank-32);
+            float cut=bank*.18f+.020f*rise*rise;
+            return Min(natural,Max(cut,natural*preserve));
         }
         public Vector3 Point(float x, float z) => V(x, Y(x, z), z);
         public Vector3 Ground(Vector3 p) => Point(p.X, p.Z);

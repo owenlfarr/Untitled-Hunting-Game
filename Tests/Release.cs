@@ -36,10 +36,15 @@ namespace Ridge
             }
             Expect(w.Sites.All(a => a.kind != Node.Stash || a.pos.Y > .1f), "all supply stashes clear the waterline");
             float steep = 0;
+            Vector3 steepest=default;
             for (int z = -900; z < 900; z += 7)
                 for (int j = 3; j <= 30; j++)
-                    steep = Max(steep, Abs(w.Y(w.Creek(z) + j, z) - w.Y(w.Creek(z) + j + 1, z)));
-            Expect(steep < .33f, "shallow river approaches");
+                {
+                    float x=w.Creek(z)+j;
+                    float slope=Abs(w.Y(x,z)-w.Y(x+1,z));
+                    if(slope>steep) { steep=slope; steepest=w.Point(x,z); }
+                }
+            Expect(steep < .33f, "shallow river approaches, max rise "+steep+" at "+steepest);
             int rx = 0, rz = 0;
             for (int x = 300; x < 520 && rx == 0; x += 3)
                 for (int z = 201; z < 591; z += 3)
