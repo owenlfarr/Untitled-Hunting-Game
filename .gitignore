@@ -10,6 +10,8 @@
 *.csproj.user
 /Desktop/bin/
 /Desktop/obj/
+/Tests/Interop/bin/
+/Tests/Interop/obj/
 *.apk
 *.aab
 .DS_Store

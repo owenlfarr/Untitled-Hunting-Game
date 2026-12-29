@@ -385,6 +385,7 @@ namespace Ridge
                         g.Tube(Pt(l, i), Pt(r, i), .048f, .048f, Iron);
                     }
                 }
+                // The summit extension is drawn only at the southwest relay.
                 g.Tube(V(0, 26, 1), V(0, 31, 1), .07f, .035f, Iron);
                 g.Ball(V(0, 31, 1), .19f, .25f, .19f, 0xff4212);
                 for (int n = 0; n < 2; n++)

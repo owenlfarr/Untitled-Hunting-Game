@@ -255,8 +255,8 @@ namespace Ridge
             if (zoom && !vr && h.held == I.Rifle)
                 Scope();
             if (h.held == I.Glass && (zoom || vr && h.aiming)) BinocularMask();
-            float seconds = (S.Night ? Run.Dawn : 360) - S.clock;
-            string phase = S.Night ? "NIGHT " : "DAY ";
+            float seconds = (S.Night ? S.NightEnd : 360) - S.clock;
+            string phase = S.BloodMoon ? "RED " : S.Night ? "NIGHT " : "DAY ";
             var sky = S.Weather.ToString().ToUpperInvariant();
             if (h.Alive && (h.water <= 0 || h.food <= 0 || h.warm < 12))
                 Text(h.water <= 0 ? "DEHYDRATION" : h.food <= 0 ? "STARVATION" : "HYPOTHERMIA", 640, 452, 21, Red, 255, true);

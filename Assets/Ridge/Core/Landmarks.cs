@@ -12,6 +12,83 @@ namespace Ridge
             void Post(float x, float z, float height) => g.Tube(P(x, -.65f, z), P(x, height, z), .13f, .11f, Bark);
             switch (k)
             {
+                case Node.Waterworks:
+                    for(int side=-1;side<=1;side+=2)
+                    {
+                        Post(side*1.04f,.26f,6);
+                        Post(side*1.04f,1.74f,6);
+                        g.Tube(P(-1,0,1+side*.74f),P(1,5,1+side*.74f),.079f,.079f,Iron);
+                    }
+                    g.Tube(P(0,5),P(0,8),1.62f,1.62f,0x647d76,14);
+                    g.Tube(P(0,8),P(0,8.92f),1.78f,.06f,Rust,14);
+                    for(int i=0;i<4;i++)g.Tube(P(0,5+i*.86f),P(0,5.12f+i*.86f),1.68f,1.68f,Iron,14);
+                    g.Tube(P(0,5),P(0,.59f),.16f,.16f,Iron);
+                    g.Tube(P(0,.59f),P(0,.59f,-.31f),.16f,.16f,Iron);
+                    break;
+                case Node.Wreck:
+                    g.Box(P(0,.65f),3.74f,.76f,1.79f,Rust);
+                    g.Box(P(-.35f,1.34f),1.79f,.75f,1.67f,0x283e43);
+                    g.Box(P(-.35f,1.74f),1.97f,.16f,1.83f,0xa65329);
+                    for(int j=-1;j<=1;j+=2)
+                    {
+                        g.Box(P(j*.77f-.35f,1.36f),.11f,.77f,1.77f,Rust);
+                        g.Tube(P(j*1.24f,.38f,-.02f),P(j*1.24f,.38f,2.02f),.41f,.41f,Ink,10);
+                        g.Ball(P(1.91f,.76f,1+j*.57f),.125f,.155f,.18f,Bone);
+                    }
+                    break;
+                case Node.Circle:
+                    for(int j=0;j<11;j++)
+                    {
+                        var basePt=Dir((j+1)*Turn/12+PI)*2.99f;
+                        var tip=basePt*.85f+Up*(1.52f+Sin(j*1.47f)*.78f);
+                        g.Tube(basePt-Up*.49f,tip,.58f,.25f,0x575957,5);
+                        g.Ball(tip,.23f,.086f,.21f,0x8c3427);
+                    }
+                    g.Tube(P(0,-.42f),P(0,.75f),.84f,.7f,0x37333c,6);
+                    g.Ball(P(0,.86f),.24f,.19f,.22f,Bone);
+                    break;
+                case Node.Dispatch:
+                    g.Box(P(0,.78f),3.22f,1.82f,1.51f,0x394839);
+                    for(int i=-3;i<=3;i++)g.Box(P(i*.42f,1.23f,.22f),.32f,.28f,.16f,i==-1 ? Rust : Ink);
+                    Post(1.28f,1.72f,5.85f);
+                    g.Tube(P(1.28f,4.8f),P(1.28f,5.49f,.08f),.18f,1.37f,Cloth,12);
+                    g.Tube(P(1.28f,5.1f),P(1.28f,6,-.59f),.056f,.084f,Iron);
+                    break;
+                case Node.SearchCamp:
+                    Post(-1.28f,1,2.41f); Post(1.28f,1,2.41f);
+                    g.Box(P(0,1.56f),2.84f,1.59f,.26f,Bark);
+                    for(int i=0;i<8;i++)
+                    {
+                        var pin=P(-.95f+.64f*(i%4),1.23f+i/4*.72f,.85f);
+                        g.Box(pin,.53f,.61f,.066f,Cloth);
+                        g.Box(pin+V(0,.08f,-.04f),.31f,.27f,.032f,Ink);
+                        g.Box(pin+V(0,-.18f,-.04f),.42f,.058f,.035f,Rust);
+                    }
+                    break;
+                case Node.Logging:
+                    for (int i=0;i<4;i++) for(int j=0;j<4-i;j++)
+                    {
+                        var log=P(0,.24f+i*.43f,.27f+j*.5f+i*.25f);
+                        g.Tube(log-Vector3.UnitX*2.76f,log+Vector3.UnitX*2.76f,.253f,.252f,Bark,9);
+                        g.Tube(log+Vector3.UnitX*2.76f,log+Vector3.UnitX*2.78f,.208f,.21f,Honey,9);
+                    }
+                    break;
+                case Node.Orchard:
+                    for(int side=-1;side<=1;side+=2)
+                    {
+                        Post(side*1.15f,1,2.65f);
+                        g.Ball(P(side*1.15f,2.48f),1.38f,1.13f,1.44f,0x5e7129,8);
+                        for(int j=0;j<11;j++) g.Ball(P(side*1.15f,2.36f+.21f*Sin(j*3.9f))+Dir(j*2.4f)*1.28f,.13f,.14f,.13f,0xd24624);
+                    }
+                    g.Box(P(0,.36f),1,.71f,.93f,Honey);
+                    break;
+                case Node.SurveyPost:
+                    for(int j=0;j<3;j++)g.Tube(P(0,1.47f),P(0,-.3f)+Dir(j*Turn/3)*1.28f,.062f,.049f,Honey);
+                    g.Box(P(0,1.71f),.42f,.46f,.5f,0xd19829);
+                    g.Tube(P(0,1.73f,.3f),P(0,1.73f,1.43f),.14f,.094f,Iron);
+                    Post(-1.47f,1.72f,3.26f);
+                    g.Box(P(-1,2.89f,1.72f),1,.44f,.04f,0xef7119);
+                    break;
                 case Node.Mill:
                     for (int j = -1; j <= 1; j += 2)
                     {

@@ -27,7 +27,7 @@ SubShader {
         return o;
     }
 float3 uEye,uMist,uSky,uSun,uBeam,uOrigin,uLantern;
-float4 uParams,uFire,uCave;
+float4 uParams,uFire,uCave,uLunar;
 float uMode;
 float4 uComfort;
 float noiseCell(float3 p) {
@@ -68,11 +68,13 @@ float3 shade(float3 w,float3 N,float3 base,float3 localPos){
         float sparks=step(.9992,noiseCell(floor(v*155.)));
         bg+=night*smoothstep(.025,.24,v.y)*(stars*float3(.78,.86,1.)+sparks*float3(1.,.82,.61))*(.75+.25*sin(t*1.93+cell.z));
         float3 sun=lerp(float3(.78,.89,1.),float3(1.,.91,.66),smoothstep(.0,.43,f));
+        sun=lerp(sun,float3(1.,.105,.036),uLunar.x);
         bg+=sun*(.16*exp(-disc*5.)+.33*exp(-disc*17.));
-        float moon=1.-smoothstep(.054,.058,disc);
+        float moon=1.-smoothstep(.054,.058,disc/(1.+1.96*uLunar.x));
         float maria=noiseCell(floor(v*139.))*.14+noiseCell(floor(v*62.))*.16;
         bg=lerp(bg,sun*(1.2-maria*night),moon);
         float3 q=v/max(.13,v.y+.08);
+        q.x+=uLunar.x*(.18*sin(t*.21)-t*.053);
         float c=sin(q.x*3.6+t*.027)+sin(q.z*6.+t*.039+sin(q.x*6.))+sin(q.z*9.7-q.x*4.+t*.042)*.48+.15*grain;
         float veil=(smoothstep(.45,1.51,c)*.55+step(1.43,c)*.26)*smoothstep(.02,.21,v.y);
         float3 cloud=lerp(float3(.045,.058,.098),lerp(float3(1.,.96,.85),float3(1.,.56,.31),sunset),f);
@@ -102,6 +104,7 @@ float3 shade(float3 w,float3 N,float3 base,float3 localPos){
         float3 skyLight=lerp(float3(.042,.061,.104),float3(.56,.63,.68),f);
         float3 beam=lerp(float3(.05,.068,.112),float3(.82,.73,.49),f);
         float3 light=skyLight*(.84+.16*N.y)+beam*(.3+.7*shadeTree)*diffuse;
+        light*=lerp(float3(1.,1.,1.),float3(.95,.51,.48),uLunar.x);
         light+=sunset*float3(.29,.095,.004)*(.4+diffuse);
         if(uMode==2){
             float rip=sin(w.z*12.+t*1.36+sin(w.x*.73+t*.55))+.13*grainB*broad;

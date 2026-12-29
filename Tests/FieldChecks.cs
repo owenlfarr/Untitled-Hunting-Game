@@ -65,7 +65,7 @@ namespace Ridge
             tracked.action=Act.Use;
             Wait(()=>guest.State.traveller?.change>0 && second.State.traveller?.change>0);
             Expect(host.Me.bag[I.Wood]==0 && t.change>0,"host payment starts transformation for all clients");
-            s.clock = Run.Dawn - .06f;
+            s.clock = s.NightEnd - .06f;
             Wait(() => guest.State.day == 2 && second.State.day == 2);
             Expect(!second.State.Night && !guest.State.Night && s.players.Count == 3, "three-player dawn replication");
         }

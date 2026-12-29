@@ -213,6 +213,12 @@ namespace Ridge
                         if (s.Site)
                         {
                             Put(home(s.kind), s.pos);
+                            if (s.Summit)
+                            {
+                                Put(Get("summit",Art.Summit),s.pos);
+                                if (!state.Gone(Spot.FlightCache)) Put(Get("deltaWing",Art.WingFrame),s.pos+Up*36.31f);
+                                if (Sin(time*3)>0) Blob(s.pos+V(0,40,1.44f),0xff5126,.22f,.23f,.22f,5);
+                            }
                             if (s.kind==Node.Cave && dist<54)
                             {
                                 Draw(Get("passage"+land.seed+"/"+s.id,()=>land.Passage(s)),Matrix4x4.Identity);
@@ -294,6 +300,14 @@ namespace Ridge
             else Put(Get("water", () => { var g = new Geo(); g.Quad(V(-180, 0, -180), V(-180, 0, 180), V(180, 0, 180), V(180, 0, -180), 0x477b7a); return g; }), V(eye.X, 0, eye.Z), 0, 1, 2);
             Put(Get("sky", () => { var g = new Geo(); g.Box(Vector3.Zero, 580, 580, 580, 0xffffff); return g; }), eye, 0, 1, 1);
             Put(Get("ridge", RidgeLine), eye, 0, 1, 3);
+            if (crimson>.08f && !land.Below(eye))
+                for(int ember=0;ember<(mobile ? 22 : 49);ember++)
+                {
+                    float x=(eye.X+2048-ember*11.2f+Sin(time*.46f+ember))%26-13;
+                    float z=(eye.Z+2048-ember*7.62f-time*.26f)%26-13;
+                    float height=(time*.42f+ember*2.3f)%8-3;
+                    Blob(eye+V(-x,height,-z),0xff532d,.017f*crimson,.028f*crimson,.014f*crimson,5);
+                }
             foreach (var b in state.structures)
             {
                 if (D(eye, b.p) > 105)
@@ -358,8 +372,26 @@ namespace Ridge
                     }
                 if (b.kind == B.Fire && b.fuel > 0)
                     Flames(b.p);
-                if (b.level > 0)
-                    Blob(b.p + Up * .4f, Art.Iron, .06f, .4f, .06f);
+                if (b.level>0 && (b.Solid || b.Slab))
+                {
+                    int metal=b.level==4 ? Art.Iron : b.level==3 ? 0x7f7869 : Art.Bark;
+                    var along=Dir(yaw+PI/2)*(.89f*b.Width);
+                    var middle=b.p+Up*(b.Slab ? b.Datum-b.p.Y-.05f : b.Low ? .45f : 1.13f);
+                    for(int side=-1;side<=1;side+=2)
+                    {
+                        var rail=middle+(b.Slab ? Dir(yaw)*(.84f*b.Depth) : Up*(b.Low ? .31f : .79f))*side;
+                        if (!b.Door) Rod(rail-along,rail+along,b.level>=3 ? .15f : .092f,metal);
+                        else Blob(middle+along*side,metal,.109f,b.Low ? .45f : 1.11f,.109f);
+                    }
+                    if (!b.Door && !b.Slab && b.level>=2 && b.kind!=B.Window)
+                        Rod(middle-along-Up*.32f,middle+along+Up*.32f,.113f,metal);
+                }
+                if (b.hp*2<b.MaxHP && b.Solid && !b.Door)
+                    for (int j=-1;j<=1;j+=2)
+                    {
+                        var crack=b.p+Up*.73f+Dir(yaw)*j*.163f;
+                        Rod(crack,crack+Up*.33f+Dir(yaw+PI/2)*.21f,.025f,Art.Ink);
+                    }
             }
             foreach (var d in state.drops)
             {
@@ -472,6 +504,7 @@ namespace Ridge
                     var wing = Get("mothWing",Art.Wing);
                     Draw(wing,TR(V(j*.14f,1.6f,-.07f), (j<0 ? PI : 0) + j*(.47f+.62f*Sin(time*7)),0,j*.14f)*root);
                 }
+            if (a.kind==K.HollowKing) lean=-.84f*a.speed;
             var body = TR(V(0, -.96f, .465f)) * Matrix4x4.CreateRotationX(-lean) * TR(V(0, .96f + breath, -.465f)) * root;
             Draw(r.core, body, fx);
             float headTurn = .074f * Sin(time * .86f + a.id);

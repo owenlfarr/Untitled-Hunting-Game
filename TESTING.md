@@ -2,6 +2,12 @@
 
 Use the same revision on all devices. Run `dotnet run --project Desktop -c Release -- --lobby-test` on LAN. Set HUSH_CHECK_TRANSPORT=relay and run `dotnet run --project Desktop -c Release -- --internet-test` to force WSS. Clear the variable for a direct DHT test. Use `node Tests/quest-lobby.cjs --relay` and repeat with `--both-mobile` for two mobile worker processes. These tests use isolated discovery groups. They exercise the actual relay and do not test headset hardware. Repeat public join, private code, leave, rejoin and day change on separate headset and Windows networks. Check the remote hand poses and verify the same character inventory after resume.
 
+## 4.1.1 build 11 results
+
+The published Windows executable passed 443 gameplay checks and 58 review frames. The night 10 sample with seven creatures recorded 0.062 ms per tick and 0.542 ms per CPU scene submission, with 476 calls. It does not measure Quest frame time. The local manifest suite passed 10 tests. The actual APK passed apksigner, zipalign, the correct signing certificate check, SDK 34, landscape launcher, explicit auto installation, Quest 2/Pro/3/3S, ARM64 libraries and isolated service checks.
+
+For the mixed harness set HUSH_PC_LOBBY to the packaged Windows Lobby directory, HUSH_QUEST_NODE to a compatible desktop Node executable, HUSH_QUEST_BUNDLE to the directory extracted from assets/ridge-worker.zip and RIDGE_LIBDIR to the directory with matching host-platform native modules named libudxridge.so and libsodiumridge.so. Run `dotnet run --project Tests/Interop -c Release -- auto`, then repeat with `relay`. This builds the Android C# path and the Windows game side by side. It substitutes a local process for the Android Java service, feeds simulated controller poses and uses the real worker scripts. Check both private and public modes separately using two mobile workers. Do not infer hardware support or store approval from these checks.
+
 # Verification
 
 ## Version 4.1
@@ -18,7 +24,7 @@ Before release, test the Windows package and the APK together on separate device
 
 The extracted Windows x64 package passed 279 checks. The new scenarios cover older inventory saves, map pins, VR pose and clothing replication, smelting, food, all five new attack patterns and weather damage. The separate lobby suites exercise a host and two clients via LAN and the live HyperDHT network using a random test group. They check public join, night arrival, daybreak, reserved seats, reconnect, private resume, wrong-code rejection and host shutdown. The game instances run on one Windows PC. The networking checks use real TCP connections on one Windows machine. They cover a host with two guests crossing dusk and dawn, a night arrival, guest movement beneath a raised deck, a four-person party, a rejected extra guest, ownership, reconnect, synthetic voice and pose data, revival and a wipe.
 
-The fixed-step test runs a 780-second cycle with replenished supplies and health. The night 10 profile times simulation and CPU render submission with a dummy draw callback. Neither measures player difficulty or GPU frame rate. The Windows --review run rendered 49 staged frames including a moving camera, new tools, the cave and night encounters. The exact reported texture issue needs confirmation on the affected PC.
+The fixed-step test runs a variable-length cycle with replenished supplies and health. The night 10 profile times simulation and CPU render submission with a dummy draw callback. Neither measures player difficulty or GPU frame rate. The Windows --review run rendered 49 staged frames including a moving camera, new tools, the cave and night encounters. The exact reported texture issue needs confirmation on the affected PC.
 
 Unity 6000.0.32f1 compiled the Android ARM64 IL2CPP player in a project copy. The mobile worker test runs the JavaScript entry point on desktop, exchanges data with a desktop lobby, and opens a second room on the same worker. A real Quest is still needed to test the Android native loader, OpenXR tracking, comfort, network discovery and voice. Test Windows as both host and guest, a late join at night, and a reconnect after saving a party in a cave.
 

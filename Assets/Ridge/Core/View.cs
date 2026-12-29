@@ -117,13 +117,13 @@ namespace Ridge
         }
         public Action worldComplete;
         public bool leftHand, blur; Matrix4x4 lastPose; I prior;
-        public float squeeze, auxSqueeze;
+        public float squeeze, auxSqueeze, crimson;
         public Matrix4x4? supportPose;
         Geo Glove(bool left, float t, int bits = 0)
         {
-            int phase = (int)Round(Sat(t) * 4);
+            int phase = (int)Round(Sat(t) * 8);
             bits &= 15;
-            return Get("glove" + phase + left + bits, () => Art.Hand(left, phase / 4f, bits == 0 ? -1 : (bits & 3) / 3f, (bits & 4) != 0));
+            return Get("glove" + phase + left + bits, () => Art.Hand(left, phase / 8f, bits == 0 ? -1 : (bits & 3) / 3f, (bits & 4) != 0));
         }
         public void Begin(Run run, Wilderness map, Hunter h, float now, bool menu, bool quest, bool zoom)
         {
@@ -160,6 +160,14 @@ namespace Ridge
             haze = RGB(horizon);
             star = Safe(V(.397f, .194f + .44f * (menu ? 0 : Abs(Sin(clock * .0087f))), .9f));
             fog = (quest ? 91 : 157) * (.53f + .47f * light) * (1-Max(.59f*mist,.31f*precipitation));
+            crimson = !menu && run.BloodMoon ? Ease(Sat(Min(clock-360,run.NightEnd-clock)/18)) : 0;
+            if (crimson>0)
+            {
+                fog=Mix(fog,Min(fog,39),crimson);
+                sky=Vector3.Lerp(sky,RGB(0x100411),crimson);
+                haze=Vector3.Lerp(haze,RGB(0x310f17)+RGB(0xed281b)*Max(0,run.lightning)*2,crimson);
+                light*=1-.46f*crimson;
+            }
             fire = V(0, -1000, 0);
             lantern = fire;
             firePower = 0;
@@ -260,6 +268,13 @@ namespace Ridge
                 if (gun)
                     mat = TR(V(0, 0, -recoil * .021f), 0, -recoil * .036f) * mat;
                 Body(h, true);
+                if (h.strike != Vector3.Zero && h.actionTime > .19f && (Catalog.Axe(h.held) || h.held == I.Pickaxe))
+                {
+                    float age = .43f - h.actionTime;
+                    for (int n=0; n<7; n++)
+                        Blob(h.strike + (Dir(n*2.4f)*1.75f + Up*(.55f+.39f*n))*age - Up*(8*age*age),
+                            h.held==I.Pickaxe ? Art.Iron : Art.Honey, .013f,.026f,.011f);
+                }
                 if (pack)
                     Draw(Get("pack", Art.Pack), TR(h.p + h.off, h.yaw, .13f));
             }
@@ -267,7 +282,12 @@ namespace Ridge
                 return;
             if (!h.vr && zoom)
                 mat = TR(V(0, -.123f, .41f - recoil * .052f), 0, -recoil * .1f) * head;
-            bool free = h.climbing || h.held == I.None || h.vr && pack;
+            if (h.held==I.Glider && !h.climbing && !pack)
+            {
+                Wing(h);
+                if (!h.vr) return;
+            }
+            bool free = h.held==I.Glider || h.climbing || h.held == I.None || h.vr && pack;
             if (!free)
             {
                 Draw(tool(h.held), mat);
@@ -290,10 +310,10 @@ namespace Ridge
                 lastPose = mat;
             }
             var gripLocal = gun ? V(.015f, -.037f, -.012f) : bow ? V(-.014f, -.041f, 0) : h.held == I.Glass ? V(.079f, -.01f, 0) : V(.012f, -.01f, 0);
-            float side = dominantLeft ? -1 : 1;
-            var grip = TR(gripLocal, 0, h.vr ? 0 : gun ? .125f : spear ? 0 : -.45f, side * (gun ? .69f : 1.28f)) * mat;
+            float side = dominantLeft ? -1 : 1; // Local palm normal is -Y. Roll it towards the opposite hand.
+            var grip = TR(gripLocal, 0, h.vr ? 0 : gun ? .125f : spear ? 0 : -.45f, side * (h.vr ? -1.38f : gun ? .69f : 1.28f)) * mat;
             if (!free || h.vr)
-                Draw(Glove(dominantLeft, h.vr ? .35f + .65f * squeeze : 1, h.vr ? h.fingers & 15 : 0), grip);
+                Draw(Glove(dominantLeft, h.vr ? free ? squeeze : Max(gun ? .61f : .72f, squeeze) : 1, h.vr ? h.fingers & 15 : 0), grip);
             var nock = Vector3.Transform(V(.021f, .022f, -.278f - (h.vr ? .374f : .254f) * drawStrength), mat);
             var aux = TR(gun ? V(-.017f, -.017f + load * .08f, .347f - load * .24f) : spear ? V(-.012f, -.026f, .32f) : V(-.07f, -.01f, 0), 0, 0, -1.68f) * mat;
             if (bow)
@@ -301,7 +321,7 @@ namespace Ridge
             if (h.vr)
             {
                 aux = supportPose ?? TR(h.p + h.off, h.yaw, -h.pitch);
-                aux = TR(Vector3.Zero, 0, 0, -side * 1.28f) * aux;
+                aux = TR(Vector3.Zero, 0, 0, side * 1.38f) * aux;
                 aux.Translation = h.p + h.off;
                 if (drawStrength > .01f)
                     nock = aux.Translation;
@@ -384,10 +404,33 @@ namespace Ridge
             Draw(Get("rod" + color, () => { var g = new Geo(); g.Tube(Vector3.Zero, Vector3.UnitZ, 1, .87f, color, 7); return g; }),
                 Matrix4x4.CreateScale(radius, radius, len) * TR(a, Angle(d), -Asin(Clip(d.Y / len, -1, 1))));
         }
+        void Wing(Hunter h)
+        {
+            float course=h.flying ? h.glideYaw : h.yaw;
+            var axis=Dir(course+PI/2);
+            var center=h.Eye+Dir(course)*.49f-Up*.34f;
+            var a=h.vr ? h.p+h.hand : center+axis*.31f;
+            var b=h.vr ? h.p+h.off : center-axis*.31f;
+            var top=h.Eye+Up*.64f;
+            Draw(Get("deltaWing",Art.WingFrame),TR(top,course,.03f*Sin(time*4),h.flying ? -.4f*h.bank : 0));
+            Rod(a,b,.027f,Art.Iron);
+            Rod(a,top,.02f,Art.Iron);
+            Rod(b,top,.02f,Art.Iron);
+            if (!h.vr)
+            {
+                Draw(Glove(false,1),TR(a,course,0,-1.31f));
+                Draw(Glove(true,1),TR(b,course,0,1.31f));
+                Rod(a,h.Eye+axis*.27f-Up*.39f,.063f,Sleeve(h));
+                Rod(b,h.Eye-axis*.27f-Up*.39f,.063f,Sleeve(h));
+            }
+        }
         void Body(Hunter m, bool self = false)
         {
+            if (!self && m.held==I.Glider && !m.climbing) Wing(m);
             int jacket = Sleeve(m);
             var origin = m.p + (m.vr ? V(m.eye.X, 0, m.eye.Z) : Vector3.Zero);
+            if (self && m.vr)
+                origin -= Dir(m.yaw) * Mix(.145f, .268f, Ease(Sat((1.59f-m.eye.Y)/.5f)));
             var frame = TR(origin, m.yaw, m.Alive ? 0 : 1.38f);
             Vector3 At(float x, float y, float z) => Vector3.Transform(V(x, y, z), frame);
             float tall = m.vr ? Clip(m.eye.Y, 1.06f, 2.04f) : 1.66f - m.lift;
@@ -459,10 +502,10 @@ namespace Ridge
                     {
                         bool primary = (j == 1) ^ m.left;
                         int bits = primary ? m.fingers : m.support;
-                        Draw(Glove(j < 0, ((bits >> 4) & 7) / 4f, bits & 15), TR(hand,primary ? m.aimYaw : m.yaw, primary ? -m.aimPitch : 0));
+                        Draw(Glove(j < 0, ((bits >> 4) & 7) / 4f, bits & 15), TR(Vector3.Zero,0,0,-j*1.38f) * TR(hand,primary ? m.aimYaw : m.yaw, primary ? -m.aimPitch : 0));
                     }
                     else Blob(hand, Art.Bark, .061f, .068f, .064f);
-                    if ((j == 1) ^ m.left)
+                    if (m.held!=I.Glider && ((j == 1) ^ m.left))
                     {
                         var pose = TR(hand, m.vr ? m.aimYaw : m.yaw, m.vr ? -m.aimPitch : -m.pitch);
                         Draw(tool(m.held), pose);

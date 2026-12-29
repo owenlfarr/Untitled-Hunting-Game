@@ -40,7 +40,7 @@ namespace Ridge
             if ((s.spawn -= dt) <= 0)
             {
                 s.spawn = 29 + R()*17;
-                s.animals.RemoveAll(a => !s.players.Any(m => m.online && D(m.p, a.p) < 115));
+                s.animals.RemoveAll(a => a.kind!=K.HollowKing && !s.players.Any(m => m.online && D(m.p, a.p) < 115));
                 foreach (var m in s.players)
                     if (m.Alive && m.online)
                     {
@@ -57,7 +57,7 @@ namespace Ridge
             }
             if (s.Night && (s.omen -= dt) <= 0)
             {
-                s.omen = 12 + R() * 21;
+                s.omen = s.BloodMoon ? 5 + R()*9 : 12 + R() * 21;
                 var listener = s.players.Find(a => a.online && a.Alive);
                 if (listener != null)
                 {
@@ -99,9 +99,10 @@ namespace Ridge
             }
             int cap = Math.Min(7,1+(s.day-1)/3+(party.Length-1)/2);
             s.nextEvent = (74 + R() * 33) * Max(.38f, 1 - 1.6f * level);
+            if (s.BloodMoon) { cap=System.Math.Min(13,cap*2+1); s.nextEvent*=.43f; }
             int region = Almanac.Region(h.p,s.seed);
-            if (s.animals.Count(a => a.Monster) >= cap || s.animals.Count(a => a.Monster && D(a.p,h.p)<100) >= 3 ||
-                s.animals.Any(a => a.Monster && a.territory == region+1 && D(a.p,h.p)<45 && a.age<42))
+            if (s.animals.Count(a => a.Monster) >= cap || s.animals.Count(a => a.Monster && D(a.p,h.p)<100) >= (s.BloodMoon ? 7 : 3) ||
+                s.animals.Any(a => a.Monster && a.territory == region+1 && D(a.p,h.p)<45 && a.age<(s.BloodMoon ? 9 : 42)))
                 return;
             float r = R();
             if (s.day < Almanac.Book[Almanac.First(region)].night) return;
@@ -242,7 +243,7 @@ namespace Ridge
                 if (a.charging)
                 {
                     goal = face;
-                    if (!wasCharging)
+                    if (!wasCharging && !s.BloodMoon)
                         s.Sound(pack ? Sfx.howl : Sfx.roar, a.p);
                     if (pack && d > 4)
                         goal += (a.id % 2 == 0 ? 1 : -1) * .44f;
@@ -256,7 +257,7 @@ namespace Ridge
                         {
                             a.leap = .64f;
                             a.recovery = 4;
-                            s.Sound(Sfx.grunt,a.p);
+                            if (!s.BloodMoon) s.Sound(Sfx.grunt,a.p);
                         }
                         velocity = a.leap > 0 ? 10.6f : 6.3f;
                     }
@@ -275,7 +276,7 @@ namespace Ridge
                         a.speed = R() < .41f ? 0 : .85f;
                         if (land.Shore(a.p.X, a.p.Z) < 12 && R() < .44f)
                             a.yaw = Angle(V(land.Creek(a.p.Z) - a.p.X, 0, 0));
-                        if (R() < .18f)
+                        if (R() < .18f && !s.BloodMoon)
                             s.Sound(a.kind == K.Coyote ? Sfx.howl : Sfx.chirp, a.p);
                     }
                     goal = a.yaw;
@@ -288,13 +289,16 @@ namespace Ridge
                 goal = face;
                 bool rage = a.age > a.urge + Max(2, 16 - s.day) || a.alert > 0 || d < 4;
                 float pace = Min(5.62f, 3.56f + s.day * .065f);
-                if (a.think <= 0)
+                if (a.think <= 0 && a.kind!=K.HollowKing)
                 {
                     a.think = 8 + R() * 16;
                     s.Sound(a.kind == K.Mothman ? Sfx.wings : a.kind == K.Silbon ? Sfx.call : a.kind == K.Wendigo ? Sfx.mimic : a.kind == K.Wechuge ? Sfx.fracture : a.kind == K.Whistler ? Sfx.whistle : a.kind == K.Mimic ? Sfx.mimic : a.kind == K.Burrower ? Sfx.twig : Sfx.breath, a.p);
                 }
                 switch (a.kind)
                 {
+                    case K.HollowKing:
+                        KingHunt(a,target,d,dt,ref goal,ref velocity,ref rage);
+                        break;
                     case K.Raker: case K.Bellwether: case K.Widow: case K.Warden: case K.Tempest:
                         NewThreat(a,target,d,dt,ref goal,ref velocity,ref rage);
                         break;
@@ -435,6 +439,7 @@ namespace Ridge
                         velocity = !rage ? 0 : a.age % 8 < 2.5f ? 8.6f : 3.8f;
                         break;
                 }
+                if (s.BloodMoon && a.kind!=K.HollowKing && velocity>0) velocity*=1.16f;
                 a.charging = a.kind == K.Hollow || a.kind == K.Mothman ? rage : rage || a.kind != K.Watcher && d < 2.3f;
                 if (a.age > 110 && s.day < 4 && a.alert <= 0 && !(a.kind == K.Hollow && a.raise == 0))
                 {
@@ -459,7 +464,7 @@ namespace Ridge
                 a.cool = 2.2f;
                 target.damageYaw = Angle(a.p - target.p);
                 s.Sound(Sfx.impact, target.Eye);
-                float damage = a.kind == K.Wechuge ? 48 : a.kind == K.Wendigo ? 39 :
+                float damage = a.kind == K.HollowKing ? 54 : a.kind == K.Wechuge ? 48 : a.kind == K.Wendigo ? 39 :
                     a.Monster ? 26 + Min(12,s.day * .6f) : a.kind == K.BrownBear ? 34 : a.kind == K.Moose ? 29 :
                     a.kind == K.MountainLion ? (a.leap > 0 ? 34 : 21) : a.kind == K.BlackBear ? 19 : 13;
                 if (a.Monster) damage = damage*1.15f + Min(18,s.day*1.4f) + (a.kind==K.Warden?12:0);
@@ -497,7 +502,7 @@ namespace Ridge
                 }
                 if (b.Blocks(seek+Up*a.Lift, .29f) && a.charging && a.cool <= 0)
                 {
-                    b.hp -= (a.kind == K.Wechuge ? 77 : a.kind == K.Warden ? 112 : a.Monster ? 43 : 22) + (int)Min(35, s.day * 1.4f);
+                    b.hp -= (a.kind == K.HollowKing ? 193 : a.kind == K.Wechuge ? 77 : a.kind == K.Warden ? 112 : a.Monster ? 43 : 22) + (int)Min(35, s.day * 1.4f);
                     a.cool = 1.52f;
                     s.Sound(Sfx.build, b.p);
                     if (b.kind == B.Spikes)
@@ -519,7 +524,8 @@ namespace Ridge
             if ((int)(old / 6) != (int)(a.gait / 6))
             {
                 if (a.kind==K.Mothman || a.kind==K.Tempest || a.leap>0) return;
-                if (a.Monster && d < 13)
+                if (a.kind==K.HollowKing) s.Sound(Sfx.impact,a.p);
+                else if (a.Monster && d < 13)
                     s.Sound(Sfx.step, a.p);
                 if (d < 38 && s.tracks.Count < 100)
                     s.tracks.Add(new Trail { p = a.p, yaw = a.yaw, blood = a.hp < Catalog.HP(a.kind) });

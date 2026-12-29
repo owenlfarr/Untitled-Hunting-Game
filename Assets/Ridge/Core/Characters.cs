@@ -64,6 +64,26 @@ namespace Ridge
                         }
                 }
             }
+            if (k==K.HollowKing)
+            {
+                c=0x251519;
+                pale=0xb9a38d;
+                r.neck=V(-.088f,1.76f,.19f);
+                for(int i=0;i<9;i++)
+                {
+                    var at=V(.076f*Sin(i*.62f),1.02f+.087f*i,-.118f-.08f*Sin(i*.4f));
+                    g.Tube(at,at+V(-.023f,.114f,-.093f),.078f,.023f,Bone,5);
+                }
+                h.Ball(V(0,-.134f,.117f),.115f,.179f,.084f,Ink);
+                h.Box(V(0,-.296f,.138f),.214f,.049f,.133f,pale);
+                for(int i=-3;i<=3;i++)
+                {
+                    float x=i*.034f;
+                    h.Tube(V(x,-.276f,.2f),V(x,-.208f+.034f*Sin(i*11),.21f),.016f,.002f,Bone,5);
+                    h.Tube(V(x,.214f,.011f),V(x*2,.344f+.113f*Sin(i*7),-.087f),.038f,.003f,0x875d39,5);
+                }
+                g.Ball(V(-.27f,1.69f,-.034f),.186f,.154f,.183f,c);
+            }
             if (k == K.Silbon)
             {
                 h.Tube(Up*.23f, Up*.26f, .46f,.44f,0x70532e,14);
@@ -184,6 +204,7 @@ namespace Ridge
                 var leg = d < 0 ? r.hindL : r.hindR;
                 var elbow = V(.089f * d, -.53f, -.122f);
                 var wrist = V(.15f * d, -1.08f, .24f);
+                if (k==K.HollowKing) { elbow*=1.42f; wrist=V(.23f*d,-1.35f+.08f*d,.29f); }
                 arm.Tube(Vector3.Zero, elbow, .086f, .041f, c);
                 arm.Tube(elbow, wrist, .055f, .027f, c);
                 arm.Ball(wrist, .066f, .086f, .052f, Ink);
@@ -210,12 +231,16 @@ namespace Ridge
                 float x = (i - 1.5f) * .026f;
                 float curl = i == (left ? 3 : 0) && trigger >= 0 ? trigger : grip;
                 var a = V(x, .009f, .028f);
-                var b = a + V(x * .09f, -curl * .04f, .064f - Abs(x) * .21f);
-                g.Tube(a, b, .016f, .014f, c);
-                g.Tube(b, b + V(0, -curl * .034f, .034f - curl * .061f), .014f, .012f, 0x453127);
+                float length = i==0 || i==3 ? .89f : 1;
+                Vector3 Joint(float f, float size) => V(x*.028f*(1-curl),-Sin(f*curl)*size,Cos(f*curl)*size)*length;
+                var b = a + Joint(1.18f,.042f);
+                var tip = b + Joint(2.47f,.032f);
+                g.Tube(a,b,.015f,.014f,c);
+                g.Tube(b,tip,.014f,.012f,c);
+                g.Tube(tip,tip+Joint(3.66f,.024f),.012f,.01f,0x453127);
             }
             float side = left ? 1 : -1;
-            g.Tube(V(.034f * side, 0, -.061f), thumb ? V(.042f * side, -.047f, .014f) : V(.075f * side, -.018f, .024f), .022f, .016f, c);
+            g.Tube(V(.034f * side, 0, -.061f), thumb || grip>.55f ? V(.023f * side, -.052f, .026f) : V(.075f * side, -.018f, .024f), .022f, .016f, c);
             return g;
         }
         public static Geo Pack()

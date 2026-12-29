@@ -73,10 +73,11 @@ namespace Ridge
             s.clock += dt;
             s.silence -= dt;
             s.lightning -= dt;
-            if (s.clock >= Run.Dawn)
+            if (s.day%10==0) CrimsonClock(dt);
+            if (s.clock >= s.NightEnd)
             {
+                s.clock -= s.NightEnd;
                 s.day++;
-                s.clock -= Run.Dawn;
                 s.nextEvent = 50;
                 s.encounters = 0;
                 // Regrow renewable resources without refilling looted outposts
@@ -162,7 +163,7 @@ namespace Ridge
             Director(dt);
             foreach (var a in s.animals)
                 Think(a, dt);
-            s.animals.RemoveAll(a => a.hp <= 0 || a.age > (a.kind == K.Watcher ? 125 : 250) && a.Monster && !a.charging);
+            s.animals.RemoveAll(a => a.hp <= 0 || a.kind!=K.HollowKing && a.age > (a.kind == K.Watcher ? 125 : 250) && a.Monster && !a.charging);
             s.structures.RemoveAll(b => b.hp <= 0);
             s.drops.RemoveAll(d => (d.time -= dt) <= 0);
             s.tracks.RemoveAll(t => (t.life -= dt) <= 0);
@@ -210,8 +211,8 @@ namespace Ridge
             foreach (var a in land.Near(v, 3.3f))
                 if (a.Hut && Abs(v.X - a.pos.X) < 2.65f && Abs(v.Z - a.pos.Z) < 2.33f)
                     y = Max(y, a.pos.Y + .07f);
-                else if (D(v, a.pos) < 1.75f && a.kind == Node.Tower && v.Y > a.pos.Y + 4)
-                    y = Max(y, a.pos.Y + 4.32f);
+                else if (D(v, a.pos) < 1.75f && (a.kind == Node.Tower || a.Summit) && v.Y > a.pos.Y + a.Platform-.32f)
+                    y = Max(y, a.pos.Y + a.Platform);
             return y;
         }
         // The guest predicts motion only. Damage, supplies and combat remain host-owned.
@@ -226,6 +227,8 @@ namespace Ridge
             v *= dt * speed * (h.web>0?.26f:1);
             if (!h.climbing && s.Weather==Sky.Hurricane && !Cover(h.p))
                 v+=Dir(s.wind)*dt*(c.crouch || c.vr && c.eye.Y<1.26f ? .38f : 2.65f+1.45f*Sin(s.elapsed*2.1f));
+            bool flight = Glide(h,c,dt,ref v,authority);
+            if (flight) run=false;
             // Slide along each axis in steps smaller than a wall, even after a frame hitch.
             int steps = Math.Max(1, (int)Ceiling(v.Length() / .14f));
             for (int i = 0; i < steps; i++)
@@ -234,7 +237,7 @@ namespace Ridge
                 Step(h, V(0, 0, v.Z / steps));
             }
             float y = h.climbing ? h.p.Y : Ground(h.p);
-            h.fall -= dt * 18;
+            if (!flight) h.fall -= dt * 18;
             if (h.fall > 0)
                 foreach (var b in s.structures)
                 {
@@ -248,6 +251,7 @@ namespace Ridge
                 if (authority && h.fall < -11)
                     h.Hurt((-h.fall - 11) * 6, "Fall", false);
                 h.p.Y = y;
+                h.flying=false;
                 h.fall = 0;
             }
             // A fall, respawn or network correction can start inside solid geometry.
@@ -265,7 +269,7 @@ namespace Ridge
                         return 0;
                     }
             }
-            return v.Length();
+            return flight ? 0 : v.Length();
         }
         void Step(Hunter h, Vector3 offset)
         {
@@ -337,7 +341,7 @@ namespace Ridge
                 }
             }
             h.remount = Max(0,h.remount-dt);
-            if (!h.climbing && c.action!=Act.Use && !c.menu && h.remount == 0 && Abs(c.forward) > .25f && h.fall <= 0)
+            if (!h.climbing && !h.flying && c.action!=Act.Use && !c.menu && h.remount == 0 && Abs(c.forward) > .25f && h.fall <= 0)
                 WalkToLadder(h,c);
             if (h.climbing)
             {
@@ -482,11 +486,11 @@ namespace Ridge
                             h.cell = 100;
                         if (item==I.Fillet || item==I.Haunch || item==I.RoastBird || item==I.Stew)
                         {
-                            h.food=Min(100,h.food+(item==I.Stew ? 74 : item==I.Haunch ? 53 : item==I.RoastBird ? 38 : 29));
+                            h.food=Min(100,h.food+(item==I.Stew ? 60 : item==I.Haunch ? 43 : item==I.RoastBird ? 24 : 25));
                             if(item==I.Stew){h.water=Min(100,h.water+24); h.warm=Min(100,h.warm+15);}
                         }
                         if (item == I.Steak || item == I.Berry)
-                            h.food = Min(100, h.food + (item == I.Berry ? 4 : 51));
+                            h.food = Min(100, h.food + (item == I.Berry ? 2 : 36));
                         b[item]--;
                         s.Sound(item == I.Water ? Sfx.splash : Sfx.pick, h.p);
                         h.Say("Used " + Catalog.Name(item));
@@ -580,15 +584,16 @@ namespace Ridge
                         b[I.Wood]--;
                         h.Say("Repaired");
                     }
-                    else if (i.action == Act.Upgrade && piece.level < 2 && b[I.Scrap] >= 2)
+                    else if (i.action == Act.Upgrade && piece.level < 4 && b[piece.UpgradeItem] >= piece.UpgradeCost)
                     {
-                        b[I.Scrap] -= 2;
+                        b[piece.UpgradeItem] -= piece.UpgradeCost;
                         piece.level++;
                         piece.hp = piece.MaxHP;
-                        h.Say("Reinforced");
+                        h.Say(piece.Grade + " / " + piece.hp + " HP");
+                        s.Sound(Sfx.build,piece.p);
                     }
                     else
-                        h.Say("Repair costs 1 timber  /  Upgrade costs 2 scrap");
+                        h.Say(i.action==Act.Repair ? "Repair needs 1 timber and a damaged piece" : piece.level==4 ? "Fully reinforced" : "Upgrade needs "+piece.UpgradeCost+" "+Catalog.Name(piece.UpgradeItem));
                     break;
             }
         }
@@ -611,7 +616,7 @@ namespace Ridge
             foreach (var stand in s.structures)
                 if (stand.kind == B.Stand && Mount(stand.p,2.59f,stand.rot)) return;
             foreach (var tower in land.Near(h.p,3))
-                if (tower.kind == Node.Tower && Mount(tower.pos,4.32f,0)) return;
+                if ((tower.kind == Node.Tower || tower.Summit) && Mount(tower.pos,tower.Platform,0)) return;
         }
         void Climb(Hunter h, Vector3 center, float height, int rotation)
         {
@@ -765,7 +770,16 @@ namespace Ridge
                 }
                 if (t.ladder)
                 {
-                    Climb(h, z.pos, 4.32f, 0);
+                    Climb(h, z.pos, z.Platform, 0);
+                    return;
+                }
+                if (z.Summit && h.p.Y>z.pos.Y+34 && !s.Gone(Spot.FlightCache))
+                {
+                    if (!b.Give(I.Glider)) { h.Say("Make room in your pack"); return; }
+                    s.spent[Spot.FlightCache]=0;
+                    h.held=I.Glider;
+                    h.Say("Glider equipped   /   Step off the platform",5);
+                    s.Sound(Sfx.pick,h.p);
                     return;
                 }
                 if (!s.Gone(z.id))
@@ -786,7 +800,7 @@ namespace Ridge
                 return;
             }
             s.spent[z.id] = 0;
-            Grant(h, z.kind == Node.Berry ? I.Berry : z.kind == Node.Sticks ? I.Stick : z.kind == Node.Fiber ? I.Fiber : z.kind == Node.Log ? I.Wood : I.Rock, z.kind == Node.Log ? 2 : 3);
+            Grant(h, z.kind == Node.Berry ? I.Berry : z.kind == Node.Sticks ? I.Stick : z.kind == Node.Fiber ? I.Fiber : z.kind == Node.Log ? I.Wood : I.Rock, z.kind == Node.Log || z.kind == Node.Berry ? 2 : 3);
         }
         void CaveEvent(Hunter h,float dt)
         {
@@ -814,6 +828,35 @@ namespace Ridge
             s.spent[z.id] = 0;
             switch (z.kind)
             {
+                case Node.Waterworks:
+                    h.water=100; Grant(h,I.Water,3); s.Sound(Sfx.splash,z.pos);
+                    break;
+                case Node.Wreck:
+                    Grant(h,I.Battery,2); Grant(h,I.Scrap,5);
+                    h.Say("MILE 14   /   The engine is cold. The radio is still warm.",6);
+                    break;
+                case Node.Circle:
+                    Grant(h,I.Tonic,2); s.silence=12; s.Sound(Sfx.mimic,h.p-Dir(h.yaw)*3);
+                    h.Say("There are eleven stones. Twelve shadows.",6);
+                    break;
+                case Node.Dispatch:
+                    Grant(h,I.Lamp,1); Grant(h,I.Battery,3); s.Sound(Sfx.chime,z.pos);
+                    h.Say("DISPATCH   /   Glider on the southwest mast. Look for G on your map.",7);
+                    break;
+                case Node.SearchCamp:
+                    Grant(h,I.Splint,1); Grant(h,I.Cloth,4);
+                    h.Say("SEARCH LOG   /   The missing hikers all signed back in last night.",7);
+                    break;
+                case Node.Logging:
+                    Grant(h,I.Wood,9); Grant(h,I.Stick,10); s.Sound(Sfx.creak,z.pos);
+                    break;
+                case Node.Orchard:
+                    Grant(h,I.Berry,5); Grant(h,I.Water,1); s.Sound(Sfx.rustle,z.pos);
+                    break;
+                case Node.SurveyPost:
+                    Grant(h,I.Glass,1); Grant(h,I.Iron,2);
+                    h.Say("SURVEY   /   On the tenth night, do not use a light in the open.",7);
+                    break;
                 case Node.Spring:
                     h.water = 100;
                     Grant(h,I.Water,2);
@@ -870,7 +913,7 @@ namespace Ridge
                 return;
             int power = h.held == I.SteelAxe ? 3 : h.held == I.IronAxe ? 2 : 1;
             h.strike = z.pos + Up * Clip(h.Eye.Y - z.pos.Y - .47f, .38f, 1.55f) - Dir(Angle(z.pos-h.p)) * z.Radius;
-            h.cool = .53f - .04f * power;
+            h.cool = h.vr ? .27f : .53f - .04f * power;
             h.actionTime = .43f;
             h.noise = 2;
             s.Sound(Sfx.axe, z.pos);
@@ -885,6 +928,32 @@ namespace Ridge
             else
                 h.Say("Timber    /    " + ((left + power - 1) / power) + " more hit" + (left <= power ? "" : "s"), 1);
         }
+        // Intersect the tracked blade segment with a trunk cylinder or rock sphere.
+        // The host chooses the nearest resource, validates reach and charges one hit.
+        public static Spot BladeContact(Run s, Wilderness land, Hunter h, Controls c)
+        {
+            Vector3 a=h.p+c.bladeFrom, sweep=c.bladeTo-c.bladeFrom;
+            bool tree=Catalog.Axe(h.held);
+            if (!c.vr || sweep.LengthSquared()<.009f || sweep.LengthSquared()>.4f ||
+                Vector3.Distance(c.bladeTo,c.hand)>.77f || Vector3.Distance(c.bladeFrom,c.hand)>.99f ||
+                Vector3.Distance(c.hand,c.eye)>1.45f || land.Below(h.p)) return default;
+            float best=2;
+            Spot hit=default;
+            foreach (var z in land.Near(h.p,3))
+            {
+                if ((tree ? !z.Tree : z.kind!=Node.Rock) || s.Gone(z.id) || D(h.p,z.pos)>2.25f) continue;
+                var diff=z.pos+Up*.32f-a;
+                var axis=sweep;
+                if (tree) { axis.Y=0; diff.Y=0; }
+                float u=Sat(Vector3.Dot(diff,axis)/Max(.00001f,axis.LengthSquared()));
+                var point=a+u*sweep;
+                if (u>=best || (diff-axis*u).Length()>z.Radius+.215f || point.Y<z.pos.Y-.12f ||
+                    s.structures.Any(b=>b.Blocks(point,.09f) || b.InsideSlab(point) || b.Blocks((h.Eye+point)*.5f,.08f))) continue;
+                hit=z;
+                best=u;
+            }
+            return hit;
+        }
         void Attack(Hunter h, Controls i)
         {
             if (h.cool > 0 || h.reload > 0 || h.climbing)
@@ -896,18 +965,18 @@ namespace Ridge
             if (item == I.Rod) { Fish(h); return; }
             if (item == I.Pickaxe || item == I.Sickle)
             {
-                var node=s.Look(h,land).s;
                 bool mine=item==I.Pickaxe;
+                var node=i.vr && mine ? BladeContact(s,land,h,i) : s.Look(h,land).s;
                 if(node.id!=0 && (mine ? node.kind==Node.Rock : node.kind==Node.Berry || node.kind==Node.Fiber) && D(h.p,node.pos)<2.65f)
                 {
                     int left=s.spent.TryGetValue(node.id,out int hits)?hits:mine?3:1;
                     if(left<=0) return;
-                    h.strike=node.pos+Up*.35f; h.cool=.55f; h.actionTime=.42f;
+                    h.strike=node.pos+Up*.35f; h.cool=i.vr ? .27f : .55f; h.actionTime=.42f;
                     s.Sound(mine?Sfx.fracture:Sfx.rustle,node.pos);
                     s.spent[node.id]=--left;
                     if (left>0) h.Say("Ore vein / "+left+" more hits");
                     else if (mine) { Grant(h,I.Ore,3);Grant(h,I.Sulfur,1+(node.id&1));Grant(h,I.Rock,2); }
-                    else Grant(h,node.kind==Node.Berry?I.Berry:I.Fiber,7);
+                    else Grant(h,node.kind==Node.Berry?I.Berry:I.Fiber,node.kind==Node.Berry ? 3 : 7);
                     return;
                 }
             }
@@ -973,13 +1042,14 @@ namespace Ridge
                     Do(h, new Controls { action = Act.Salvage });
                     return;
                 }
-                var z = s.Look(h, land).s;
+                var z = i.vr ? BladeContact(s,land,h,i) : s.Look(h, land).s;
                 if (z.id != 0 && z.Tree)
                 {
                     Chop(h, z);
                     return;
                 }
             }
+            if (i.vr && hit==null && (Catalog.Axe(item) || item==I.Pickaxe)) return;
             if (item == I.Rifle)
                 h.rounds--;
             if (item == I.Shotgun)

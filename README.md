@@ -19,7 +19,9 @@ Aim down at an existing floor to fit a ramp between walls. Keep the tile above i
 
 ## Try the first night
 
-Start with the hatchet. Walk up to a tree, face its trunk, and hold the left mouse button through six hits. Look at a small rock and press E. Open B, select Campfire, click Place, aim at clear ground, and click when the preview turns green. Put the fire close to where you plan to spend the night. Use E to add timber. Six minutes of daylight are followed by seven minutes of night.
+Start with the hatchet. Walk up to a tree, face its trunk, and hold the left mouse button through six hits. Look at a small rock and press E. Open B, select Campfire, click Place, aim at clear ground, and click when the preview turns green. Put the fire close to where you plan to spend the night. Use E to add timber. Daylight lasts six minutes. Each night lasts six to eight minutes. Every tenth night brings an eight-minute Blood Moon. The Hollow King hunts by sight and sound until dawn. Prepare extra food and reinforce walls before the warning ends. After the two scrap upgrades, stone costs 12 rock and iron plating costs five bars.
+
+Climb the southwest relay marked G to claim the tower glider, or craft one at a workbench. Equip before stepping off a ledge. Use A/D to bank and W/S to dive or flare. On Quest hold both grips apart and lower the hand on the side you want to turn toward. The sticks also steer. The glider stays in your pack after landing.
 
 Campfire requires 3 timber and 2 stone. Workbench requires 5 timber and 2 stone. Both are in Build. Stand near the bench and press C. Select the longbow to see 3 sticks and 3 fiber. Select arrows to make three from 3 sticks, 2 stone and 1 fiber. The button under a locked recipe takes you directly to the workbench blueprint. Open Tab to equip items. A green bar indicates a ready recipe. Red counts indicate a shortage.
 

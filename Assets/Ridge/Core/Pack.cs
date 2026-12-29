@@ -87,6 +87,14 @@ namespace Ridge
                 brown=0xa56637, green=0x729a42, lime=0xb6cd69, bone=0xe8d6ad;
             switch(item)
             {
+                case I.Glider:
+                    for(int i=0;i<11;i++)
+                    {
+                        P(11-i,4+i,2+i*2,1,i==6 ? shine : gold);
+                        P(11-i,4+i,1,1,brown);
+                        P(12+i,4+i,1,1,brown);
+                    }
+                    P(11,6,2,14,steel); P(7,19,10,1,brown); break;
                 case I.Iron:
                     for(int i=0;i<5;i++)
                     {
@@ -168,6 +176,7 @@ namespace Ridge
                     return "Ammunition for your longbow.";
                 case I.Axe:
                     return "Chop trees or swing at a build\nto dismantle it.";
+                case I.Glider: return "Equip before stepping off a high ledge.";
                 case I.Pickaxe: return "Strike rock for ore and sulfur.";
                 case I.Sickle: return "Equip to sow, water and harvest crops.";
                 case I.IronAxe: return "Fells a tree in three strikes.";

@@ -29,7 +29,7 @@ namespace Ridge
         public int number, fingers, supportCurl; public float climb;
         public string typed = "";
         public float yaw, tilt, aimYaw, aimTilt, draw, squeeze, auxSqueeze;
-        public Vector3 hand, other, eye;
+        public Vector3 hand, other, eye, bladeFrom, bladeTo;
         public Matrix4x4? pose, support;
     }
     public partial class Game : IDisposable
@@ -255,6 +255,8 @@ namespace Ridge
                 yaw = k.yaw;
                 pitch = k.tilt;
                 cmd.hand = k.hand;
+                cmd.bladeFrom = k.bladeFrom;
+                cmd.bladeTo = k.bladeTo;
                 cmd.off = k.other;
                 cmd.eye = k.eye;
                 cmd.aimP = k.aimTilt;

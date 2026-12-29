@@ -46,11 +46,11 @@ namespace Ridge
             watchDrawn = true;
             if (k.watch) watchPage = (watchPage+1)%3;
             var h = Self;
-            int seconds = Math.Max(0,(int)((S.Night ? Run.Dawn : 360)-S.clock));
+            int seconds = Math.Max(0,(int)((S.Night ? S.NightEnd : 360)-S.clock));
             string time = (seconds/60).ToString("00")+":"+(seconds%60).ToString("00");
             Rect(0,0,1280,720,0x101d1c);
             Rect(26,20,1228,116,0x243d37);
-            Text((S.Night ? "NIGHT " : "DAY ")+S.day,58,32,84,S.Night ? Sea : Amber);
+            Text((S.BloodMoon ? "RED " : S.Night ? "NIGHT " : "DAY ")+S.day,58,32,84,S.Night ? Sea : Amber);
             Text(time,527,24,99);
             Text("A "+(watchPage+1)+"/3",936,39,72,Sea);
             if (!h.Alive)

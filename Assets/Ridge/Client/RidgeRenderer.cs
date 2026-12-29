@@ -139,6 +139,7 @@ namespace Ridge.UnityClient
                 m.SetVector("uEye", U(v.eye));
                 m.SetVector("uComfort", new Vector4(v.dir.X,v.dir.Y,v.dir.Z,comfort));
                 m.SetVector("uMist", U(v.haze));
+                m.SetVector("uLunar", new Vector4(v.crimson,0,0,0));
                 m.SetVector("uSky", U(v.sky));
                 m.SetVector("uSun", U(v.star));
                 m.SetVector("uBeam", U(v.beam));

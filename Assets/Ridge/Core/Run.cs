@@ -13,14 +13,14 @@ namespace Ridge
         public float yaw, pitch, side, forward, aimY, aimP, draw;
         public bool sprint, crouch, vr, left, aiming, menu;
         public int seq; public float climb; public int fingers, support;
-        public Vector3 hand, off, eye;
+        public Vector3 hand, off, eye, bladeFrom, bladeTo;
         public Act action;
         public int arg, rot, visitor;
         public bool Valid()
         {
             return Abs(yaw) < 100000 && Abs(pitch) < 1.6f && Abs(side) <= 1.01f && Abs(forward) <= 1.01f &&
               Abs(aimY) < 100000 && Abs(aimP) < 1.6f && hand.Length() < 3 && off.Length() < 3 && eye.Length() < 3 &&
-              Abs(climb) <= 1 && draw >= 0 && draw <= 1 && rot >= 0 && rot < 4 && arg >= 0 && arg < 100;
+              bladeFrom.LengthSquared() < 16 && bladeTo.LengthSquared() < 16 && Abs(climb) <= 1 && draw >= 0 && draw <= 1 && rot >= 0 && rot < 4 && arg >= 0 && arg < 100;
         }
     }
     public class Hunter
@@ -28,6 +28,8 @@ namespace Ridge
         public string name; public int id;
         public bool online = true, light, dead, vr, left, moving, aiming, menu, climbing, sheltered;
         public Vector3 ladder, landing;
+        public float glideSpeed, glideYaw, bank;
+        public bool flying;
         public float aimYaw, aimPitch; public int ack; public float climbBase, remount, damageYaw; public int fingers, support;
         public Vector3 p, hand, off, eye;
         public float yaw, pitch, hp = 100, food = 90, water = 90, warm = 72, energy = 100, cell = 100, down, cool, flash, walk, fall, notice, hit, lift, noise, reload, actionTime;
@@ -117,7 +119,10 @@ namespace Ridge
                 return false;
             return (rot % 2 == 0 ? x < Width + .02f + extra && z < .09f + extra : x < .09f + extra && z < Width + .02f + extra);
         }
-        public int MaxHP => Catalog.Plans[(int)kind].life * (1 + level);
+        public int MaxHP => Catalog.Plans[(int)kind].life * (level==4 ? 12 : level==3 ? 7 : 1 + level);
+        public string Grade => level==4 ? "Plated iron" : level==3 ? "Stone" : level==2 ? "Braced log" : level==1 ? "Timber" : "Basic";
+        public I UpgradeItem => level<2 ? I.Scrap : level==2 ? I.Rock : I.Iron;
+        public int UpgradeCost => level<2 ? 2 : level==2 ? 12 : 5;
     }
     public class Parcel
     {
@@ -152,9 +157,12 @@ namespace Ridge
         public Dictionary<int, int> spent = new Dictionary<int, int>();
         public int Season => ((day - 1) / 6) % 4;
         public Sky Weather => (Sky)weather;
-        public const int Dawn = 780;
+        public int kingNight;
+        public bool BloodMoon => day % 10 == 0 && Night;
+        // Seed and day are part of every checkpoint and network snapshot.
+        public int NightEnd => day % 10 == 0 ? 840 : 720 + Hash(day, 4867, seed) % 121;
         public bool Night => clock >= 360;
-        public float Light => Min(Ease(Sat((clock + 22) / 51)) + Ease(Sat((clock - (Dawn - 25)) / 47)), 1 - Ease(Sat((clock - 305) / 77)) + Ease(Sat((clock - (Dawn - 25)) / 47)));
+        public float Light => Min(Ease(Sat((clock + 22) / 51)) + Ease(Sat((clock - (NightEnd - 25)) / 47)), 1 - Ease(Sat((clock - 305) / 77)) + Ease(Sat((clock - (NightEnd - 25)) / 47)));
         public bool Wet => Weather == Sky.Storm || Weather == Sky.Rain || Weather == Sky.Hurricane || Weather == Sky.Hail;
         public void Sound(Sfx s, Vector3 p)
         {
@@ -186,6 +194,8 @@ namespace Ridge
                 if (part != null && !part.Door && !Catalog.Loose(part.kind) && part.kind != B.Stand)
                     return (h.vr ? "Hold trigger" : "Swing axe [LMB]") + " to dismantle " + Catalog.Plans[(int)part.kind].name;
             }
+            if (h.held==I.Glider && !h.climbing)
+                return h.flying ? "Bank to steer   /   Pull back to slow" : h.vr ? "Hold both grips apart and step off a ledge" : "Step off a ledge   /   A D steer   W dive   S flare";
             if (h.held == I.Rod)
                 return h.bite == 0 ? "Cast into water" : elapsed < h.bite ? "Wait for a bite" : "BITE! Reel in";
             var focus = Look(h, w);
@@ -272,7 +282,7 @@ namespace Ridge
                   part == B.Wicket || part == B.Gate ? b.open ? "Close gate" : "Open gate" :
                   b.Door ? b.open ? "Close door" : "Open door" :
                   part == B.Fire ? Catalog.Raw(h.bag) != I.None && b.fuel > 0 ? "Roast meat" : h.bag[I.Dirty] > 0 && b.fuel > 0 ? "Boil water" : "Feed fire  /  " + (int)b.fuel + "s" :
-                  part == B.Catcher ? (b.fuel >= 4 ? "FULL  4/4  /  Draw water" : b.fuel < 1 ? "Filling  0/4" : "Draw water  " + (int)b.fuel + "/4") : part == B.Stand ? "Climb stand" : part == B.Chest ? "Open cache" : part == B.Bench ? "Use workbench" : Catalog.Plans[(int)part].name + "  " + b.hp + " HP";
+                  part == B.Catcher ? (b.fuel >= 4 ? "FULL  4/4  /  Draw water" : b.fuel < 1 ? "Filling  0/4" : "Draw water  " + (int)b.fuel + "/4") : part == B.Stand ? "Climb stand" : part == B.Chest ? "Open cache" : part == B.Bench ? "Use workbench" : b.Grade + " " + Catalog.Plans[(int)part].name + "  " + b.hp + "/" + b.MaxHP + " HP";
                     f = new Focus { piece = b, label = t };
                 }
             }
@@ -289,7 +299,9 @@ namespace Ridge
                     continue;
                 if (s.kind == Node.Stash)
                     continue;
-                if (s.kind == Node.Tower && D(org, s.pos - V(0, 0, 1.79f)) < 2.04f && org.Y < s.pos.Y + 4.65f && best >= 0)
+                if (s.Summit && !Gone(Spot.FlightCache) && Abs(org.Y-s.pos.Y-s.Platform)<1.4f && D(org,s.pos)<2)
+                    return new Focus { s=s, label="Take the hang glider" };
+                if ((s.kind == Node.Tower || s.Summit) && D(org, s.pos - V(0, 0, 1.79f)) < 2.04f && (org.Y < s.pos.Y+1.4f || Abs(org.Y-s.pos.Y-s.Platform)<1) && best >= 0)
                 {
                     best = -.5f;
                     f = new Focus { s = s, ladder = true, label = org.Y > s.pos.Y + 4 ? "Climb down" : "Climb ladder" };

@@ -27,6 +27,7 @@ namespace Ridge
                 QuestChecks(root);
                 RidgeUpdateChecks(root);
                 CrossplayPatchChecks(root);
+                CrimsonChecks();
                 Expect(!new Frame { run = new Run { players = null } }.Valid(), "reject invalid public lobby roster");
                 Expect(!new Frame { voice = new Speech { clip = new byte[48001] } }.Valid(), "reject oversized inbound voice");
                 Expect(Lobby.Normalize(" abcd-efgh-2345 ") == "ABCDEFGH2345", "normalize invite input");
@@ -87,9 +88,9 @@ namespace Ridge
                 var tree = a.land.Near(h.p, 14).First(spt => spt.Tree);
                 a.s.spent[tree.id] = 0;
                 a.s.structures.Add(new Piece { kind = B.Floor, p = tree.pos, hp = 120 });
-                a.s.clock = Run.Dawn - .01f;
+                a.s.clock = a.s.NightEnd - .01f;
                 a.Tick(.025f);
-                Expect(!a.s.Night && a.s.day == 2 && a.s.animals.All(x => !x.Monster), "seven-minute night and dawn");
+                Expect(!a.s.Night && a.s.day == 2 && a.s.animals.All(x => !x.Monster), "seeded night and dawn");
                 Expect(a.s.Gone(camp.id), "looted site stays empty at dawn");
                 Expect(a.s.Gone(tree.id), "tree under a shelter stays cleared");
                 var copy = Codec.Decode<Run>(Codec.Encode(a.s));
@@ -107,7 +108,8 @@ namespace Ridge
                 var sim = new Simulation(6091);
                 var player = sim.Join("Red");
                 sim.s.structures.Add(new Piece { p = sim.land.Point(0, 2.6f), kind = B.Fire, hp = 64, fuel = 1200 });
-                for (int j = 0; j < Run.Dawn * 40 + 20 && !sim.s.ended; j++)
+                int cycle = sim.s.NightEnd;
+                for (int j = 0; j < cycle * 40 + 20 && !sim.s.ended; j++)
                 {
                     if (j % 400 == 0)
                     {
@@ -117,7 +119,7 @@ namespace Ridge
                     }
                     sim.Tick(.025f);
                 }
-                Expect(sim.s.day == 2 && sim.s.clock < 2, "entire 780-second simulated cycle at 40 Hz");
+                Expect(sim.s.day == 2 && sim.s.clock < 2, "entire variable-length simulated cycle at 40 Hz");
                 var dir = Path.Combine(root, "save");
                 using (var save = new Session(dir))
                 {

@@ -207,12 +207,13 @@ namespace Ridge.UnityClient
             if (ready && Head(InputDevices.GetDeviceAtXRNode(XRNode.Head), out var raw, out var rot))
                 cam.transform.SetPositionAndRotation(rigBase + Local(raw), heading * rot);
         }
-        Vector3 last, headPos, mainPosition, lastOther, loadStart, swingStart;
+        Vector3 last, headPos, mainPosition, lastOther, loadStart, swingStart, priorBlade;
+        I priorTool;
         Quaternion stable = Quaternion.identity, otherRotation = Quaternion.identity, drawPose;
-        bool tracked, armed, nocked, loading, holding;
+        bool tracked, armed, nocked, loading, holding, grippingBar;
         Vector3 grabAt; float grippedAt;
         int heldAlly, heldNode; Vector3 grabTarget; B grabType;
-        float lastHit;
+        float lastHit, previousAction;
         static int Curl(InputDevice d)
         {
             d.TryGetFeatureValue(CommonUsages.trigger, out float pressure);
@@ -418,6 +419,12 @@ namespace Ridge.UnityClient
             else if (g.Self != null)
             {
                 I tool = g.Self.held;
+                if (tool==I.Glider && grab && two && !grippingBar)
+                {
+                    main.SendHapticImpulse(0,.26f,.07f);
+                    off.SendHapticImpulse(0,.26f,.07f);
+                }
+                grippingBar=tool==I.Glider && grab && two;
                 bool valid = tracked && hands && Mathf.Abs(turn) < 9;
                 Vector3 delta = mainPosition - last;
                 float forwardStroke = Vector3.Dot(delta, forward);
@@ -425,6 +432,9 @@ namespace Ridge.UnityClient
                     main.SendHapticImpulse(0, .78f, .146f);
                 lastHit = g.Self.hit;
                 var face = Quaternion.Inverse(headPose) * (mainPosition - headPos);
+                if (g.Self.actionTime > previousAction && g.Self.strike != System.Numerics.Vector3.Zero)
+                    main.SendHapticImpulse(0,.56f,.068f);
+                previousAction=g.Self.actionTime;
                 if (g.Self.climbing)
                 {
                     if (valid)
@@ -505,30 +515,53 @@ namespace Ridge.UnityClient
                     {
                         k.click = k.held = false;
                         bool thrust = tool == I.Spear || tool == I.Knife;
-                        if (!valid || holding || k.interact || target != null || removing)
+                        bool chop = Catalog.Axe(tool) || tool == I.Pickaxe;
+                        var tip = chop ? mainPosition + handPose * (tool == I.Pickaxe ?
+                            new Vector3(0,.33f,.41f) : new Vector3(0,.405f,.25f)) : mainPosition;
+                        var travel = tip - priorBlade;
+                        bool stableTrack = valid && tool == priorTool && travel.sqrMagnitude < .24f;
+                        if (!stableTrack || holding || k.interact || target != null || removing || Time.unscaledTime-lastSwing < .275f)
                             armed = false;
-                        else if (!armed && (thrust ? face.z < .29f : face.y > -.19f || face.z < .18f))
+                        else
                         {
-                            armed = true;
-                            swingStart = mainPosition;
-                        }
-                        if (armed)
-                        {
-                            if (mainPosition.y > swingStart.y && !thrust || thrust && Vector3.Dot(mainPosition - swingStart, forward) < 0)
-                                swingStart = mainPosition;
-                            float stroke = thrust ? forwardStroke : Mathf.Max(-delta.y, forwardStroke);
-                            if (stroke / dt > 1.05f && Vector3.Distance(swingStart, mainPosition) > .17f && Time.unscaledTime - lastSwing > .32f)
+                            float speed = thrust ? forwardStroke/dt : travel.magnitude/dt;
+                            bool brace = two && (mainPosition-other).sqrMagnitude < .18f;
+                            if (!armed || speed < .37f || Vector3.Dot(tip-swingStart,travel)<0)
                             {
-                                armed = false;
-                                k.click = true;
-                                k.interact = false;
-                                lastSwing = Time.unscaledTime;
-                                main.SendHapticImpulse(0, .38f, .064f);
+                                swingStart=priorBlade;
+                                armed=true;
+                            }
+                            if (speed > (brace ? .79f : .94f) && Vector3.Distance(swingStart,tip) > (thrust ? .165f : .118f))
+                            {
+                                if (chop)
+                                {
+                                    k.bladeFrom=N(tip-Vector3.ClampMagnitude(tip-swingStart,.42f));
+                                    k.bladeTo=N(tip+travel.normalized*Mathf.Min(.19f,speed*.068f));
+                                }
+                                // Keep sampling through the arc until the blade reaches the resource.
+                                bool impact=!chop || !(focus.s.Tree && focus.s.id!=0 || focus.s.kind==Node.Rock) ||
+                                    Simulation.BladeContact(g.S,g.session.Land,g.Self,new Controls {
+                                        vr=true,hand=k.hand,eye=k.eye,bladeFrom=k.bladeFrom,bladeTo=k.bladeTo
+                                    }).id!=0;
+                                if (impact)
+                                {
+                                    armed = false;
+                                    k.click = true;
+                                    k.interact = false;
+                                    lastSwing = Time.unscaledTime;
+                                    main.SendHapticImpulse(0, .21f, .042f);
+                                    if (brace) off.SendHapticImpulse(0,.13f,.035f);
+                                }
                             }
                         }
+                        priorBlade=tip;
+                        priorTool=tool;
                     }
                     else
+                    {
+                        priorTool=I.None;
                         armed = false;
+                    }
                     if (tool == I.Bow)
                     {
                         float gap = Vector3.Distance(other, mainPosition);

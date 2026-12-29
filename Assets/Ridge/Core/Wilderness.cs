@@ -17,6 +17,9 @@ namespace Ridge
             scale = s;
             yaw = y;
         }
+        public const int FlightCache = -9900000;
+        public bool Summit => kind==Node.Relay && pos.X==-104 && pos.Z==-51;
+        public float Platform => Summit ? 36 : 4.32f;
         public bool Tree => kind <= Node.Birch;
         public bool Site => kind >= Node.Cabin && kind <= Node.Stash || kind >= Node.Mill;
         public bool Hut => kind == Node.Cabin || kind == Node.Shed || kind == Node.Ranger || kind == Node.Chapel;
@@ -111,6 +114,21 @@ namespace Ridge
                             Site(Node.Stash, u, v);
                     }
                 }
+            // Append after the legacy sites to preserve saved cache and cave IDs.
+            for (int i=0;i<8;i++)
+            {
+                var type=Node.Waterworks+i;
+                int count=0;
+                for(int t=0;t<360 && count<4;t++)
+                {
+                    float angle=(i+Rand(t,i,seed))*Turn/8;
+                    float radius=265+count*321+Rand(i,t,seed+72)*244;
+                    float x=Sin(angle)*radius, z=Cos(angle)*radius;
+                    if (Shore(x,z)<12 || Slope(x,z)>.155f || Sites.Exists(s=>D(s.pos,V(x,0,z))<36)) continue;
+                    Site(type,x,z);
+                    count++;
+                }
+            }
         }
         public float Slope(float x, float z) => Max(Abs(Y(x + 2, z) - Y(x - 2, z)), Abs(Y(x, z + 2) - Y(x, z - 2))) * .25f;
         void Site(Node k, float x, float z)

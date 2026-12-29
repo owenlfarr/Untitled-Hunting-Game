@@ -4,7 +4,7 @@ in vec3 norm;
 in vec3 col;
 out vec4 finalColor;
 uniform vec3 uEye,uMist,uSky,uSun,uBeam,uOrigin,uLantern;
-uniform vec4 uParams,uFire,uCave;
+uniform vec4 uParams,uFire,uCave,uLunar;
 uniform int uMode;
 float noiseCell(vec3 p) {
     p = fract(p * 0.1031);
@@ -40,11 +40,13 @@ vec3 shade(vec3 w,vec3 N,vec3 base){
         float sparks=step(.9992,noiseCell(floor(v*155.)));
         bg+=night*smoothstep(.025,.24,v.y)*(stars*vec3(.78,.86,1.)+sparks*vec3(1.,.82,.61))*(.75+.25*sin(t*1.93+cell.z));
         vec3 sun=mix(vec3(.78,.89,1.),vec3(1.,.91,.66),smoothstep(.0,.43,f));
+        sun=mix(sun,vec3(1.,.105,.036),uLunar.x);
         bg+=sun*(.16*exp(-disc*5.)+.33*exp(-disc*17.));
-        float moon=1.-smoothstep(.054,.058,disc);
+        float moon=1.-smoothstep(.054,.058,disc/(1.+1.96*uLunar.x));
         float maria=noiseCell(floor(v*139.))*.14+noiseCell(floor(v*62.))*.16;
         bg=mix(bg,sun*(1.2-maria*night),moon);
         vec3 q=v/max(.13,v.y+.08);
+        q.x+=uLunar.x*(.18*sin(t*.21)-t*.053);
         float c=sin(q.x*3.6+t*.027)+sin(q.z*6.+t*.039+sin(q.x*6.))+sin(q.z*9.7-q.x*4.+t*.042)*.48+.15*grain;
         float veil=(smoothstep(.45,1.51,c)*.55+step(1.43,c)*.26)*smoothstep(.02,.21,v.y);
         vec3 cloud=mix(vec3(.045,.058,.098),mix(vec3(1.,.96,.85),vec3(1.,.56,.31),sunset),f);
@@ -71,7 +73,8 @@ vec3 shade(vec3 w,vec3 N,vec3 base){
     vec3 skyLight=mix(vec3(.042,.061,.104),vec3(.56,.63,.68),f);
     vec3 beam=mix(vec3(.05,.068,.112),vec3(.82,.73,.49),f);
     vec3 light=skyLight*(.84+.16*N.y)+beam*(.3+.7*shadeTree)*diffuse;
-    light+=sunset*vec3(.29,.095,.004)*(.4+diffuse);
+    light*=mix(vec3(1.,1.,1.),vec3(.95,.51,.48),uLunar.x);
+        light+=sunset*vec3(.29,.095,.004)*(.4+diffuse);
     if(uMode==2){
         float rip=sin(w.z*12.+t*1.36+sin(w.x*.73+t*.55))+.13*grainB*broad;
         base=mix(base,horizon,.16+.21*smoothstep(.79,1.04,rip)*broad);

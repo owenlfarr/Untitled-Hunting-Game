@@ -34,7 +34,7 @@ namespace Ridge
     }
     public enum I
     {
-        None, Axe, Bow, Knife, Rifle, Shotgun, Glass, Torch, Arrow, Round, Shell, Wood, Rock, Stick, Fiber, Berry, Hide, Scrap, Cloth, Meat, Steak, Water, Dirty, Wrap, Coat, Battery, Lamp, Trap, Canteen, Spear, Maul, Saber, Jerky, Tonic, Vest, Splint, Hammer, Rod, IronAxe, SteelAxe, Pickaxe, Sickle, Ore, Sulfur, Iron, Fish, Fillet, Poultry, RoastBird, Venison, Haunch, Stew, Corn, Bean, Squash, Count
+        None, Axe, Bow, Knife, Rifle, Shotgun, Glass, Torch, Arrow, Round, Shell, Wood, Rock, Stick, Fiber, Berry, Hide, Scrap, Cloth, Meat, Steak, Water, Dirty, Wrap, Coat, Battery, Lamp, Trap, Canteen, Spear, Maul, Saber, Jerky, Tonic, Vest, Splint, Hammer, Rod, IronAxe, SteelAxe, Pickaxe, Sickle, Ore, Sulfur, Iron, Fish, Fillet, Poultry, RoastBird, Venison, Haunch, Stew, Corn, Bean, Squash, Glider, Count
     }
     public enum B
     {
@@ -42,11 +42,11 @@ namespace Ridge
     }
     public enum K
     {
-        Buck, Elk, BlackBear, Coyote, Turkey, Rabbit, Squirrel, Wolf, Fox, Boar, BrownBear, Moose, MountainLion, Badger, Hollow, Whistler, Watcher, Mimic, Burrower, Longman, Silbon, Mothman, Wendigo, Wechuge, Raker, Bellwether, Widow, Warden, Tempest
+        Buck, Elk, BlackBear, Coyote, Turkey, Rabbit, Squirrel, Wolf, Fox, Boar, BrownBear, Moose, MountainLion, Badger, Hollow, Whistler, Watcher, Mimic, Burrower, Longman, Silbon, Mothman, Wendigo, Wechuge, Raker, Bellwether, Widow, Warden, Tempest, HollowKing
     }
     public enum Node
     {
-        Pine, Oak, Birch, Rock, Berry, Sticks, Fiber, Log, Cabin, Tower, Camp, Cave, Marker, Ranger, Shed, Chapel, Relay, Graveyard, Stash, Drop, Carcass, Mill, Spring, Apiary, Kiln, Infirmary, Fishery, Shrine
+        Pine, Oak, Birch, Rock, Berry, Sticks, Fiber, Log, Cabin, Tower, Camp, Cave, Marker, Ranger, Shed, Chapel, Relay, Graveyard, Stash, Drop, Carcass, Mill, Spring, Apiary, Kiln, Infirmary, Fishery, Shrine, Waterworks, Wreck, Circle, Dispatch, SearchCamp, Logging, Orchard, SurveyPost
     }
     public enum Act
     {
@@ -84,7 +84,7 @@ namespace Ridge
     }
     public static class Catalog
     {
-        static readonly string[] items = { "Empty", "Hatchet", "Longbow", "Field knife", "Rifle", "Shotgun", "Binoculars", "Pitch torch", "Arrow", "Cartridge", "Shell", "Timber", "Stone", "Stick", "Fiber", "Blackberry", "Pelt", "Scrap", "Cloth", "Raw meat", "Roast", "Drinking water", "Creek water", "Bandage", "Hide coat", "Battery", "Flashlight", "Jaw trap", "Canteen", "Hunting spear", "War hammer", "Machete", "Dried venison", "Berry cordial", "Plate vest", "Trauma kit", "Claw hammer", "Fishing rod", "Iron axe", "Steel axe", "Pickaxe", "Sickle", "Iron ore", "Sulfur", "Iron bar", "Trout", "Grilled trout", "Raw fowl", "Roast fowl", "Venison", "Seared venison", "Hunter stew", "Sweet corn", "Snap beans", "Squash" };
+        static readonly string[] items = { "Empty", "Hatchet", "Longbow", "Field knife", "Rifle", "Shotgun", "Binoculars", "Pitch torch", "Arrow", "Cartridge", "Shell", "Timber", "Stone", "Stick", "Fiber", "Blackberry", "Pelt", "Scrap", "Cloth", "Raw meat", "Roast", "Drinking water", "Creek water", "Bandage", "Hide coat", "Battery", "Flashlight", "Jaw trap", "Canteen", "Hunting spear", "War hammer", "Machete", "Dried venison", "Berry cordial", "Plate vest", "Trauma kit", "Claw hammer", "Fishing rod", "Iron axe", "Steel axe", "Pickaxe", "Sickle", "Iron ore", "Sulfur", "Iron bar", "Trout", "Grilled trout", "Raw fowl", "Roast fowl", "Venison", "Seared venison", "Hunter stew", "Sweet corn", "Snap beans", "Squash", "Hang glider" };
         public static string Name(I i) => items[(int)i];
         public static string Cost(int[] c)
         {
@@ -110,7 +110,8 @@ namespace Ridge
         new Recipe(I.Rod,1,true,t,3,f,4),
         new Recipe(I.IronAxe,1,true,w,4,(int)I.Iron,3),new Recipe(I.SteelAxe,1,true,(int)I.IronAxe,1,m,7,h,2,(int)I.Iron,5),
         new Recipe(I.Pickaxe,1,true,w,3,r,6,f,3),new Recipe(I.Sickle,1,true,(int)I.Iron,1,t,3,f,2),
-        new Recipe(I.Stew,2,true,(int)I.Haunch,1,(int)I.Water,1,(int)I.Berry,3)
+        new Recipe(I.Stew,2,true,(int)I.Haunch,1,(int)I.Water,1,(int)I.Berry,3),
+        new Recipe(I.Glider,1,true,t,24,c,14,f,12,m,8,(int)I.Iron,4)
     };
         public static Blueprint[] Plans ={
         new Blueprint("Campfire",70,w,3,r,2),new Blueprint("Floor",180,w,10),new Blueprint("Wall",160,w,9),
@@ -135,13 +136,13 @@ namespace Ridge
         "FIELD TAPE    /    SIDE B\n\nThe animal made no tracks until it stood up. After that\nit wore the same boots as my father.",
         "PENCIL ON A BEAM\n\nKeep the fire fed. When the birds go quiet, count the legs."
     };
-        static readonly int[] Health = { 44, 76, 105, 39, 19, 12, 9, 55, 22, 92, 210, 154, 89, 36, 305, 220, 275, 320, 245, 350, 260, 310, 385, 495, 295, 355, 325, 590, 520 };
-        static readonly float[] Sizes = { 1, 1.33f, .92f, .68f, .66f, .34f, .22f, .88f, .51f, .77f, 1.39f, 1.53f, .83f, .39f, 1, 1, 1, 1, 1, 1, 1.14f, 1.09f, 1.34f, 1.5f, .93f, 1.27f, .86f, 1.54f, 1.42f };
+        static readonly int[] Health = { 44, 76, 105, 39, 19, 12, 9, 55, 22, 92, 210, 154, 89, 36, 305, 220, 275, 320, 245, 350, 260, 310, 385, 495, 295, 355, 325, 590, 520, 1160 };
+        static readonly float[] Sizes = { 1, 1.33f, .92f, .68f, .66f, .34f, .22f, .88f, .51f, .77f, 1.39f, 1.53f, .83f, .39f, 1, 1, 1, 1, 1, 1, 1.14f, 1.09f, 1.34f, 1.5f, .93f, 1.27f, .86f, 1.54f, 1.42f, 2.08f };
         public static int HP(K k) => Health[(int)k];
         public static float Size(K k) => Sizes[(int)k];
         public static bool Axe(I i) => i == I.Axe || i == I.IronAxe || i == I.SteelAxe;
         public static bool Melee(I i) => Axe(i) || i == I.Pickaxe || i == I.Sickle || i == I.Knife || i == I.Spear;
-        public static bool Tool(I i) => i > I.None && i <= I.Torch || i == I.Lamp || i == I.Rod || Melee(i);
+        public static bool Tool(I i) => i > I.None && i <= I.Torch || i == I.Lamp || i == I.Rod || i==I.Glider || Melee(i);
         public static bool Food(I i) => Produce(i) || i == I.Berry || i == I.Water || i == I.Steak || i == I.Jerky || i == I.Tonic || i == I.Fillet || i == I.RoastBird || i == I.Haunch || i == I.Stew;
         public static I Raw(Bag b) => b[I.Fish]>0 ? I.Fish : b[I.Poultry]>0 ? I.Poultry : b[I.Venison]>0 ? I.Venison : b[I.Meat]>0 ? I.Meat : I.None;
         public static bool Gun(I i) => i == I.Rifle || i == I.Shotgun;
@@ -160,7 +161,7 @@ namespace Ridge
         void Upgrade(System.Runtime.Serialization.StreamingContext _)
         {
             if (qty == null) return;
-            if (qty.Length == 40 || qty.Length == (int)I.Corn) Array.Resize(ref qty,(int)I.Count);
+            if (qty.Length == 40 || qty.Length == (int)I.Corn || qty.Length==(int)I.Glider) Array.Resize(ref qty,(int)I.Count);
             if (qty.Length != (int)I.Count) return;
             int retired = this[I.Maul] + this[I.Hammer] + this[I.Saber];
             if (retired > 0)

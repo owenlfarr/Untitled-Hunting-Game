@@ -8,6 +8,7 @@ namespace Ridge
 {
     public static partial class Checks
     {
+        public static bool HasOneRoom(Game game) => game.lobby?.rooms.Count==1;
         public static void LobbyChecks(bool internet)
         {
             var root = Path.Combine(Path.GetTempPath(), "ridge-lobby-" + Guid.NewGuid().ToString("N"));
@@ -72,7 +73,7 @@ namespace Ridge
                 Wait(() => elm.Live && ash.S.players.Count == 3, "late night arrival");
                 int oldSeat = ash.session.id, elmSeat = elm.session.id;
                 Expect(elm.S.Night && oldSeat != elm.session.id && oldSeat != host.session.id, "ownership and shared night");
-                host.S.clock = Run.Dawn - .1f;
+                host.S.clock = host.S.NightEnd - .1f;
                 Wait(() => elm.S.day == 2 && ash.S.day == 2, "daybreak replicates through lobby");
                 ash.ReturnToBrowser();
                 Wait(() => !host.S.Find(oldSeat).online && ash.lobby.rooms.Count == 1, "public disconnect and rediscovery");

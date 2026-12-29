@@ -1,5 +1,21 @@
 # Hush Ridge 4.1.1 build 11
 
+## Gameplay and package checkpoint
+
+- Main started from b2cf09b, backed up as backup/hush-before-release-20261228214548. The first networking checkpoint was 96cdde8. This checkpoint switches discovery and the wire version to protocol 6 because inventories, creatures and the clock changed. All players must upgrade together. Pre-glider inventory arrays expand on load.
+- VR gloves now curl inward with separate trigger and grip poses. Local torso placement follows tracked height. Tool-head strokes use host-checked segments, resource bounds, cooldowns, debris and haptics. The PC and VR camera remain independent of the glider bank angle.
+- Upgrades now include stone and iron plating. Reduced berry yield and hunger recovery. Added eight rare sites, the climbable southwest mast, a recoverable glider, grip steering, workbench recipe and flight simulation.
+- Daylight stays at 360 seconds. Normal night lengths depend on the saved seed and day. Every tenth night lasts 480 seconds. Blood Moon shaders, fog, warnings, particles, threat budget and the Hollow King's pursuit and memory run in the shared world. The saved kingNight field prevents a second spawn.
+- Windows self-contained publish passed 443 checks, three-player LAN and forced relay tests. Render review exported 58 frames. Local mixed gameplay with an additional PC seat passed ownership, hand replication, Blood Moon, King replication, daybreak, both hosting directions and private save resume. Verification details are in TESTING.md.
+- Android IL2CPP build completed. APK SHA-256 1096c7061f70483c41b4931aa17fac14b19da36e4c1ea18885f8634b4664d6fc. Windows ZIP SHA-256 a9c01a233e080dec243c168c6668402455e8fb718de14f2b6e390a806e599dc9. These local builds are for sideload testing. The Quest package is signed with the existing development key.
+
+## Known limitations and next work
+
+1. Test real Quest controllers, view comfort, tracking loss, physical swing tolerances, the Android service, voice, reconnect and performance on Wi-Fi between separate networks. Measure longer sessions and impaired networks. No physical headset was available. Relay availability depends on the free service allowance.
+2. Finish tracked object weight, grabbing and throwing, weapon-specific reloads, physical inventory, full hand orientation replication and extended climbing. The glider stays deployed until landing for comfort. Add glider wear, repairs, wind cues and collision checks for the wings.
+3. Continue the wildlife and ecology pass, cave expansion, environment and weather effects, psychological director, more creature behaviors and distinct sound assets. Current King sounds layer existing cues. Build and test the requested underground silo, mansion, passenger wreck and other large monuments. The new wreck site is a vehicle.
+4. Run long mixed hardware sessions before store submission, profile GPU load, tune balance, validate release signing and check the store portal. This is a playable checkpoint and does not complete every goal in the continuation brief.
+
 ## Networking checkpoint
 
 - Pulled b2cf09b into main and created a local backup branch before editing. This release adds an encrypted WSS route to LAN and HyperDHT. Public and private matchmaking share the Windows and Quest worker implementation. Updates include the browser status, worker packages, Android build settings and validation.

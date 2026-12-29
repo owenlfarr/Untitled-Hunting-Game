@@ -83,7 +83,7 @@ namespace Ridge
             }
             foreach (var p in w.Near(origin, 210))
                 if (p.Site && p.kind != Node.Stash)
-                    Marker(p.pos, p.kind == Node.Cave ? "?" : p.kind == Node.Tower ? "T" : p.kind == Node.Camp ? "C" : "+", S.Gone(p.id) ? Ghost : Paper);
+                    Marker(p.pos, p.Summit ? "G" : p.kind == Node.Cave ? "?" : p.kind == Node.Tower ? "T" : p.kind == Node.Camp ? "C" : "+", S.Gone(p.id) ? Ghost : Paper);
             foreach (var b in S.structures)
                 if (b.kind == B.Fire)
                     Marker(b.p, "F", Amber);

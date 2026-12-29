@@ -39,7 +39,7 @@ namespace Ridge.Editor
             guest.Hurt(150);
             sim.Do(host, new Controls { action = Act.Use });
             Check(guest.Alive, "Revival failed");
-            sim.s.clock = Run.Dawn - .01f;
+            sim.s.clock = sim.s.NightEnd - .01f;
             sim.Tick(.025f);
             var copy = Codec.Decode<Run>(Codec.Encode(sim.s));
             Check(copy.players.Count == 2 && copy.day == 2, "Save and dawn check failed");
