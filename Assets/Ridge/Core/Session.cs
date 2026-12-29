@@ -177,7 +177,7 @@ namespace Ridge
             if (run == null) return true;
             if (run.players == null || run.players.Count < 1 || run.players.Count > 4 ||
                 run.day < 1 || run.weather < 0 || run.weather > (int)Sky.Quake ||
-                !(run.clock >= 0 && run.clock <= 841) || run.spent == null) return false;
+                !(run.clock >= 0 && run.clock <= 841) || run.spent == null || run.originalCamps?.Length > 16384) return false;
             for (int i = 0; i < run.players.Count; i++)
             {
                 var h = run.players[i];
@@ -357,7 +357,7 @@ namespace Ridge
                     if (hostKey != null)
                         using (var mac = new System.Security.Cryptography.HMACSHA256(Encoding.UTF8.GetBytes(Identity)))
                             token = BitConverter.ToString(mac.ComputeHash(Encoding.ASCII.GetBytes(hostKey)), 0, 16).Replace("-", "");
-                    client.Write(Pack(new Request { protocol = 7, who = Clean(name), key = token, code = pin }));
+                    client.Write(Pack(new Request { protocol = 8, who = Clean(name), key = token, code = pin }));
                 }
                 catch (Exception) { error = "Cannot reach that host"; }
             })
@@ -456,7 +456,7 @@ namespace Ridge
                     continue;
                 if (slot == 0)
                 {
-                    if (req.protocol != 7)
+                    if (req.protocol != 8)
                     {
                         link.Write(Pack(new Frame { fail = "Everyone needs Hush Ridge 4.1.1 build 12" }));
                         members[link] = -1;
@@ -608,8 +608,8 @@ namespace Ridge
             Run previous = State;
             var before = Me;
             State = update;
-            if (Land == null || Land.seed != State.seed)
-                Land = new Wilderness(State.seed);
+            if (previous == null || Land == null || Land.seed != State.seed)
+                Land = new Wilderness(State.seed,State.originalCamps);
             prediction = new Simulation(State, Land);
             goals.Clear();
             tracking.Clear();

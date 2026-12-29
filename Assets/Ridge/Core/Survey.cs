@@ -36,7 +36,11 @@ namespace Ridge
                     int c = elev < .15f ? 0x4c7981 : Abs(w.Road(z) - x) < 2.7f ? 0xbba889 : contour ? 0x85825d : Geo.Blend(0x414d36, 0x94875c, Sat(.1f + elev / 61));
                     int region = Almanac.Region(V(x,0,z),S.seed);
                     bool border = region != Almanac.Region(V(x+8/scale,0,z),S.seed) || region != Almanac.Region(V(x,0,z+8/scale),S.seed);
-                    c = border ? Paper : Geo.Blend(c,Almanac.Ink[region],regionalMap ? .54f : .24f);
+                    // Preserve thin channels at regional scale, where a single
+                    // map cell covers twenty metres and can straddle a river.
+                    bool wet = elev<=0 || regionalMap && w.Shore(x,z)<7;
+                    c = wet ? (elev<-.8f ? 0x326989 : 0x539eb2) :
+                        border ? Paper : Geo.Blend(c,Almanac.Ink[region],regionalMap ? .54f : .24f);
                     Rect(u + i * 8 - 4, v + j * 8 - 4, 8, 8, c);
                 }
             for (int j = -3; j <= 3; j++)

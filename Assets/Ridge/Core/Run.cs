@@ -148,6 +148,8 @@ namespace Ridge
         public int seed, day = 1, serial = 1, peak, weather, visitors;
         public float clock, elapsed, wind, nextWeather = 215, nextEvent = 36, silence, lightning, spawn = 22;
         public bool ended;
+        // Null only on legacy saves, captured once when those worlds load.
+        public int[] originalCamps;
         public List<Hunter> players = new List<Hunter>();
         public List<Beast> animals = new List<Beast>();
         public List<Piece> structures = new List<Piece>();
@@ -325,7 +327,7 @@ namespace Ridge
                 f = new Focus { s = s, label = label };
             }
             if (best >= 3.4f && w.Shore(org.X, org.Z) < 2.4f)
-                f = new Focus { creek = true, label = "Fill from creek" };
+                f = new Focus { creek = true, label = "Collect water" };
             return f;
         }
         public Piece Preview(Hunter h, Wilderness w, B b, int r, out string error)

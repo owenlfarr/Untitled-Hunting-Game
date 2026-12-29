@@ -16,8 +16,8 @@ const test = process.env.HUSH_TEST_GROUP
 // Photon limits concurrently active app versions. Isolate automated tests
 // by room name within the same version as the shipping client.
 const prefix = test ? 't-' + createHash('sha256').update(test).digest('hex').slice(0,16) + '-' : ''
-const publicRoom = prefix + 'v7-pub-'
-const privateRoom = prefix + 'v7-priv-'
+const publicRoom = prefix + 'v8-pub-'
+const privateRoom = prefix + 'v8-priv-'
 
 module.exports = function photonLobby (mode, send) {
   if (mode === 'lan' || mode === 'dht') return null

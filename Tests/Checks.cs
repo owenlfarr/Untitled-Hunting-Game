@@ -16,11 +16,88 @@ namespace Ridge
             passed++;
             Console.WriteLine("PASS  " + label);
         }
+        static void WatersAndHotbar(string root)
+        {
+            var w=new Wilderness(7524);
+            var guest=new Wilderness(7524);
+            var other=new Wilderness(458);
+            bool different=false, identical=true, spread=true;
+            int total=0;
+            Vector3 wet=Vector3.Zero;
+            // Check distant corners and the middle of every 1536 m sector.
+            for(int x=-4608;x<4608;x+=1536)
+                for(int z=-4608;z<4608;z+=1536)
+                {
+                    int samples=0;
+                    for(int a=x+8;a<x+1536;a+=16)
+                        for(int b=z+8;b<z+1536;b+=16)
+                        {
+                            float edge=w.Shore(a,b);
+                            if(edge>=0) continue;
+                            samples++; total++;
+                            if(edge<-20 && a>1500 && b>1500) wet=w.Point(a,b);
+                            if(w.Y(a,b)>=0 || w.Shore(a,b)!=guest.Shore(a,b)) identical=false;
+                            if(other.Shore(a,b)>10) different=true;
+                        }
+                    spread &= samples>50 && samples<3600;
+                }
+            Expect(spread && total>4000,"water reaches every sector without overwhelming the land");
+            Expect(identical && different,"deterministic water and fishing boundaries vary with seed");
+            Expect(wet.Y<0 && w.Shore(wet.X,wet.Z)<-20,"broad deep water far from the original creek");
+            Expect(w.Sites.All(p=>Math.Abs(w.Y(p.pos.X,p.pos.Z)-p.pos.Y)<.01f),"water preserves original site elevations");
+            var world=new Run{seed=7524};
+            world.structures.Add(new Piece{kind=B.Floor,hp=180,p=wet});
+            var old=new Simulation(world);
+            var migrated=Codec.Decode<Run>(Codec.Encode(world));
+            var clientLand=new Wilderness(migrated.seed,migrated.originalCamps);
+            Expect(old.land.Shore(wet.X,wet.Z)>0 && old.land.Y(wet.X,wet.Z)>0 &&
+                old.land.Y(wet.X,wet.Z)==clientLand.Y(wet.X,wet.Z),"legacy camp stays dry on host and client");
+
+            var dir=Path.Combine(root,"hotbar");
+            using var g=new Game(dir);
+            g.Start(false,false,7524);
+            void Frame(Keys k) => g.Step(k,.03f);
+            var row=g.settings.hotbar;
+            var bag=g.Self.bag;
+            int X(I item) => 230+78*(Enumerable.Range(0,bag.Slots).First(i=>bag.At(i)==item)%6);
+            int Y(I item) => 264+78*(Enumerable.Range(0,bag.Slots).First(i=>bag.At(i)==item)/6);
+            int Slot(int key) => 230+68*(key-1);
+            void Bind(I item,int key) => Frame(new Keys{mx=X(item),my=Y(item),number=key});
+            Frame(new Keys{tab=true});
+            Expect(row.Length==6 && row.All(i=>i==I.None),"six empty hotbar positions on first run");
+            Bind(I.Knife,6); Bind(I.Axe,1);
+            Frame(new Keys{mx=X(I.Lamp),my=Y(I.Lamp),click=true,held=true});
+            Frame(new Keys{mx=Slot(3),my=595,attackUp=true});
+            Frame(new Keys{mx=X(I.Wrap),my=Y(I.Wrap),click=true});
+            Frame(new Keys{mx=Slot(4),my=595,click=true});
+            Expect(row.SequenceEqual(new[]{I.Axe,I.None,I.Lamp,I.Wrap,I.None,I.Knife}),"numbers, drag and two clicks assign exact slots");
+            Frame(new Keys{mx=Slot(6),my=595,click=true,held=true});
+            Frame(new Keys{mx=Slot(1),my=595,attackUp=true});
+            Expect(row[0]==I.Knife && row[5]==I.Axe,"slot drag swaps without dropping items");
+            Bind(I.Knife,3);
+            Frame(new Keys{mx=Slot(1),my=595,right=true});
+            Bind(I.Water,5);
+            Expect(row.SequenceEqual(new[]{I.None,I.None,I.Knife,I.Wrap,I.Water,I.Axe}) &&
+                Codec.Decode<Prefs>(File.ReadAllText(g.config)).hotbar.SequenceEqual(row),"moving and clearing save immediately without duplicates");
+            Frame(new Keys{tab=true});
+            Frame(new Keys{number=3});
+            Expect(g.Self.held==I.Knife,"third number uses third slot across gaps");
+            Frame(new Keys{number=4});
+            Frame(new Keys{wheel=-1});
+            Expect(bag[I.Wrap]==0 && row[3]==I.Wrap && row[4]==I.Water && g.Self.held==I.Axe,
+                "consumption leaves shortcuts in place and wheel cycles assigned tools");
+            Frame(new Keys());
+            var badges=g.ui.Where(q=>q.y==561 && q.h==20 && q.color==0x101916).OrderBy(q=>q.x).ToArray();
+            Expect(badges.Length==6 && badges.Select(q=>q.sx).SequenceEqual(new float[]{32,64,96,128,160,192}),
+                "HUD renders key glyphs 1 2 3 4 5 6 in fixed order");
+        }
+
         public static void RunAll()
         {
             string root = Path.Combine(Path.GetTempPath(), "ridge-" + Guid.NewGuid().ToString("N"));
             try
             {
+                WatersAndHotbar(root);
                 ReleaseScenarios();
                 FieldChecks();
                 ExpeditionChecks(root);

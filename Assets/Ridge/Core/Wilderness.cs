@@ -50,11 +50,129 @@ namespace Ridge
         }
         public float Creek(float z) => -13 + 9 * Sin(z * .039f) + 16 * Sin(z * .013f);
         public float Road(float z) => 6 + 17 * Sin(z * .036f) + 24 * Sin(z * .01f);
-        public float Shore(float x, float z)
+        // First place the original sites, using the original shoreline. Carve
+        // the new channels afterwards so old cache IDs and cave seeds survive.
+        float OriginalShore(float x, float z)
         {
             float d = Abs(x - Creek(z)) - 2.9f - 1.3f * Sin(z * .1f);
             return Min(d, Min(Sqrt((x + 46) * (x + 46) + (z - 67) * (z - 67)) - 27, Abs(x - 330 * Sin(z * .003f) - 356) - 6));
         }
+
+        // Sample long, continuous channel centre lines at 8 m intervals.
+        // Adjacent strips have a dry margin beyond the entire bank falloff.
+        sealed class River
+        {
+            readonly Vector2[] line=new Vector2[2*Border/8+1];
+            public River(int strip,int salt,int span)
+            {
+                float phase=Turn*Rand(strip,0,salt), bend=Turn*Rand(strip,1,salt);
+                float size=span>800 ? 1.53f : 1;
+                float width=4+Rand(strip,2,salt)*5;
+                for(int i=0;i<line.Length;i++)
+                {
+                    float t=i*8-Border;
+                    float path=112*Sin(t*.0038f+phase)+51*Sin(t*.0092f+bend)+13*Sin(t*.027f+phase+bend);
+                    float varying=width+1.7f*Sin(t*.017f+phase)+.7f*Sin(t*.034f+bend);
+                    line[i]=new Vector2((strip+.5f)*span+size*path,Max(3.4f,varying));
+                }
+            }
+            public float Edge(float across,float along)
+            {
+                float t=Clip((along+Border)/8,0,line.Length-1);
+                int i=System.Math.Min((int)t,line.Length-2);
+                var v=Vector2.Lerp(line[i],line[i+1],t-i);
+                return Abs(across-v.X)-v.Y;
+            }
+        }
+        struct Lake
+        {
+            public float x,z,rx,rz,side;
+            public float Edge(float px,float pz)
+            {
+                float u=(px-x)/rx, v=(pz-z)/rz;
+                // A second offset lobe makes coves and narrow necks.
+                float main=Sqrt(u*u+v*v)-1;
+                u=(u-.64f*side)*1.39f; v=(v+.54f)*1.58f;
+                float bay=(Sqrt(u*u+v*v)-1)*.69f;
+                float d=Min(main,bay)*Min(rx,rz);
+                return d+2.4f*Sin(px*.114f+pz*.041f)+1.5f*Sin(pz*.18f-px*.059f);
+            }
+        }
+        struct Reserve
+        {
+            public float x,z,radius,fade;
+        }
+        readonly Dictionary<int,List<Reserve>> dryGround=new Dictionary<int,List<Reserve>>();
+        readonly River[] rivers=new River[16], tributaries=new River[10];
+        readonly Lake[,] lakes=new Lake[18,18];
+        bool watersReady;
+        void Protect(float x,float z,float radius,float fade)
+        {
+            float r=radius+fade+8; // include the submerged, gently sloping bank
+            for(int i=(int)Floor((x-r)/64);i<=(int)Floor((x+r)/64);i++)
+                for(int j=(int)Floor((z-r)/64);j<=(int)Floor((z+r)/64);j++)
+                {
+                    int key=Key(i,j);
+                    if(!dryGround.TryGetValue(key,out var list)) dryGround[key]=list=new List<Reserve>();
+                    list.Add(new Reserve{x=x,z=z,radius=radius,fade=fade});
+                }
+        }
+        void Waterways(int[] camps)
+        {
+            for(int i=0;i<rivers.Length;i++) rivers[i]=new River(i-8,seed+315,640);
+            for(int i=0;i<tributaries.Length;i++) tributaries[i]=new River(i-5,seed+786,1024);
+            for(int i=0;i<18;i++) for(int j=0;j<18;j++)
+            {
+                lakes[i,j]=new Lake {
+                    x=(i-9+.33f+.34f*Rand(i,j,seed+651))*576,
+                    z=(j-9+.33f+.34f*Rand(i,j,seed+652))*576,
+                    rx=34+Rand(i,j,seed+653)*45, rz=32+Rand(i,j,seed+654)*43,
+                    side=Rand(i,j,seed+655)<.5f ? -1 : 1
+                };
+            }
+            Protect(0,0,175,32);
+            foreach(var spot in Sites)
+            {
+                var p=spot.pos;
+                if(spot.Alpine) Protect(p.X,p.Z,134,32);
+                else if(spot.kind==Node.Cave)
+                {
+                    Protect(p.X,p.Z+12,27,20);
+                    Protect(p.X,p.Z+57,39,22);
+                }
+                else Protect(p.X,p.Z,spot.kind==Node.Stash ? 2 : 9,Clip(p.Y*.8f,8,64));
+            }
+            // Only old worlds need these fixed pads. Building in an updated
+            // world never moves the river or changes terrain under a client.
+            if(camps!=null) foreach(int key in camps)
+                Protect((key/2048-1000)*12+6,(key%2048-1000)*12+6,12,24);
+            watersReady=true;
+        }
+        float NewShore(float x,float z,out float preserve)
+        {
+            preserve=0;
+            if(!watersReady || Abs(x)>=Border+200 || Abs(z)>=Border+200) return 1000;
+            float channel=rivers[8+(int)Floor(x/640)].Edge(x,z);
+            float branch=tributaries[5+(int)Floor(z/1024)].Edge(z,x);
+            int a=(int)Floor(x/576),b=(int)Floor(z/576);
+            float basin=lakes[9+a,9+b].Edge(x,z);
+            // Fade just the dry apron to zero influence at every basin edge.
+            float rim=Max(Abs(x-(a+.5f)*576),Abs(z-(b+.5f)*576));
+            if(rim>232) basin=Mix(basin,100,Ease(Sat((rim-232)/56)));
+            float d=Min(Min(channel,branch),basin);
+            if(d>=96) return d;
+            if(dryGround.TryGetValue(Key((int)Floor(x/64),(int)Floor(z/64)),out var pads))
+                foreach(var pad in pads)
+                {
+                    float u=x-pad.x,v=z-pad.z;
+                    float inside=pad.radius+pad.fade-Sqrt(u*u+v*v);
+                    d=Max(d,inside);
+                    if(inside<=0) continue;
+                    preserve=Max(preserve,Ease(Sat(inside/pad.fade)));
+                }
+            return d;
+        }
+        public float Shore(float x,float z) => Min(OriginalShore(x,z),NewShore(x,z,out _));
         // Site placement must use the original height field, including on old saves.
         // Once generation finishes, grade the terrain under the actual foundation.
         bool sitesReady;
@@ -120,7 +238,7 @@ namespace Ridge
             float cap=118-.27f*Max(0,v-12)-1.55f*Max(0,Max(Abs(u)-26,Max(-v-7,v-83)));
             relief=Max(relief,cap);
             // Keep the portal and first room level beneath the main spire.
-            float blend=Ease(Sat((132-r)/38))*Ease(Sat((Shore(x,z)-34)/36));
+            float blend=Ease(Sat((132-r)/38))*Ease(Sat((OriginalShore(x,z)-34)/36));
             return Mix(ground,Max(ground,relief),blend);
         }
         public float Y(float x, float z)
@@ -132,7 +250,7 @@ namespace Ridge
         }
         float NaturalHeight(float x, float z)
         {
-            float edge = Shore(x, z);
+            float edge = OriginalShore(x, z);
             if (edge <= 0)
                 return Max(-1.6f, edge * .23f);
             // A broad alluvial bench separates the creek from the foothills.
@@ -143,7 +261,16 @@ namespace Ridge
             float m = Sqrt(x * x + z * z);
             float baseY = Mix(1.6f, meadow + hills * Ease(Sat((edge - 34) / 85)), Ease(Sat((m - 24) / 72)));
             float raw=Min(.22f * edge, Mix(.64f, baseY, Ease(Sat(edge / 35)))) + mountain * Ease(Sat((edge - 60) / 235)) * Ease(Sat((m - 65) / 185));
-            return sitesReady ? SummitHeight(x,z,raw) : raw;
+            if(!sitesReady) return raw;
+            float natural=SummitHeight(x,z,raw);
+            if(!watersReady) return natural;
+            float bank=NewShore(x,z,out float preserve);
+            if(bank>=96 || preserve>=1) return natural;
+            if(bank<=0) return Max(-1.6f,bank*.23f);
+            // Keep the first twenty metres walkable, then ease into the hills.
+            float rise=Max(0,bank-20);
+            float cut=bank*.185f+.014f*rise*rise;
+            return Mix(Min(natural,cut),natural,preserve);
         }
         public Vector3 Point(float x, float z) => V(x, Y(x, z), z);
         public Vector3 Ground(Vector3 p) => Point(p.X, p.Z);
@@ -153,7 +280,7 @@ namespace Ridge
             p.Y = Max(-.67f, p.Y);
             return p;
         }
-        public Wilderness(int seed)
+        public Wilderness(int seed,int[] camps=null)
         {
             this.seed = seed;
             Site(Node.Cabin, 13, 25);
@@ -208,6 +335,7 @@ namespace Ridge
             }
             sitesReady = true;
             RaisePeaks();
+            Waterways(camps);
         }
         public float Slope(float x, float z) => Max(Abs(Y(x + 2, z) - Y(x - 2, z)), Abs(Y(x, z + 2) - Y(x, z - 2))) * .25f;
         void Site(Node k, float x, float z,bool alpine=false)

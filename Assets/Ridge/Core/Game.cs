@@ -100,6 +100,7 @@ namespace Ridge
             session = new Session(root);
             session.audio = x => { if (!settings.mute) speech?.Invoke(x); };
             lastSound = 0;
+            CancelHotbarEdit();
             matched = 0;
             heldRepeat = 0;
             visit = -1;
@@ -297,8 +298,9 @@ namespace Ridge
             cmd.pitch = pitch;
             voiceDown = settings.voice && Live && k.ptt && Captured;
             var prior = page;
-            if (page != Page.Pack || vr) draggedItem = I.None;
+            if (page != Page.Pack) CancelHotbarEdit();
             Layout();
+            if (prior == Page.Pack && page != Page.Pack) CancelHotbarEdit();
             if (page == Page.Title || page == Page.Confirm && !replaceAsHost || (Live && S.ended)) CloseLobby();
             if (session.Remote || Live)
             {
@@ -367,11 +369,17 @@ namespace Ridge
             }
             if (k.jump)
                 Send(Act.Jump);
-            var slots = vr ? Quick : settings.hotbar;
+            var slots = settings.hotbar;
             if (k.number > 0 && k.number <= slots.Length)
             {
                 var chosen = slots[k.number - 1];
-                if (chosen != I.None && h.bag[chosen] > 0) Send(Act.Equip, (int)chosen);
+                if (chosen != I.None && h.bag[chosen] > 0)
+                {
+                    plan = -1;
+                    Send(Act.Equip, (int)chosen);
+                    return;
+                }
+                h.Say(chosen == I.None ? "Open your pack to assign slot " + k.number : "Out of " + Catalog.Name(chosen));
             }
             if (k.useWater)
                 Send(Act.Equip, (int)I.Water);
@@ -397,6 +405,8 @@ namespace Ridge
             }
             if (k.wheel != 0 || k.next || k.prev)
             {
+                // Keep controller cycling available before any tools are pinned.
+                if (vr && !slots.Any(it => Catalog.Tool(it) && h.bag[it]>0)) slots = Quick;
                 int i = Array.IndexOf(slots, h.held);
                 int direction = k.wheel > 0 || k.prev ? -1 : 1;
                 if (i < 0 && direction < 0) i = 0;

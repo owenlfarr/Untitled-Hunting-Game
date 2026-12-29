@@ -21,7 +21,10 @@ namespace Ridge
                 foreach (var hunter in s.players)
                     if (hunter.held == I.Hammer || hunter.held == I.Maul || hunter.held == I.Saber)
                         hunter.held = hunter.bag[I.Axe] > 0 ? I.Axe : I.None;
-            land = reuse ?? new Wilderness(s.seed);
+            if(s.originalCamps==null && reuse==null)
+                s.originalCamps=s.structures.Where(b=>b.site==0)
+                    .Select(b=>Wilderness.Key((int)Floor(b.p.X/12),(int)Floor(b.p.Z/12))).Distinct().ToArray();
+            land = reuse ?? new Wilderness(s.seed,s.originalCamps);
             if (reuse != null)
                 return;
             foreach (var h in s.players)
@@ -507,7 +510,7 @@ namespace Ridge
                         h.Say("Used " + Catalog.Name(item));
                     }
                     else
-                        h.Say(item == I.Meat || item == I.Fish || item == I.Venison || item == I.Poultry || item == I.Dirty ? "Use a lit fire" : item == I.Coat || item == I.Vest ? "Worn automatically" : "Material or ammunition");
+                        h.Say(item == I.Meat || item == I.Fish || item == I.Venison || item == I.Poultry || item == I.Dirty ? "Use a lit fire" : item == I.Coat || item == I.Vest || item == I.ScaleArmor ? "Worn automatically" : "Material or ammunition");
                     break;
                 case Act.Craft:
                     if (n >= Catalog.Recipes.Length)

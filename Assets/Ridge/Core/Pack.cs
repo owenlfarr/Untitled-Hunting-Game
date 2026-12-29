@@ -274,53 +274,98 @@ namespace Ridge
     "Cook, boil and keep warm.","Aim up to build a ceiling.","U + 12 stone to reinforce.","Shoot through the opening.","Open and close with interact.","Shelter over a fire heals you.",
     "Aim down indoors. Leave top open.","A low barrier.","Store extra supplies.","Unlocks every recipe nearby.","Collect clean water.","Hurts attackers.","A raised lookout with a ladder.","Triggers once on contact.","Reinforced stone base.","Leave a passage open.","A hinged fence section.","Aim at floor, wall or ceiling.","Equip a sickle to sow corn.","Smelt iron ore using timber.","3 x 1.5 m / Rotate to turn.","1.5 x 1.5 m balcony tile.","Fits half a floor edge.","1.5 m hinged gate.","Equip a sickle to sow beans.","Equip a sickle to sow squash.","Lights a field up to 68 m away."};
 
-        I draggedItem;
-        int draggedSlot = -1;
-        void DrawHotbar(Hunter h, int left, int top, bool editing)
+        I draggedItem, pendingItem;
+        int sourceSlot = -1;
+
+        void CancelHotbarEdit()
+        {
+            draggedItem = pendingItem = I.None;
+            sourceSlot = -1;
+        }
+
+        // Slot numbers never depend on bag order or how many items are owned.
+        // Reassigning an existing shortcut trades places with the destination.
+        void AssignSlot(int index, I item)
+        {
+            var row = settings.hotbar;
+            if (index < 0 || index >= row.Length || row[index] == item) return;
+            int previous = item == I.None ? -1 : Array.IndexOf(row,item);
+            if (previous >= 0) row[previous] = row[index];
+            row[index] = item;
+            try { Codec.Save(config, settings); }
+            catch (System.IO.IOException) { Self.Say("Could not save hotbar to disk"); }
+            catch (UnauthorizedAccessException) { Self.Say("Could not save hotbar to disk"); }
+        }
+
+        void DrawHotbar(Hunter h, int left, int top, bool editing, I selected = I.None)
         {
             var slots = settings.hotbar;
             int hovered = -1;
-            for (int j=0;j<6;j++)
-                if (editing && Hover(left+64*j,top,58,58)) hovered = j;
-            if (hovered >= 0 && k.click && slots[hovered] != I.None)
+            if (editing)
             {
-                draggedItem = slots[hovered];
-                draggedSlot = hovered;
-            }
-            if (hovered >= 0 && k.right && draggedItem == I.None)
-                slots[hovered] = I.None;
-            if (editing && draggedItem != I.None && (k.attackUp || !k.held))
-            {
-                if (hovered >= 0 && (draggedSlot >= 0 || h.bag[draggedItem] > 0))
+                for (int j=0;j<slots.Length;j++)
+                    if (Hover(left+68*j,top,62,62)) hovered = j;
+                if (k.number >= 1 && k.number <= slots.Length && selected != I.None && h.bag[selected]>0)
                 {
-                    int previous = Array.IndexOf(slots,draggedItem);
-                    if (previous >= 0 && previous != hovered)
-                        slots[previous] = draggedSlot >= 0 ? slots[hovered] : I.None;
-                    slots[hovered] = draggedItem;
+                    AssignSlot(k.number-1,selected);
+                    CancelHotbarEdit();
                 }
-                draggedItem = I.None;
+                else if (hovered >= 0 && (k.right || k.del) && draggedItem==I.None)
+                {
+                    AssignSlot(hovered,I.None);
+                    CancelHotbarEdit();
+                }
+                else if (hovered >= 0 && k.click && pendingItem != I.None && draggedItem==I.None)
+                {
+                    if(h.bag[pendingItem]>0) AssignSlot(hovered,pendingItem);
+                    CancelHotbarEdit();
+                }
+                else if (hovered >= 0 && k.click && slots[hovered] != I.None)
+                {
+                    if(vr) AssignSlot(hovered,I.None);
+                    else
+                    {
+                        draggedItem = slots[hovered];
+                        sourceSlot = hovered;
+                    }
+                }
+                if (draggedItem != I.None && (k.attackUp || !k.held))
+                {
+                    if (hovered >= 0 && (sourceSlot >= 0 || h.bag[draggedItem] > 0))
+                    {
+                        AssignSlot(hovered,draggedItem);
+                        pendingItem = I.None;
+                    }
+                    else if (sourceSlot < 0 && h.bag[draggedItem] > 0)
+                        pendingItem = draggedItem;
+                    draggedItem = I.None;
+                    sourceSlot = -1;
+                }
             }
-            for (int j=0;j<6;j++)
+            for (int j=0;j<slots.Length;j++)
             {
-                int x = left + 64*j;
+                int x = left + 68*j;
                 I item = slots[j];
                 bool owned = item != I.None && h.bag[item] > 0;
                 bool active = owned && item == h.held;
                 bool over = j == hovered;
-                Rect(x,top,58,58,over ? Sea : active ? Amber : 0x697b6e,235);
-                Rect(x+2,top+2,54,54,over ? 0x324942 : active ? 0x694329 : Dark,248);
+                int border = over ? Sea : active ? Amber : 0x697b6e;
+                Rect(x,top,62,62,border,245);
+                Rect(x+2,top+2,58,58,over ? 0x324942 : active ? 0x694329 : Dark,248);
                 if (item != I.None)
                 {
-                    Icon((int)item,x+10,top+7,43,owned ? 255 : 80);
+                    Icon((int)item,x+12,top+9,43,owned ? 255 : 80);
                     if (h.bag[item] != 1)
                     {
-                        Rect(x+29,top+38,27,18,Dark,230);
-                        Text(h.bag[item].ToString(),x+42,top+38,16,owned ? Paper : Red,255,true);
+                        Rect(x+30,top+41,30,19,Dark,240);
+                        Text("x"+h.bag[item],x+45,top+42,16,owned ? Paper : Red,255,true);
                     }
                 }
-                Text((j+1).ToString(),x+5,top+3,16,active ? Amber : Paper);
+                // Draw the key after the icon on its own opaque badge.
+                Rect(x,top,21,21,over ? Sea : active ? Amber : Paper);
+                Text((j+1).ToString(),x+10,top,20,Dark,255,true);
             }
-            if (editing && draggedItem != I.None)
+            if (editing && draggedItem != I.None && k.held)
             {
                 Rect(k.mx-24,k.my-24,48,48,Dark,214);
                 Icon((int)draggedItem,k.mx-22,k.my-22,44);
@@ -372,6 +417,7 @@ namespace Ridge
                 select = start == 0 ? perPage : 0;
                 return;
             }
+            I pointed = I.None;
             int cols = build ? 5 : 6;
             int cell = build ? 58 : 73;
             for (int i = start; i < start + perPage; i++)
@@ -386,10 +432,15 @@ namespace Ridge
                 if (i >= total)
                     continue;
                 var it = craft ? Catalog.Recipes[i].item : build ? I.None : src.At(i);
-                if (page == Page.Pack && !vr && hover && k.click)
+                if (page == Page.Pack && hover)
                 {
-                    draggedItem = it;
-                    draggedSlot = -1;
+                    pointed = it;
+                    if (k.click)
+                    {
+                        pendingItem = I.None;
+                        draggedItem = it;
+                        sourceSlot = -1;
+                    }
                 }
                 Icon(build ? 100 + PlanId(i) : (int)it, x + (build ? 21 : 9), y + 4, build ? 45 : 54);
                 if (build || craft)
@@ -405,6 +456,12 @@ namespace Ridge
                         Rect(x + 4, y + 4, 17, 17, Amber);
                         Text("E", x + 8, y + 3, 17, Dark);
                     }
+                    int shortcut = cache ? -1 : Array.IndexOf(settings.hotbar,it);
+                    if (shortcut >= 0)
+                    {
+                        Rect(x+3,y+51,19,19,Paper);
+                        Text((shortcut+1).ToString(),x+12,y+51,18,Dark,255,true);
+                    }
                     Rect(x + 44, y + 51, 26, 19, Dark, 236);
                     Text(src[it].ToString(), x + 57, y + 51, 18, Paper, 255, true);
                 }
@@ -412,7 +469,7 @@ namespace Ridge
             Rect(699, 240, 365, 306, 0x1c2925);
             if (total == 0)
             {
-                if (!vr && page == Page.Pack) DrawHotbar(h,212,573,true);
+                if (page == Page.Pack) DrawHotbar(h,212,573,true);
                 Text("Empty", 722, 264, 26);
                 Text(cache ? "Pick a Backpack item to store." : "Collect supplies in the woods.", 722, 328, 20, Ghost);
                 return;
@@ -486,8 +543,8 @@ namespace Ridge
                     if (box != null && Button("STORE ONE", 851, 490, 194, 40, false, 18))
                         Send(Act.Deposit, (int)item);
                 }
-                if (cache || vr)
-                    Text(cache ? "Take supplies, or open Backpack to deposit." : "E marks the item in your hands.", 212, 572, 19, Ghost);
+                if (cache)
+                    Text("Take supplies, or open Backpack to deposit.", 212, 572, 19, Ghost);
                 if (Button("BUILD FIRE", 699, 565, 173, 49, false, 18))
                 {
                     page = Page.Build;
@@ -501,10 +558,12 @@ namespace Ridge
             }
             if (h.notice > 0 && h.message.Length < 51)
                 Text(h.message, 212, 637, 17, Amber);
-            if (!vr && page == Page.Pack)
+            if (page == Page.Pack)
             {
-                Text("Drag items to slots  /  Right-click to clear",212,551,17,Ghost);
-                DrawHotbar(h,212,573,true);
+                DrawHotbar(h,212,573,true,pointed == I.None ? item : pointed);
+                Text(pendingItem != I.None ? "Choose a slot for " + Catalog.Name(pendingItem) :
+                     vr ? "Select item then slot  /  Tap filled slot to clear" :
+                     "HOTBAR   Drag or press 1-6   /   Right-click to clear",212,551,17,pendingItem != I.None ? Sea : Ghost);
             }
         }
     }

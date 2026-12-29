@@ -352,7 +352,7 @@ namespace Ridge
                     Text("WARM SHELTER  +", 44, 510, 18, Sea);
                 if (!vr && !zoom)
                 {
-                    DrawHotbar(h, 451, 563, false);
+                    DrawHotbar(h, 439, 561, false);
                 }
                 if (pull > 0)
                     Rect(591, 379, 98 * pull, 4, Amber);
@@ -538,7 +538,7 @@ namespace Ridge
             Panel("Field guide");
             if (Button("Open illustrated bestiary", 211, 599, 370))
                 leaf = Live ? Almanac.First(Almanac.Region(Self.p,S.seed)) : 0;
-            string[] pc = { "WASD  Move    Shift  Run    Ctrl  Crouch    Space  Jump", "E  Interact / revive    LMB  Attack    RMB  Aim    R  Reload", "1-6  Hotbar   Wheel  Tools    F  Light    V  Talk    Esc  Pause", "Tab  Pack    C  Craft    B  Build    R  Rotate    LMB  Place", "H  Heal   G  Eat   T  Drink   J  Repair   U  Upgrade   Axe  Dismantle   M  Map" };
+            string[] pc = { "WASD  Move    Shift  Run    Ctrl  Crouch    Space  Jump", "E  Interact / revive    LMB  Attack    RMB  Aim    R  Reload", "1-6  Use slot / assign in pack    Wheel  Tools    F  Light    V  Talk    Esc  Pause", "Tab  Pack    C  Craft    B  Build    R  Rotate    LMB  Place", "H  Heal   G  Eat   T  Drink   J  Repair   U  Upgrade   Axe  Dismantle   M  Map" };
             string[] xr = { "Left stick moves. Right turns. Menu opens map and saves.", "Grip and pull to grab. Swing to chop. Hold trigger to dismantle.", "B pack   X build   Y craft   A light / rotate   Grip + lower to place", "Raise your off wrist and look at it. Press A to cycle the watch.", "Draw with off grip. Grip by gun and slide to reload." };
             int i = 0;
             foreach (var line in vr ? xr : pc)
