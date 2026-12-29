@@ -34,10 +34,30 @@ jobs:
           cp -r Licenses dist/
           cp Desktop/Start-here.txt dist/START_HERE.txt
           chmod +x dist/HushRidge
-          tar -czf HushRidge-macOS-x64.tar.gz -C dist .
+          mkdir -p HushRidge.app/Contents/MacOS
+          cp -R dist/. HushRidge.app/Contents/MacOS/
+          cat > HushRidge.app/Contents/Info.plist <<'PLIST'
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+            <key>CFBundleName</key><string>Hush Ridge</string>
+            <key>CFBundleDisplayName</key><string>Hush Ridge</string>
+            <key>CFBundleIdentifier</key><string>com.owenfarr.hushridge</string>
+            <key>CFBundleVersion</key><string>4.1.1</string>
+            <key>CFBundleShortVersionString</key><string>4.1.1</string>
+            <key>CFBundlePackageType</key><string>APPL</string>
+            <key>CFBundleExecutable</key><string>HushRidge</string>
+            <key>LSMinimumSystemVersion</key><string>11.0</string>
+            <key>NSHighResolutionCapable</key><true/>
+          </dict>
+          </plist>
+          PLIST
+          plutil -lint HushRidge.app/Contents/Info.plist
+          ditto -c -k --sequesterRsrc --keepParent HushRidge.app HushRidge-macOS-x64.zip
       - uses: actions/upload-artifact@v4
         with:
           name: HushRidge-macOS-x64
-          path: HushRidge-macOS-x64.tar.gz
+          path: HushRidge-macOS-x64.zip
           if-no-files-found: error
           retention-days: 30
