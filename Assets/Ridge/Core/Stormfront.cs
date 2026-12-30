@@ -29,11 +29,11 @@ namespace Ridge
                 bool safe = Cover(h.p);
                 if (quake)
                 {
-                    s.Sound(Sfx.fracture,h.p+Dir(s.wind)*5);
+                    s.Sound(Sfx.fracture,h.p+Dir(s.wind)*5,h.id);
                     if (land.Below(h.p)) h.Hurt(8,"Rockfall",false);
                 }
                 else if (!safe && hail) h.Hurt(h.bag[I.Coat]>0 ? 1 : 4,"Hail",false);
-                else if (!safe) s.Sound(Sfx.thunder,h.p+Dir(s.wind)*8);
+                else if (!safe) s.Sound(Sfx.thunder,h.p+Dir(s.wind)*8,h.id);
             }
             if (!hail)
                 foreach (var b in s.structures)

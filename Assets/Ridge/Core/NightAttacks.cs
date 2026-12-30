@@ -82,7 +82,7 @@ namespace Ridge
             float phase = a.age % 9;
             bool diving = phase >= 4 && phase < 7;
             float desired = diving ? .22f : 4.55f + Sin(a.age * 1.8f) * .67f;
-            if (diving && !a.startled) s.Sound(Sfx.wings, a.p);
+            if (diving && !a.startled && d < 36) LocalCue(Sfx.wings, VoiceAt(a));
             a.startled = diving;
             if (phase >= 7) goal += PI;
             else if (!diving && d < 17) goal += a.id % 2 == 0 ? 1.35f : -1.35f;

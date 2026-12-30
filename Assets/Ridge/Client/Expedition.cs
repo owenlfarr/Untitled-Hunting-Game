@@ -207,10 +207,11 @@ namespace Ridge.UnityClient
             if (ready && Head(InputDevices.GetDeviceAtXRNode(XRNode.Head), out var raw, out var rot))
                 cam.transform.SetPositionAndRotation(rigBase + Local(raw), heading * rot);
         }
-        Vector3 last, headPos, mainPosition, lastOther, loadStart, swingStart, priorBlade;
+        Vector3 last, headPos, mainPosition, lastOther, swingStart, priorBlade;
         I priorTool;
         Quaternion stable = Quaternion.identity, otherRotation = Quaternion.identity, drawPose;
-        bool tracked, armed, nocked, loading, holding, grippingBar;
+        readonly Belt ammoBelt = new Belt();
+        bool tracked, armed, nocked, holding, grippingBar;
         Vector3 grabAt; float grippedAt;
         int heldAlly, heldNode; Vector3 grabTarget; B grabType;
         float lastHit, previousAction;
@@ -361,24 +362,17 @@ namespace Ridge.UnityClient
             k.back = Edge(Get(l, CommonUsages.menuButton), ref cancel);
             if (!g.Captured)
             {
-                holding = armed = nocked = loading = removing = false;
+                holding = armed = nocked = removing = false;
             }
+            if (!g.Captured || g.plan >= 0 || g.Self == null || g.Self.climbing || !Catalog.Gun(g.Self.held))
+                ammoBelt.Reset();
             if (g.plan >= 0 && g.Captured)
             {
-                // Place with a deliberate grip and downward seating motion.
-                if (k.interact)
-                {
-                    holding = true;
-                    grabAt = mainPosition;
-                }
-                if (!grab)
-                    holding = false;
-                k.click = holding && grabAt.y - mainPosition.y > .105f;
-                if (k.click)
-                {
-                    holding = false;
+                // Keep the main trigger's rising edge. Selecting a blueprint
+                // and holding the trigger must not place it automatically.
+                holding = false;
+                if (k.click && !k.back && !k.tab && Tracked(main) && g.Self?.climbing == false)
                     main.SendHapticImpulse(0, .43f, .081f);
-                }
                 k.interact = false;
                 k.reload = k.light;
                 k.light = false;
@@ -419,12 +413,20 @@ namespace Ridge.UnityClient
             else if (g.Self != null)
             {
                 I tool = g.Self.held;
-                if (tool==I.Glider && grab && two && !grippingBar)
+                bool bar = tool==I.Glider && !g.Self.climbing && g.plan<0 && hands && grab && two;
+                if (bar && !grippingBar)
                 {
                     main.SendHapticImpulse(0,.26f,.07f);
                     off.SendHapticImpulse(0,.26f,.07f);
                 }
-                grippingBar=tool==I.Glider && grab && two;
+                grippingBar=bar;
+                if (bar)
+                {
+                    // Some controller profiles expose digital grips without analog pressure.
+                    k.squeeze=Mathf.Max(k.squeeze,.5f);
+                    k.auxSqueeze=Mathf.Max(k.auxSqueeze,.5f);
+                    k.interact=k.openPack=false;
+                }
                 bool valid = tracked && hands && Mathf.Abs(turn) < 9;
                 Vector3 delta = mainPosition - last;
                 float forwardStroke = Vector3.Dot(delta, forward);
@@ -592,26 +594,15 @@ namespace Ridge.UnityClient
                     if (Catalog.Gun(tool))
                     {
                         float gap = Vector3.Distance(mainPosition, other);
-                        if (auxDown && gap < .24f)
-                        {
-                            loading = true;
-                            loadStart = other - mainPosition;
-                        }
-                        if (!two)
-                            loading = false;
-                        if (two && loading && Vector3.Distance(loadStart, other - mainPosition) > .126f)
-                        {
-                            loading = false;
-                            k.reload = true;
-                            off.SendHapticImpulse(0, .27f, .056f);
-                        }
-                        if (two && gap > .215f && !loading)
+                        var port = N(mainPosition + stable * U(Belt.Socket(tool)));
+                        bool handling = ammoBelt.Move(g.Self, k, port, prefs.left, prefs.seated, valid, two, auxDown);
+                        if (k.reload) off.SendHapticImpulse(0,.44f,.072f);
+                        else if (k.ammo && auxDown) off.SendHapticImpulse(0,.23f,.04f);
+                        if (two && gap > .215f && !handling)
                             handPose = Quaternion.LookRotation(other - mainPosition, Vector3.up);
                         if (k.click && g.Self.cool <= 0 && (tool == I.Rifle ? g.Self.rounds : g.Self.shells) > 0)
                             main.SendHapticImpulse(0, .69f, .112f);
                     }
-                    else
-                        loading = false;
                     if (holding || k.interact)
                         k.click = false;
                     k.right = (Catalog.Gun(tool) || tool == I.Glass) && Vector3.Dot(forward, handPose * Vector3.forward) > .956f && face.z > .05f && face.z < .57f && Mathf.Abs(face.x) < .25f;

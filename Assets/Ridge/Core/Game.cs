@@ -30,6 +30,8 @@ namespace Ridge
         public int number, fingers, supportCurl; public float climb;
         public string typed = "";
         public float yaw, tilt, aimYaw, aimTilt, draw, squeeze, auxSqueeze;
+        public bool ammo;
+        public Vector3 belt;
         public Vector3 hand, other, eye, bladeFrom, bladeTo;
         public Matrix4x4? pose, support;
     }
@@ -56,7 +58,6 @@ namespace Ridge
         public Hunter POV => Self != null && Self.dead && S.players.Any(m => m.Alive && m.online) ? S.players.First(m => m.Alive && m.online) : Self;
         public bool Captured => page == Page.Play;
         public bool Live => S != null && Self != null;
-        public int lastSound;
         public float blink; float recoil, heldRepeat;
         public string config => Path.Combine(root, "options.json");
         public Game(string path)
@@ -99,7 +100,6 @@ namespace Ridge
             session?.Dispose();
             session = new Session(root);
             session.audio = x => { if (!settings.mute) speech?.Invoke(x); };
-            lastSound = 0;
             CancelHotbarEdit();
             matched = 0;
             heldRepeat = 0;
@@ -170,6 +170,8 @@ namespace Ridge
             view.leftHand = settings.left;
             view.squeeze = k.squeeze;
             view.auxSqueeze = k.auxSqueeze;
+            view.carryingAmmo = k.ammo;
+            view.belt = k.belt;
             view.supportPose = k.support;
             var model = !Live ? backdrop.s.players[0] : POV;
             bool tracked = vr && Live && model == Self;
@@ -439,15 +441,18 @@ namespace Ridge
                     Send(Act.Use);
             }
             if (k.reload)
-                Send(Act.Reload);
+            {
+                Send(Act.Reload, vr ? (int)h.held : 0);
+                return;
+            }
             zoom = !vr && k.right && (h.held == I.Glass || h.held == I.Shotgun || h.held == I.Rifle);
             if (h.held == I.Bow)
             {
                 if (k.held)
                     pull = vr ? k.draw : Min(1, pull + dt * 1.32f);
+                cmd.draw = pull;
                 if (k.attackUp)
                 {
-                    cmd.draw = pull;
                     if (pull > .09f)
                         Send(Act.Attack);
                     pull = 0;

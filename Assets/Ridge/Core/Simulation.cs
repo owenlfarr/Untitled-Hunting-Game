@@ -128,7 +128,8 @@ namespace Ridge
             if ((s.Weather == Sky.Storm || s.Weather==Sky.Hurricane) && s.lightning < -9 && R() < dt * .12f)
             {
                 s.lightning = .19f;
-                s.Sound(Sfx.thunder, s.players[0].p + Dir(s.wind) * 12);
+                foreach (var listener in s.players)
+                    if (listener.online) s.Sound(Sfx.thunder, listener.p + Dir(s.wind) * 12,listener.id);
             }
             foreach (var b in s.structures)
             {
@@ -304,7 +305,7 @@ namespace Ridge
         void Move(Hunter h, Controls c, float dt)
         {
             if (h.hp < 32 && h.Alive && (int)(s.elapsed / 2.4f) != (int)((s.elapsed - dt) / 2.4f))
-                s.Sound(Sfx.pulse, h.Eye);
+                s.Sound(Sfx.pulse, h.Eye,h.id);
             if (h.bite > 0)
             {
                 if (h.held != I.Rod || !h.Alive || D(h.p,h.bobber) > 10 || s.elapsed > h.bite + 2.8f)
@@ -327,6 +328,7 @@ namespace Ridge
             h.left = c.left;
             h.menu = c.menu;
             h.aiming = c.aiming;
+            h.bowDraw = h.held == I.Bow && c.action != Act.Attack ? Sat(c.draw) : 0;
             h.fingers = c.fingers;
             h.support = c.support;
             h.moving = Abs(c.forward) + Abs(c.side) > .1f;
@@ -376,11 +378,13 @@ namespace Ridge
                 }
                 h.fall = 0;
             }
+            bool falling = h.fall < -3.8f;
             float stride = Locomotion(h, c, dt, true, out bool run);
             int prev = (int)(h.walk / 1.82f);
             h.walk += stride;
-            if (!c.crouch && prev != (int)(h.walk / 1.82f))
-                s.Sound(h.p.Y <= 0 && !land.Below(h.p) ? Sfx.splash : Sfx.step, h.p);
+            if (!h.climbing && h.fall == 0 &&
+                (falling || h.moving && !c.crouch && prev != (int)(h.walk / 1.82f)))
+                s.Sound(h.p.Y <= 0 && !land.Below(h.p) ? Sfx.splash : falling ? Sfx.thud : Sfx.step, h.p);
             h.energy = Clip(h.energy + dt * (run ? -13 : h.actionTime > 0 ? 0 : 8), 0, 100);
             h.food = Max(0, h.food - dt * (run ? .128f : .081f));
             h.water = Max(0, h.water - dt * (run ? .171f : .113f));
@@ -446,13 +450,35 @@ namespace Ridge
                     break;
                 case Act.Light:
                     if (b[I.Lamp] > 0 && h.cell > 0)
+                    {
                         h.light = !h.light;
+                        s.Sound(Sfx.latch, h.Eye);
+                    }
                     else
                         h.Say("A charged flashlight is required");
                     break;
                 case Act.Reload:
                     if (h.reload > 0 || h.cool > 0)
                         break;
+                    if (i.vr)
+                    {
+                        if (item != h.held || !Catalog.Gun(item) || Belt.Full(h) || h.climbing || Belt.Count(h) <= 0)
+                            break;
+                        if (item == I.Rifle)
+                        {
+                            int rounds = Math.Min(5 - h.rounds, b[I.Round]);
+                            b[I.Round] -= rounds;
+                            h.rounds += rounds;
+                        }
+                        else
+                        {
+                            b[I.Shell]--;
+                            h.shells++;
+                        }
+                        h.cool = .12f;
+                        s.Sound(Sfx.load, h.p);
+                        break;
+                    }
                     if (h.held == I.Rifle && h.rounds < 5 && b[I.Round] > 0 || h.held == I.Shotgun && h.shells < 2 && b[I.Shell] > 0)
                     {
                         h.reload = 1.5f;
@@ -471,6 +497,7 @@ namespace Ridge
                     {
                         h.reload = 0;
                         h.bite = 0;
+                        if (h.held != item) s.Sound(Sfx.pick, h.p);
                         h.held = item;
                         h.Say(Catalog.Name(item));
                     }
@@ -558,15 +585,21 @@ namespace Ridge
                         b[item]--;
                         var spot=h.p + Dir(h.yaw)*1.4f;
                         spot.Y=Ground(spot);
-                        Drop(Abs(spot.Y-h.p.Y)<1 ? spot : h.p,item,1);
+                        var at = Abs(spot.Y-h.p.Y)<1 ? spot : h.p;
+                        Drop(at,item,1);
+                        s.Sound(Sfx.thud,at);
                     }
                     if (chest != null && i.action == Act.Deposit && b[item] > 0 && chest.Fits(item, 1, 24))
                     {
                         chest[item]++;
                         b[item]--;
+                        s.Sound(Sfx.pick,h.p);
                     }
                     if (chest != null && i.action == Act.Withdraw && chest[item] > 0 && b.Give(item))
+                    {
                         chest[item]--;
+                        s.Sound(Sfx.pick,h.p);
+                    }
                     if (b[h.held] == 0)
                         { h.held = I.None; h.bite = 0; }
                     break;
@@ -711,7 +744,7 @@ namespace Ridge
                 {
                     if (h.held != I.Sickle || b[I.Sickle] <= 0) { h.Say("Equip a sickle to farm"); return; }
                     if (o.fuel >= 180) { o.fuel = 0; Grant(h,Catalog.Crop(o.kind),o.kind==B.BeanBed?6:o.kind==B.Garden?4:3); }
-                    else if (o.fuel == 0) { o.fuel = 1; h.Say("Planted / Rain helps it grow"); }
+                    else if (o.fuel == 0) { o.fuel = 1; s.Sound(Sfx.rustle,o.p); h.Say("Planted / Rain helps it grow"); }
                     else if (o.fuel > 0 && b[I.Dirty] > 0) { b[I.Dirty]--; o.fuel = Min(180,o.fuel+60); s.Sound(Sfx.splash,o.p); }
                     else h.Say("Bring creek water or wait");
                 }
@@ -727,6 +760,7 @@ namespace Ridge
                     if (o.fuel >= 1 && b.Give(I.Water))
                     {
                         o.fuel--;
+                        s.Sound(Sfx.splash,o.p);
                         h.Say("Collected rainwater");
                     }
                     else
@@ -940,7 +974,7 @@ namespace Ridge
             h.cool = h.vr ? .27f : .53f - .04f * power;
             h.actionTime = .43f;
             h.noise = 2;
-            s.Sound(Sfx.axe, z.pos);
+            s.Sound(Sfx.axe, h.strike);
             s.spent[z.id] = left = System.Math.Max(0, left - power);
             if (left == 0)
             {
@@ -1040,7 +1074,7 @@ namespace Ridge
                 h.actionTime = .4f;
                 s.arrows.Add(new Shaft { owner = h.id, tip = eye, velocity = dir * (31 + 59 * i.draw) + Up * (3.05f * i.draw),
                     remaining = 44 + 102 * i.draw, damage = 26 + 49 * i.draw });
-                s.Sound(Sfx.bow, h.p);
+                s.Sound(Sfx.bow, eye);
                 return;
             }
             Beast hit = null;
@@ -1095,7 +1129,7 @@ namespace Ridge
             h.cool = melee ? Catalog.Axe(item) || item == I.Spear ? .58f : .35f : .8f;
             h.flash = melee ? 0 : .12f;
             h.noise = h.flash > 0 ? 8 : 1.2f;
-            s.Sound(melee ? Sfx.thud : Sfx.gun, h.p);
+            s.Sound(melee ? Sfx.thud : Sfx.gun, eye);
             if (hit == null)
                 return;
             if (!melee)
@@ -1114,9 +1148,10 @@ namespace Ridge
             a.hp -= amount;
             a.alert = 9;
             a.hurt = .28f;
-            s.Sound(Sfx.grunt, a.p);
+            LocalCue(a.hp <= 0 && a.Monster ? BattleCry(a.kind) : a.Monster ? Sfx.rasp : Sfx.grunt, VoiceAt(a), .38f);
             if (a.hp <= 0)
             {
+                LocalCue(Sfx.thud, a.p, .2f);
                 if (!a.Monster)
                     s.drops.Add(new Parcel { p = a.p, item = a.kind==K.Turkey ? I.Poultry : a.kind==K.Buck || a.kind==K.Elk || a.kind==K.Moose ? I.Venison : I.Meat, carcass = true, species = a.kind, yaw = a.yaw,
                         count = a.kind == K.Moose || a.kind == K.BrownBear ? 12 : a.kind == K.Elk || a.kind == K.BlackBear ? 9 : a.kind == K.Buck || a.kind == K.Boar ? 6 : 3 });

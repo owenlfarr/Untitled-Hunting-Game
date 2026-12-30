@@ -333,6 +333,8 @@ namespace Ridge
             bool twoHands = gun || bow || spear || h.held == I.Glass;
             if (twoHands && !free || h.vr)
                 Draw(Glove(!dominantLeft, h.vr ? auxSqueeze : .82f, h.vr ? h.support & 15 : 0), aux);
+            if (h.vr && gun && !free && !pack && !h.menu)
+                ShowAmmo(h, mat, aux);
             if (bow && !free)
             {
                 for (int sign = -1; sign <= 1; sign += 2)
@@ -490,6 +492,10 @@ namespace Ridge
                 for(int side=-1;side<=1;side+=2)
                     Rod(At(side*.14f,tall-.25f,-.16f),At(side*.14f,tall-.35f,.24f),.047f,0x333832);
             }
+            bool pc = !m.vr && !self && m.Alive && !m.climbing && m.held != I.Glider;
+            bool left = m.left ^ (pc && m.held == I.Bow);
+            Vector3 support = default;
+            var desktop = pc ? PcPose(m, Max(0, animationTime-state.elapsed), out support) : default;
             for (int j = -1; j <= 1; j += 2)
             {
                 float swing = m.vr ? 0 : Sin(m.walk * 2.78f) * j * (m.moving ? .99f : .1f);
@@ -504,6 +510,7 @@ namespace Ridge
                 Rod(knee, foot, .091f, 0x404541);
                 Draw(Get("boot", () => { var g = new Geo(); g.Box(Vector3.Zero, .146f, .148f, .312f, Art.Ink); return g; }), TR(foot, m.yaw));
                 var hand = m.vr ? m.p + ((j == 1) ^ m.left ? m.hand : m.off) : At(j * .25f, tall - .75f, .24f - .19f * swing);
+                if (pc) hand = ((j == 1) ^ left) ? desktop.Translation : support;
                 var top = At(j * .222f, tall - .268f, 0);
                 var elbow = Bend(top, hand, At(.45f * j, -1, -.67f) - origin, .343f, .314f);
                 if (self)
@@ -528,12 +535,23 @@ namespace Ridge
                         Draw(Glove(j < 0, ((bits >> 4) & 7) / 4f, bits & 15), TR(Vector3.Zero,0,0,-j*1.38f) * TR(hand,primary ? m.aimYaw : m.yaw, primary ? -m.aimPitch : 0));
                     }
                     else Blob(hand, Art.Bark, .061f, .068f, .064f);
-                    if (m.held!=I.Glider && ((j == 1) ^ m.left))
+                    if (m.held!=I.Glider && ((j == 1) ^ left))
                     {
-                        var pose = TR(hand, m.vr ? m.aimYaw : m.yaw, m.vr ? -m.aimPitch : -m.pitch);
+                        var pose = pc ? desktop : TR(hand, m.vr ? m.aimYaw : m.yaw, m.vr ? -m.aimPitch : -m.pitch);
                         Draw(tool(m.held), pose);
                         if (Catalog.Gun(m.held))
                             Muzzle(pose, m);
+                        if (pc && m.held == I.Bow)
+                        {
+                            for (int end = -1; end <= 1; end += 2)
+                                Rod(Vector3.Transform(V(0,end*.816f,-.278f), pose), support, .004f, Art.Bone);
+                            if (m.bowDraw > .01f && m.bag[I.Arrow] > 0)
+                            {
+                                var dir = Safe(Vector3.Transform(V(0,.018f,.08f),pose)-support);
+                                Rod(support,support+dir*.827f,.007f,Art.Honey);
+                                Rod(support+dir*.78f,support+dir*.827f,.014f,Art.Iron);
+                            }
+                        }
                     }
                 }
             }

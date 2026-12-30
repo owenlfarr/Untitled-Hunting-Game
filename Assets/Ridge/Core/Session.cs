@@ -161,13 +161,19 @@ namespace Ridge
     }
     public class Frame
     {
+        // Non-null on a join advertises ordered audio. Old hosts send cues
+        // only in snapshots, whose intermediate states can be superseded.
+        public List<Cue> cues;
         public Run run; public int id; public string fail; public Speech voice; public List<Record> board;
         // Public hosts are untrusted. Reject malformed worlds before the
         // simulation, HUD, audio and renderer consume indices or allocations.
         static bool Position(Vector3 p) => p.LengthSquared() < 100000000;
+        static bool ValidCue(Cue c) => c != null && c.id > 0 && (uint)c.listener <= 4 &&
+            c.sound >= Sfx.step && c.sound <= Sfx.call && Position(c.p);
         static bool Inventory(Bag bag) => bag?.qty?.Length == (int)I.Count;
         public bool Valid()
         {
+            if (cues != null && (cues.Count > 64 || !cues.All(ValidCue))) return false;
             if (id < 0 || id > 4 || fail?.Length > 96) return false;
             if (voice != null && (voice.clip == null || voice.clip.Length > 48000 ||
                 voice.clip.Length % 2 != 0 || !Position(voice.pos))) return false;
@@ -195,7 +201,7 @@ namespace Ridge
                     (b.kind != B.Chest || Inventory(b.box))) &&
                 run.drops != null && run.drops.All(d => d != null && d.item >= I.None && d.item < I.Count &&
                     d.species >= K.Buck && d.species <= K.HollowKing && Position(d.p)) &&
-                run.sounds != null && run.sounds.All(s => s != null && s.sound >= Sfx.step && s.sound <= Sfx.call && Position(s.p)) &&
+                run.sounds != null && run.sounds.Count <= 4096 && run.sounds.All(ValidCue) &&
                 run.tracks != null && run.tracks.All(t => t != null && Position(t.p)) &&
                 run.arrows != null && run.arrows.All(a => a != null && Position(a.tip)) &&
                 run.shards != null && run.shards.All(s => s != null && Position(s.p)) &&
@@ -255,6 +261,31 @@ namespace Ridge
         }
         bool recorded;
         int lastCue;
+        bool orderedAudio;
+        readonly Queue<Cue> playback = new Queue<Cue>();
+        public bool TakeSound(out Cue cue)
+        {
+            cue = playback.Count > 0 ? playback.Dequeue() : null;
+            return cue != null;
+        }
+        bool AcceptSound(Cue cue)
+        {
+            if (cue.id <= lastCue) return false;
+            lastCue = cue.id;
+            if (id > 0 && (cue.listener == 0 || cue.listener == id))
+            {
+                if (playback.Count >= 128) playback.Dequeue();
+                playback.Enqueue(cue);
+            }
+            return true;
+        }
+        void BroadcastSounds(List<Cue> batch)
+        {
+            var data = Pack(new Frame { cues = batch });
+            foreach (var member in members)
+                if (member.Value > 0) member.Key.Write(data);
+            batch.Clear();
+        }
         public Session(string directory, bool dedicated = false)
         {
             root = directory;
@@ -289,6 +320,9 @@ namespace Ridge
             code = save.code;
             State = sim.s;
             Land = sim.land;
+            // Saved cues are visual history, not sounds from this session.
+            lastCue = State.serial - 1;
+            playback.Clear();
             if (!ranked)
             {
                 save.keys.TryGetValue(Identity, out id);
@@ -477,7 +511,7 @@ namespace Ridge
                         continue;
                     }
                     members[link] = save.keys[req.key] = player.id;
-                    link.Write(Pack(new Frame { id = player.id, run = State, board = scores.Take(40).ToList() }));
+                    link.Write(Pack(new Frame { id = player.id, run = State, cues = new List<Cue>(), board = scores.Take(40).ToList() }));
                 }
                 else if (slot > 0)
                 {
@@ -790,8 +824,17 @@ namespace Ridge
                     }
                     if (f.id != 0)
                         id = f.id;
+                    if (first && latest == null && f.run != null)
+                    {
+                        orderedAudio = f.cues != null;
+                        lastCue = f.run.serial - 1;
+                    }
+                    if (f.cues != null)
+                        foreach (var cue in f.cues) AcceptSound(cue);
                     if (f.run != null)
                     {
+                        if (!orderedAudio)
+                            foreach (var cue in f.run.sounds) AcceptSound(cue);
                         // Discard late snapshots without discarding a reliable join,
                         // scoreboard or voice packet that arrived with them.
                         if (f.run.elapsed >= ((latest ?? State)?.elapsed ?? 0))
@@ -871,10 +914,17 @@ namespace Ridge
                     File.Delete(path);
                 snapshot = 0;
             }
+            // Share each action once through the ordered link. Keep snapshot
+            // history for visual effects and clients predating ordered audio.
+            List<Cue> batch = null;
             foreach (var cue in State.sounds)
-                if (cue.id > lastCue)
+                if (AcceptSound(cue))
                 {
-                    lastCue = cue.id;
+                    if (Serving && members.Count != 0)
+                    {
+                        (batch ??= new List<Cue>()).Add(cue);
+                        if (batch.Count == 64) BroadcastSounds(batch);
+                    }
                     if (cue.sound == Sfx.mimic && echoes.Count > 0)
                     {
                         var clips = echoes.Values.First();
@@ -882,6 +932,7 @@ namespace Ridge
                         Broadcast(new Speech { echo = true, clip = bytes, pos = cue.p });
                     }
                 }
+            if (batch != null && batch.Count > 0) BroadcastSounds(batch);
             if (Serving && (snapshot -= dt) <= 0 && members.Count != 0)
             {
                 snapshot = Math.Max(0, snapshot + .05f);

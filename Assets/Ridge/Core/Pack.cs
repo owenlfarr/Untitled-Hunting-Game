@@ -507,7 +507,7 @@ namespace Ridge
                 }
                 else
                 {
-                    Text(ready ? (build ? (vr ? "Grip and lower to place. A rotates." : "Left click places. R rotates.") : "Crafted items go to your backpack.") : "Collect the missing materials in red.", 212, 570, 19, ready ? Sea : Red);
+                    Text(ready ? (build ? (vr ? "Tap the main trigger to place. A rotates." : "Left click places. R rotates.") : "Crafted items go to your backpack.") : "Collect the missing materials in red.", 212, 570, 19, ready ? Sea : Red);
                     Text(build ? "Aim down for precise railing placement." : "Open Backpack to equip your gear.", 212, 601, 18, Ghost);
                     if ((Button(ready ? build ? "PLACE " + name.ToUpperInvariant() : "CRAFT " + name.ToUpperInvariant() : "NEED MATERIALS", 699, 564, 365, 55, ready, 20) || k.accept) && ready)
                     {

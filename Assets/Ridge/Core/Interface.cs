@@ -377,7 +377,7 @@ namespace Ridge
                 Rect(310, 167, 660, 105, Dark, 221);
                 Text(Catalog.Plans[plan].name + "   /   " + Catalog.Cost(S.BuildCost((B)plan, ghost.p)), 640, 179, 22, Amber, 255, true);
                 Text(err != "" ? err : Catalog.Deck((B)plan) ? (h.pitch > .22f ? "Upper floor  /  Aim level to lower" : "Floor  /  Aim up for next story") : "Ready to place", 640, 209, 19, err != "" ? Red : Sea, 255, true);
-                Text(vr ? "Grip + lower hand    A  Rotate    B  Exit" : "LMB  Place    R  Rotate    Esc  Exit", 640, 239, 19, Paper, 255, true);
+                Text(vr ? "Main trigger  Place    A  Rotate    B  Exit" : "LMB  Place    R  Rotate    Esc  Exit", 640, 239, 19, Paper, 255, true);
             }
             if (h.notice > 0)
                 Notice(h.message);
@@ -539,7 +539,7 @@ namespace Ridge
             if (Button("Open illustrated bestiary", 211, 599, 370))
                 leaf = Live ? Almanac.First(Almanac.Region(Self.p,S.seed)) : 0;
             string[] pc = { "WASD  Move    Shift  Run    Ctrl  Crouch    Space  Jump", "E  Interact / revive    LMB  Attack    RMB  Aim    R  Reload", "1-6  Use slot / assign in pack    Wheel  Tools    F  Light    V  Talk    Esc  Pause", "Tab  Pack    C  Craft    B  Build    R  Rotate    LMB  Place", "H  Heal   G  Eat   T  Drink   J  Repair   U  Upgrade   Axe  Dismantle   M  Map" };
-            string[] xr = { "Left stick moves. Right turns. Menu opens map and saves.", "Grip and pull to grab. Swing to chop. Hold trigger to dismantle.", "B pack   X build   Y craft   A light / rotate   Grip + lower to place", "Raise your off wrist and look at it. Press A to cycle the watch.", "Draw with off grip. Grip by gun and slide to reload." };
+            string[] xr = { "Left stick moves. Right turns. Menu opens map and saves.", "Grip and pull to grab. Swing to chop. Hold trigger to dismantle.", "B pack   X build   Y craft   A light / rotate   Main trigger places", "Raise your off wrist and look at it. Press A to cycle the watch.", "Draw with off grip. Grip belt ammo and insert into gun." };
             int i = 0;
             foreach (var line in vr ? xr : pc)
                 Text(line, 212, 165 + 34 * i++, 21);

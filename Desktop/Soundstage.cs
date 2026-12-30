@@ -11,6 +11,7 @@ namespace Ridge
     {
         readonly Game game;
         readonly Dictionary<string, Sound> sounds = new Dictionary<string, Sound>();
+        readonly Dictionary<Sfx,List<Sound>> layers = new Dictionary<Sfx,List<Sound>>();
         readonly List<Sound> talking = new List<Sound>();
         bool active; Mic input;
         public Soundstage(Game g, bool silent)
@@ -51,17 +52,37 @@ namespace Ridge
             Sound s = LoadSoundFromWave(w);
             UnloadWave(w);
             talking.Add(s);
-            Emit(s, clip.pos, clip.echo ? .81f : 1, 1);
+            float d = Vector3.Distance(clip.pos,game.view.eye);
+            Emit(s,clip.pos,clip.echo ? .81f : 1,M.Sat(1-d/49f)/(1+d*.052f));
         }
         void Emit(Sound s, Vector3 pos, float speed, float vol)
         {
             Vector3 d = pos - game.view.eye;
             var right = M.Safe(Vector3.Cross(Vector3.UnitY, game.view.dir));
             float side = Vector3.Dot(right, M.Safe(d));
-            SetSoundVolume(s, vol * M.Sat(1 - d.Length() / 49f) / (1 + d.Length() * .052f));
+            SetSoundVolume(s, vol);
             SetSoundPan(s, .5f - .45f * side);
             SetSoundPitch(s, speed);
             PlaySound(s);
+        }
+        void PlayCue(Cue cue)
+        {
+            float volume = cue.Volume(game.view.eye);
+            if (volume <= 0 || !sounds.TryGetValue(cue.sound.ToString(),out var sample)) return;
+            // Raylib restarts a playing Sound. Aliases share sample memory
+            // while giving simultaneous shots or footsteps their own pan.
+            if (!layers.TryGetValue(cue.sound,out var pool))
+                layers[cue.sound] = pool = new List<Sound>();
+            foreach (var channel in pool)
+                if (!IsSoundPlaying(channel))
+                {
+                    Emit(channel,cue.p,cue.Pitch,volume);
+                    return;
+                }
+            if (pool.Count >= 8) return;
+            var next = LoadSoundAlias(sample);
+            pool.Add(next);
+            Emit(next,cue.p,cue.Pitch,volume);
         }
         void Loop(string name, float amount)
         {
@@ -84,13 +105,7 @@ namespace Ridge
             Loop("fire", v.firePower > 0 ? .58f * M.Sat(1 - Vector3.Distance(v.fire, v.eye) / 9) : 0);
             Loop("water", game.Live ? .41f * M.Sat(1 - Math.Abs(game.session.Land.Shore(v.eye.X, v.eye.Z)) / 10) : 0);
             if (game.Live)
-                foreach (var c in game.S.sounds)
-                    if (c.id > game.lastSound)
-                    {
-                        game.lastSound = c.id;
-                        if (sounds.TryGetValue(c.sound.ToString(), out var s))
-                            Emit(s, c.p, .91f + M.Rand(c.id, 7, 11) * .18f, c.sound == Sfx.step ? .42f : .84f);
-                    }
+                while (game.session.TakeSound(out var cue)) PlayCue(cue);
             for (int i = talking.Count - 1; i >= 0; i--)
                 if (!IsSoundPlaying(talking[i]))
                 {
@@ -112,7 +127,13 @@ namespace Ridge
         {
             input?.Dispose();
             if (active)
+            {
+                foreach (var pool in layers.Values)
+                    foreach (var channel in pool) UnloadSoundAlias(channel);
+                foreach (var sound in sounds.Values) UnloadSound(sound);
+                foreach (var sound in talking) UnloadSound(sound);
                 CloseAudioDevice();
+            }
         }
     }
     // Windows push-to-talk capture. Audio is polled and packetized in memory only.

@@ -10,11 +10,10 @@ namespace Ridge
         {
             if (h.held!=I.Glider || h.bag[I.Glider]==0 || h.climbing || !h.Alive)
                 return h.flying=false;
-            float span=Vector3.Distance(c.hand,c.off);
-            bool grip=!c.vr || ((c.support>>4)&7)>=2 && ((c.fingers>>4)&7)>=2 && span>.22f && span<1.24f;
             if (!h.flying)
             {
-                if (!grip || h.fall>=0 || h.p.Y-Ground(h.p)<1.15f) return false;
+                // A missing grip or controller pose must never turn a launch into a free fall.
+                if (h.fall>=0 || h.p.Y-Ground(h.p)<1.15f) return false;
                 h.glideYaw=c.yaw;
                 h.glideSpeed=7.2f;
                 h.bank=0;
@@ -22,7 +21,8 @@ namespace Ridge
                 if (authority) s.Sound(Sfx.wings,h.p);
             }
             float turn=c.side, dive=c.forward;
-            if (c.vr && grip)
+            if (c.vr && ((c.support>>4)&7)>=2 && ((c.fingers>>4)&7)>=2 &&
+                Vector3.Distance(c.hand,c.off)>.22f)
             {
                 turn+= (c.left ? 1 : -1)*(c.hand.Y-c.off.Y)*2.4f;
                 dive+=Clip((c.eye.Y-(c.hand.Y+c.off.Y)*.5f-.33f)*2,-.85f,.85f);

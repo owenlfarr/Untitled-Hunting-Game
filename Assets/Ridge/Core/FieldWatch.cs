@@ -65,7 +65,7 @@ namespace Ridge
                 var ghost = S.Preview(h,session.Land,(B)plan,rot,out string error);
                 FitLine(Catalog.Plans[plan].name,171,87,Amber);
                 FitLine(Catalog.Cost(S.BuildCost((B)plan,ghost.p)),283,74,Paper);
-                FitLine(error != "" ? error : "Grip and lower to place",399,78,error != "" ? Red : Sea);
+                FitLine(error != "" ? error : "Tap main trigger to place",399,78,error != "" ? Red : Sea);
                 FitLine("A ROTATE     B CANCEL",552,76,Amber);
                 return;
             }

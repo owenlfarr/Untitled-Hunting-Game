@@ -52,7 +52,58 @@ namespace Ridge
             Deliver(.65f);
             guest.Update(.01f,new Controls());
             Expect(D(hostPlayer.p,guest.Me.p)<.01f,"large host corrections still take authority");
+            AudioChecks(root);
             MotionChecks(root);
+        }
+
+        static void AudioChecks(string root)
+        {
+            using var host = new Session(Path.Combine(root,"audio-host"));
+            host.Start("Oak",false,false,7524);
+            var state = host.State;
+            var other = host.sim.Join("Ash");
+            state.Sound(Sfx.gun,host.Me.Eye);
+            host.Update(0,null);
+            using var guest = new Session(Path.Combine(root,"audio-guest")) { Remote=true };
+            var inbound = (ConcurrentQueue<Frame>)typeof(Session).GetField("incoming",BindingFlags.Instance | BindingFlags.NonPublic).GetValue(guest);
+            inbound.Enqueue(new Frame { id=other.id,run=state.SnapshotCopy(),cues=new System.Collections.Generic.List<Cue>() });
+            guest.Update(0,null);
+            Expect(!guest.TakeSound(out _),"late join skips pre-existing gunshots");
+            state.Sound(Sfx.step,host.Me.p);
+            state.Sound(Sfx.axe,other.p);
+            state.Sound(Sfx.gun,other.Eye);
+            state.Sound(Sfx.thunder,host.Me.p,host.id);
+            state.Sound(Sfx.thunder,other.p,other.id);
+            host.Update(0,null);
+            var batch = Codec.Decode<Frame>(Codec.Encode(new Frame { cues=state.sounds.GetRange(1,5) }));
+            Expect(batch.Valid(),"serialized party sound batch passes validation");
+            // A newer snapshot may overtake queued events. Play all five
+            // events only for their intended listeners, even after expiry.
+            var newer = state.SnapshotCopy();
+            newer.sounds.Clear();
+            newer.elapsed+=2;
+            inbound.Enqueue(new Frame {run=newer});
+            inbound.Enqueue(batch);
+            inbound.Enqueue(batch);
+            guest.Update(0,null);
+            Expect(host.TakeSound(out var first) && first.sound==Sfx.gun,"host retains first shot");
+            foreach(var kind in new[]{Sfx.step,Sfx.axe,Sfx.gun,Sfx.thunder})
+            {
+                bool both = host.TakeSound(out var a) && a.sound==kind &&
+                    guest.TakeSound(out var b) && b.sound==kind &&
+                    (kind==Sfx.thunder ? a.listener==host.id && b.listener==other.id : a.id==b.id && a.p==b.p && a.Pitch==b.Pitch);
+                Expect(both,"host and guest ordered sound "+kind);
+            }
+            Expect(!guest.TakeSound(out _) && !host.TakeSound(out _),"no duplicate cues or stacked weather");
+            var far=host.Me.Eye+Dir(0)*60;
+            Expect(first.Volume(far)>0 && new Cue{sound=Sfx.step,p=host.Me.Eye}.Volume(far)==0,"gunshots carry farther than footsteps");
+            batch.cues[0].listener=5;
+            Expect(!batch.Valid(),"reject invalid sound listener");
+            host.Checkpoint();
+            using var resumed = new Session(host.root);
+            resumed.Start("Oak",false,true);
+            resumed.Update(0,null);
+            Expect(!resumed.TakeSound(out _),"resuming a checkpoint does not replay audio");
         }
 
         static void MotionChecks(string root)

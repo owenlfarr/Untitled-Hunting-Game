@@ -73,6 +73,23 @@ namespace Ridge
                 Wait(() => elm.Live && ash.S.players.Count == 3, "late night arrival");
                 int oldSeat = ash.session.id, elmSeat = elm.session.id;
                 Expect(elm.S.Night && oldSeat != elm.session.id && oldSeat != host.session.id, "ownership and shared night");
+                // Check the actual control link, independent of replaceable snapshots.
+                int mark = host.S.serial;
+                host.S.Sound(Sfx.step,host.Self.p);
+                host.S.Sound(Sfx.axe,host.S.Find(oldSeat).p);
+                host.S.Sound(Sfx.gun,host.S.Find(elmSeat).Eye);
+                var counts = new int[3];
+                var listeners = new[]{host,ash,elm};
+                Wait(()=>{
+                    for(int i=0;i<listeners.Length;i++)
+                        while(listeners[i].session.TakeSound(out var cue))
+                            if(cue.id>=mark && cue.id<mark+3)
+                            {
+                                if(cue.id != mark+counts[i]) throw new Exception("Missing or duplicate co-op sound");
+                                counts[i]++;
+                            }
+                    return counts.All(n=>n==3);
+                }, "three seats receive the same ordered footsteps, axe and gun events");
                 host.S.clock = host.S.NightEnd - .1f;
                 Wait(() => elm.S.day == 2 && ash.S.day == 2, "daybreak replicates through lobby");
                 ash.ReturnToBrowser();

@@ -35,6 +35,71 @@ namespace Ridge
             if (kind == K.Wolf && Clear(p + Vector3.UnitX * 2))
                 AddAnimal(kind, land.Ground(p + Vector3.UnitX * 2), R() * Turn);
         }
+        // Leave the attack wind-ups audible. Nearby members of a pack share
+        // one howl and their strides blend instead of stacking per frame.
+        void LocalCue(Sfx sound, Vector3 source, float gap = 1.3f, float radius = 12)
+        {
+            for (int i = s.sounds.Count - 1; i >= 0; --i)
+            {
+                var recent = s.sounds[i];
+                if (s.elapsed - recent.at >= gap) break;
+                if (recent.sound == sound && Vector3.DistanceSquared(recent.p, source) < radius * radius) return;
+            }
+            s.Sound(sound, source);
+        }
+
+        static Vector3 VoiceAt(Beast a) => a.p + Up * (a.Lift + a.Height * .72f);
+        static Sfx CreatureCall(Beast a) => a.kind switch
+        {
+            K.Wolf or K.Coyote => Sfx.howl,
+            K.BlackBear or K.BrownBear or K.Moose or K.Boar or K.Badger => Sfx.grunt,
+            K.MountainLion or K.Widow => Sfx.hiss,
+            K.Turkey => Sfx.chirp,
+            K.Squirrel or K.Burrower => Sfx.twig,
+            K.Silbon => Sfx.call,
+            K.Mothman or K.Tempest => Sfx.wings,
+            K.Mimic or K.Wendigo => Sfx.mimic,
+            K.Wechuge => Sfx.fracture,
+            K.Whistler => Sfx.whistle,
+            K.Watcher => Sfx.breath,
+            K.Raker => Sfx.rasp,
+            K.Bellwether or K.Warden => Sfx.creak,
+            K.Hollow when a.raise > 0 => Sfx.rasp,
+            _ => Sfx.rustle
+        };
+
+        static Sfx BattleCry(K kind) => kind switch
+        {
+            K.Wolf or K.Coyote or K.Wendigo => Sfx.howl,
+            K.BrownBear or K.BlackBear or K.MountainLion or K.Hollow or K.Warden or K.HollowKing => Sfx.roar,
+            K.Widow or K.Badger or K.Raker => Sfx.hiss,
+            K.Watcher or K.Mimic or K.Mothman => Sfx.scream,
+            K.Wechuge => Sfx.fracture,
+            K.Burrower or K.Silbon or K.Whistler or K.Tempest or K.Bellwether => Sfx.rasp,
+            _ => Sfx.grunt
+        };
+
+        // Keep a single, shared point source per nearby party, including
+        // parties that split up. Cave sounds have their own timer.
+        float nextForestSound = 5;
+        void ForestSound(Sfx cue, float offset, float range)
+        {
+            for (int i = 0; i < s.players.Count; i++)
+            {
+                var listener = s.players[i];
+                if (!listener.online || !listener.Alive || land.Below(listener.p)) continue;
+                bool nearby = false;
+                for (int j = 0; j < i; ++j)
+                {
+                    var other = s.players[j];
+                    if (other.online && other.Alive && D(listener.p,other.p) < 25 && !land.Below(other.p))
+                    { nearby = true; break; }
+                }
+                if (!nearby)
+                    LocalCue(cue, listener.Eye + Dir(listener.yaw + offset) * range);
+            }
+        }
+
         void Director(float dt)
         {
             if ((s.spawn -= dt) <= 0)
@@ -55,6 +120,16 @@ namespace Ridge
                                     Den(land.Chamber(a,0,11));
                     }
             }
+            if (!s.Night && s.silence <= 0 && s.elapsed >= nextForestSound)
+            {
+                int beat = (int)s.elapsed;
+                float soundRoll = Rand(s.seed, beat, 739);
+                nextForestSound = s.elapsed + 7 + 8 * Rand(s.seed, beat, 740);
+                bool windy = s.Wet || s.Weather == Sky.Wind;
+                var sound = windy ? soundRoll < .5f ? Sfx.creak : Sfx.rustle :
+                    soundRoll < .5f ? Sfx.chirp : soundRoll < .8f ? Sfx.rustle : Sfx.twig;
+                ForestSound(sound, Turn * Rand(s.seed, beat, 741), 5 + soundRoll * 10);
+            }
             if (s.Night && (s.omen -= dt) <= 0)
             {
                 s.omen = s.BloodMoon ? 5 + R()*9 : 12 + R() * 21;
@@ -62,8 +137,8 @@ namespace Ridge
                 if (listener != null)
                 {
                     var cue = R();
-                    var source = listener.p + Dir(listener.yaw + 2 + R() * 2) * (3 + 12 * R());
-                    s.Sound(cue < .22f ? Sfx.rustle : cue < .41f ? Sfx.whistle : cue < .58f ? Sfx.rasp : cue < .72f ? Sfx.chime : cue < .88f ? Sfx.howl : Sfx.breath, source);
+                    ForestSound(cue < .22f ? Sfx.rustle : cue < .41f ? Sfx.whistle : cue < .58f ? Sfx.rasp :
+                        cue < .72f ? Sfx.chime : cue < .88f ? Sfx.howl : Sfx.breath, 2 + R() * 2, 3 + 12 * R());
                     if (cue < .18f)
                         s.silence = 4;
                 }
@@ -115,7 +190,7 @@ namespace Ridge
                 var a = AddAnimal(k, p, Angle(h.p - p) + (k == K.Hollow ? 1.28f : 0));
                 a.territory = region + 1;
                 s.encounters++;
-                s.Sound(k == K.Silbon ? Sfx.call : k == K.Mothman ? Sfx.wings : k == K.Wendigo ? Sfx.mimic : k == K.Wechuge ? Sfx.fracture : k == K.Mimic ? Sfx.mimic : k == K.Whistler ? Sfx.whistle : Sfx.rustle, p);
+                if (k != K.Silbon) LocalCue(CreatureCall(a), VoiceAt(a));
                 s.visitors++;
                 if (first)
                 {
@@ -156,6 +231,7 @@ namespace Ridge
             if (a.hp <= 0)
                 return;
             a.age += dt;
+            bool landing = a.leap > 0 && a.leap <= dt;
             a.leap = Max(0,a.leap - dt);
             a.recovery -= dt;
             a.p.Y = a.kind==K.Mothman || a.kind==K.Tempest ? land.Y(a.p.X,a.p.Z) : Ground(a.p);
@@ -206,6 +282,9 @@ namespace Ridge
             Vector3 diff = target.p - a.p;
             float face = Angle(diff), goal = a.yaw;
             float velocity = 0;
+            if (landing && d < 25)
+                LocalCue(a.kind == K.HollowKing ? Sfx.impact : Sfx.thud, a.p, .2f);
+            bool wasCharging = a.charging;
             a.grazing = false;
             if (!a.Monster)
             {
@@ -217,7 +296,6 @@ namespace Ridge
                     radius *= .8f;
                 if (d < radius && a.age > 2)
                     a.alert = 4;
-                bool wasCharging = a.charging;
                 a.charging = beast && (pack && d < (s.Night ? 22 : 10) || d < 4 || a.hp < Catalog.HP(a.kind) && d < 14 || s.Night && d < 7);
                 bool wounded = a.hp < Catalog.HP(a.kind);
                 switch (a.kind)
@@ -243,8 +321,8 @@ namespace Ridge
                 if (a.charging)
                 {
                     goal = face;
-                    if (!wasCharging && !s.BloodMoon)
-                        s.Sound(pack ? Sfx.howl : Sfx.roar, a.p);
+                    if (!wasCharging)
+                        LocalCue(BattleCry(a.kind), VoiceAt(a));
                     if (pack && d > 4)
                         goal += (a.id % 2 == 0 ? 1 : -1) * .44f;
                     velocity = pack ? (d < 7 ? 7.35f : 5.51f) : a.kind == K.Boar ? 6.48f : 4.18f;
@@ -257,7 +335,7 @@ namespace Ridge
                         {
                             a.leap = .64f;
                             a.recovery = 4;
-                            if (!s.BloodMoon) s.Sound(Sfx.grunt,a.p);
+                            LocalCue(Sfx.hiss, VoiceAt(a));
                         }
                         velocity = a.leap > 0 ? 10.6f : 6.3f;
                     }
@@ -276,8 +354,8 @@ namespace Ridge
                         a.speed = R() < .41f ? 0 : .85f;
                         if (land.Shore(a.p.X, a.p.Z) < 12 && R() < .44f)
                             a.yaw = Angle(V(land.Creek(a.p.Z) - a.p.X, 0, 0));
-                        if (R() < .18f && !s.BloodMoon)
-                            s.Sound(a.kind == K.Coyote ? Sfx.howl : Sfx.chirp, a.p);
+                        if (R() < .34f && d < 32 && s.silence <= 0 && !s.BloodMoon)
+                            LocalCue(CreatureCall(a), VoiceAt(a));
                     }
                     goal = a.yaw;
                     velocity = a.speed;
@@ -291,8 +369,10 @@ namespace Ridge
                 float pace = Min(5.62f, 3.56f + s.day * .065f);
                 if (a.think <= 0 && a.kind!=K.HollowKing)
                 {
-                    a.think = 8 + R() * 16;
-                    s.Sound(a.kind == K.Mothman ? Sfx.wings : a.kind == K.Silbon ? Sfx.call : a.kind == K.Wendigo ? Sfx.mimic : a.kind == K.Wechuge ? Sfx.fracture : a.kind == K.Whistler ? Sfx.whistle : a.kind == K.Mimic ? Sfx.mimic : a.kind == K.Burrower ? Sfx.twig : Sfx.breath, a.p);
+                    a.think = d < 18 ? 4 + R() * 6 : 8 + R() * 14;
+                    // Silbon already throws a call every seven seconds.
+                    if (d < 40 && a.kind != K.Silbon && a.windup <= 0 && a.leap <= 0 && (s.silence <= 0 || s.BloodMoon))
+                        LocalCue(CreatureCall(a), VoiceAt(a));
                 }
                 switch (a.kind)
                 {
@@ -458,6 +538,12 @@ namespace Ridge
                 a.charging = false;
                 return;
             }
+            // Threats with a dedicated projectile, dive or alarm already
+            // announce those attacks at the point of commitment.
+            if (a.Monster && !wasCharging && a.charging && d < 24 && d >= 1.72f &&
+                (a.kind == K.Hollow || a.kind == K.Wendigo || a.kind == K.Watcher ||
+                 a.kind == K.Burrower || a.kind == K.Mimic || a.kind == K.Warden))
+                LocalCue(BattleCry(a.kind), VoiceAt(a));
             a.yaw += Delta(a.yaw, goal) * Min(1, dt * 6.8f);
             if (d < 1.72f && Abs(diff.Y-a.Lift) < 2.25f && a.charging && a.cool <= 0 && !s.structures.Any(b => b.Blocks((a.p + target.p) * .5f, d * .5f) && b.kind == B.Window) && Visible(a.p + Up * (.95f+a.Lift), target.p + Up * .97f))
             {
@@ -469,7 +555,16 @@ namespace Ridge
                     a.kind == K.MountainLion ? (a.leap > 0 ? 34 : 21) : a.kind == K.BlackBear ? 19 : 13;
                 if (a.Monster) damage = damage*1.15f + Min(18,s.day*1.4f) + (a.kind==K.Warden?12:0);
                 target.Hurt(damage, a.kind == K.Silbon ? "El Silbon" : a.kind.ToString());
-                s.Sound(a.Monster ? Sfx.rasp : Sfx.grunt, a.p);
+                // Keep repeat bites short. Howls and screams carry across
+                // several attack cycles and belong to the initial charge.
+                var hitSound = a.kind switch
+                {
+                    K.Widow or K.Raker or K.MountainLion or K.Badger => Sfx.hiss,
+                    K.HollowKing or K.Warden or K.BrownBear => Sfx.roar,
+                    K.Wechuge => Sfx.fracture,
+                    _ => a.Monster ? Sfx.rasp : Sfx.grunt
+                };
+                LocalCue(hitSound, VoiceAt(a));
             }
             if (d < 1.12f && a.charging)
                 velocity = 0;
@@ -504,7 +599,8 @@ namespace Ridge
                 {
                     b.hp -= (a.kind == K.HollowKing ? 193 : a.kind == K.Wechuge ? 77 : a.kind == K.Warden ? 112 : a.Monster ? 43 : 22) + (int)Min(35, s.day * 1.4f);
                     a.cool = 1.52f;
-                    s.Sound(Sfx.build, b.p);
+                    LocalCue(b.hp <= 0 ? Sfx.fracture : Sfx.impact, b.p + Up, .2f);
+                    if (b.hp <= 0) LocalCue(Sfx.creak, b.p);
                     if (b.kind == B.Spikes)
                         Damage(a, 29);
                 }
@@ -524,9 +620,11 @@ namespace Ridge
             if ((int)(old / 6) != (int)(a.gait / 6))
             {
                 if (a.kind==K.Mothman || a.kind==K.Tempest || a.leap>0) return;
-                if (a.kind==K.HollowKing) s.Sound(Sfx.impact,a.p);
-                else if (a.Monster && d < 13)
-                    s.Sound(Sfx.step, a.p);
+                if (a.kind == K.HollowKing && d < 38) LocalCue(Sfx.impact, a.p, .27f);
+                else if (d < 18 && (a.kind == K.Moose || a.kind == K.BrownBear || a.kind == K.Warden || a.kind == K.Wechuge))
+                    LocalCue(Sfx.thud, a.p, .25f);
+                else if (d < 14 && (a.Monster || a.charging || a.alert > 0))
+                    LocalCue(a.kind == K.Widow || a.kind == K.Rabbit ? Sfx.rustle : Sfx.step, a.p, .25f);
                 if (d < 38 && s.tracks.Count < 100)
                     s.tracks.Add(new Trail { p = a.p, yaw = a.yaw, blood = a.hp < Catalog.HP(a.kind) });
             }

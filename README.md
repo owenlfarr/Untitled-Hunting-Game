@@ -11,7 +11,7 @@ This folder is the Unity project. You can recognize the root by the three folder
 3. Open Assets/Scenes/HushRidge.unity. Use Hush Ridge > Check project for import checks. Press Play and click New solo run.
 4. Use Hush Ridge > Inspect models in a new scene for a separate model gallery. Return with Hush Ridge > Open expedition. The gallery is a disposable scene.
 
-Quest 4.1.1 targets Android build 13 and runs the multiplayer worker in a private Android service. The project targets 6000.0.40f1. The APK uses an Android debug signature for sideloading. Check TESTING.md for hardware checks before distribution.
+Quest 4.1.1 targets Android build 14 and runs the multiplayer worker in a private Android service. The project targets 6000.0.40f1. The APK uses an Android debug signature for sideloading. Check TESTING.md for hardware checks before distribution.
 
 ## Building indoors
 
@@ -21,7 +21,7 @@ Aim down at an existing floor to fit a ramp between walls. Keep the tile above i
 
 Start with the hatchet. Walk up to a tree, face its trunk, and hold the left mouse button through six hits. Look at a small rock and press E. Open B, select Campfire, click Place, aim at clear ground, and click when the preview turns green. Put the fire close to where you plan to spend the night. Use E to add timber. Daylight lasts six minutes. Each night lasts six to eight minutes. Every tenth night brings an eight-minute Blood Moon. The Hollow King hunts by sight and sound until dawn. Prepare extra food and reinforce walls before the warning ends. After the two scrap upgrades, stone costs 12 rock and iron plating costs five bars.
 
-Climb the southwest relay marked G to claim the tower glider, or craft one at a workbench. Equip before stepping off a ledge. Use A/D to bank and W/S to dive or flare. On Quest hold both grips apart and lower the hand on the side you want to turn toward. The sticks also steer. The glider stays in your pack after landing.
+Climb the southwest relay marked G to claim the tower glider, or craft one at a workbench. Equip it and step off a high ledge to glide automatically. Use A/D to bank and W/S to dive or flare. On Quest, move the left stick sideways to bank, forward to dive or back to flare. For optional hand steering, hold both grips apart and lower the hand on the side you want to turn toward. The glider stays in your pack after landing.
 
 Campfire requires 3 timber and 2 stone. Workbench requires 5 timber and 2 stone. Both are in Build. Stand near the bench and press C. Select the longbow to see 3 sticks and 3 fiber. Select arrows to make three from 3 sticks, 2 stone and 1 fiber. The button under a locked recipe takes you directly to the workbench blueprint. Open Tab to equip items. A green bar indicates a ready recipe. Red counts indicate a shortage.
 
@@ -111,9 +111,9 @@ The sideload package is `Builds/Quest/HushRidge-Quest-4.1.1.apk`. The build log 
 
 - Point the dominant hand at a menu, then press the trigger. Move with the left stick and turn with the right. Flick the right stick vertically to cycle gear. Both stick clicks together recenter the view. Use Options for left-handed, seated, smooth-turn and comfort settings.
 - Raise your off-hand wrist, look at the watch and press A to cycle between vitals, compass with active map pin, and equipment with party status. Away from the watch, A toggles the flashlight. Adjust hand pitch in Options.
-- B opens the pack. You can also reach behind your shoulder and grip with your other hand. X opens construction, Y opens recipes. To build, aim the preview, tap A to rotate, then grip with your dominant hand and lower it by about 11 cm. B exits placement.
+- B opens the pack. You can also reach behind your shoulder and grip with your other hand. X opens construction, Y opens recipes. To build, aim the preview, tap A to rotate, then tap your dominant hand’s trigger once per piece. B exits placement.
 - Face a resource, chest or door, close the main grip and pull about 10 cm. Hold the grip by a downed friend to revive them. Use the main grip near a ladder to attach. Grip and pull either controller down in repeated strokes to lift yourself. Pull up to descend. Click the right stick to let go.
-- Raise and swing the axe for each strike. Thrust with the knife or spear. Bring the other hand to the bow, grip, pull away and release. To reload, grip near the gun and slide the support hand away. Hold the fore-end with your other hand to steady the barrel. Use the trigger to fire.
+- Raise and swing the axe for each strike. Thrust with the knife or spear. Bring the other hand to the bow, grip, pull away and release. Grip a magazine or shell at your support-side waist. Hold the grip and bring it under the gun until you feel a click. Load shotgun shells individually. Release before insertion to return ammo without spending it. Hold the fore-end with your other hand to steady the barrel. Use the trigger to fire.
 - Bring the other hand near your mouth and squeeze its grip to drink. Hold the other trigger as you grip to eat. When voice is enabled, the off-hand trigger is also push-to-talk.
 - Open the pause menu for the map. Aim your axe at a built piece and hold the trigger without gripping for 0.85 seconds to dismantle. With the axe aimed at the piece, hold the main grip and press the trigger to repair, or hold both grips and press the trigger to reinforce.
 - Raise the binoculars or rifle to your eye and align the tool with your view for lens magnification.

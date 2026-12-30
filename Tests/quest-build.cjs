@@ -5,7 +5,7 @@ const fs = require('node:fs')
 const path = require('node:path')
 const { checkPackage, libs } = require('../Tools/Quest.cjs')
 const manifest = [
-  "package: name='com.northfork.hushridge' versionCode='13' versionName='4.1.1'",
+  "package: name='com.northfork.hushridge' versionCode='14' versionName='4.1.1'",
   "targetSdkVersion:'34'",
   "uses-permission: name='android.permission.INTERNET'",
   "launchable-activity: name='com.unity3d.player.UnityPlayerActivity'"
@@ -43,7 +43,7 @@ test('Quest lobby loads without native transport add-ons',()=>{
 })
 test('expected player layout',()=>checkPackage(manifest,contents,xml))
 test('reject older versions and a missing permission',()=>{
-  for (const invalid of [manifest.replace('4.1.1','4.0.0'),manifest.replace("'13'","'12'"),manifest.replace('INTERNET','')])
+  for (const invalid of [manifest.replace('4.1.1','4.0.0'),manifest.replace("'14'","'13'"),manifest.replace('INTERNET','')])
     assert.throws(()=>checkPackage(invalid,contents,xml))
 })
 test('reject a missing ARM64 component',()=>{
@@ -72,7 +72,7 @@ test('Unity uses the same version in project and batch settings',()=>{
   const player = read('ProjectSettings/ProjectSettings.asset')
   const editor = read('Assets/Editor/RidgeBuild.cs')
   assert.match(player,/bundleVersion: 4\.1\.1\s/)
-  assert.match(player,/AndroidBundleVersionCode: 13\s/)
+  assert.match(player,/AndroidBundleVersionCode: 14\s/)
   assert.match(editor,/bundleVersion = "4\.1\.1";/)
-  assert.match(editor,/bundleVersionCode = 13;/)
+  assert.match(editor,/bundleVersionCode = 14;/)
 })

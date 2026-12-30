@@ -63,11 +63,22 @@ namespace Ridge.UnityClient
             One(clip, U(s.pos), s.echo ? .78f : 1, 1);
             UnityEngine.Object.Destroy(clip, 4f);
         }
-        void One(AudioClip clip, Vector3 p, float pitch, float volume)
+        void One(AudioClip clip, Vector3 p, float pitch, float volume, bool attenuated = false)
         {
             if (!clip)
                 return;
-            var a = emitters[next++ % emitters.Length];
+            // Skip occupied channels rather than cutting off a long sound
+            // when the pool wraps. Spatialization remains listener-relative.
+            AudioSource a = null;
+            for (int i=0; i<emitters.Length; i++)
+            {
+                var source = emitters[next];
+                next = (next+1)%emitters.Length;
+                if (!source.isPlaying) { a = source; break; }
+            }
+            if (!a) return;
+            if (attenuated) { a.maxDistance = 160; a.minDistance = 150; }
+            else { a.minDistance = 3; a.maxDistance = 70; }
             a.transform.position = p;
             a.clip = clip;
             a.spatialBlend = 1;
@@ -135,12 +146,12 @@ namespace Ridge.UnityClient
             fire.volume = g.view.firePower > 0 ? Mathf.Clamp01(1 - Vector3.Distance(U(g.view.fire), U(g.view.eye)) / 9) * .59f : 0;
             water.volume = g.Live ? .32f * Mathf.Clamp01(1 - Mathf.Abs(g.session.Land.Shore(g.view.eye.X, g.view.eye.Z)) / 10) : 0;
             if (g.Live)
-                foreach (var c in g.S.sounds)
-                    if (c.id > g.lastSound)
-                    {
-                        g.lastSound = c.id;
-                        One(sounds[c.sound], U(c.p), .935f + M.Rand(c.id, 1, 3) * .129f, c.sound == Sfx.step ? .39f : .88f);
-                    }
+                while (g.session.TakeSound(out var cue))
+                {
+                    float gain = cue.Volume(g.view.eye);
+                    if (gain > 0 && sounds.TryGetValue(cue.sound, out var clip))
+                        One(clip,U(cue.p),cue.Pitch,gain,true);
+                }
             Capture();
         }
         public void Dispose()
