@@ -78,6 +78,46 @@ namespace Ridge
             backPage = page;
             page = p;
         }
+        static string CreatureLabel(K kind)
+        {
+            string name = kind.ToString();
+            var label = new System.Text.StringBuilder(name.Length + 8);
+            for (int i = 0; i < name.Length; i++)
+            {
+                if (i > 0 && char.IsUpper(name[i])) label.Append(' ');
+                label.Append(name[i]);
+            }
+            return label.ToString().ToUpperInvariant();
+        }
+        void SpawnMenu()
+        {
+            Panel("CREATURE SPAWNER");
+            if (!S.creative)
+            {
+                Text("Available in Creative mode.", 212, 190, 22, Ghost);
+                return;
+            }
+            if (Button("WILDLIFE", 212, 158, 200, 42, !spawnMonsters, 19)) spawnMonsters = false;
+            if (Button("MONSTERS", 425, 158, 200, 42, spawnMonsters, 19)) spawnMonsters = true;
+            Text(spawnMonsters ? "Choose a creature from the dark." : "Choose an animal to bring into the world.", 212, 216, 18, Ghost);
+            K[] all = (K[])Enum.GetValues(typeof(K));
+            K[] choices = all.Where(kind => (kind >= K.Hollow) == spawnMonsters).ToArray();
+            for (int i = 0; i < choices.Length; i++)
+            {
+                float x = 212 + (i % 3) * 286;
+                float y = 252 + (i / 3) * 51;
+                if (Button(CreatureLabel(choices[i]), x, y, 270, 43, spawnKind == choices[i], 17))
+                    spawnKind = choices[i];
+            }
+            if (Button("SPAWN " + CreatureLabel(spawnKind) + " AHEAD", 212, 565, 420, 52, true, 20))
+            {
+                Vector3 p = session.Land.Ground(Self.p + Dir(Self.yaw) * 7);
+                session.sim.AddAnimal(spawnKind, p, Self.yaw + PI);
+                Self.Say(CreatureLabel(spawnKind) + " spawned", 2.2f);
+                page = Page.Play;
+            }
+            Text("P opens this menu  /  E or ESC closes it", 653, 581, 17, Ghost);
+        }
         void Layout()
         {
             watchDrawn = false;
@@ -88,6 +128,9 @@ namespace Ridge
                     break;
                 case Page.Zip:
                     ZipMenu();
+                    break;
+                case Page.Spawn:
+                    SpawnMenu();
                     break;
                 case Page.Map:
                     MapScreen();
@@ -146,7 +189,7 @@ namespace Ridge
             Text("APPALACHIAN  /  SURVIVAL HORROR", 129, 59, 19, Paper);
             Quad(65, 141, 535, 134, 0, 320, 600, 150, 0xffffff);
             Rect(67, 295, 528, 2, Amber, 172);
-            string[] list = session.CanResume ? new[] { "Continue", "New solo run", "Multiplayer", "Records", "Options", "Field guide" } : new[] { "New solo run", "Multiplayer", "Records", "Options", "Field guide" };
+            string[] list = session.CanResume ? new[] { "Continue", "New solo run", "Creative mode", "Multiplayer", "Records", "Options", "Field guide" } : new[] { "New solo run", "Creative mode", "Multiplayer", "Records", "Options", "Field guide" };
             float y = 350;
             for (int i = 0; i < list.Length; i++, y += 42)
             {
@@ -172,6 +215,9 @@ namespace Ridge
                                 page = Page.Confirm;
                             else
                                 Start(false);
+                            break;
+                        case "Creative mode":
+                            Start(false, false, 0, true);
                             break;
                         case "Multiplayer":
                             ReturnToBrowser();

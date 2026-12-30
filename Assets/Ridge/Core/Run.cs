@@ -11,7 +11,7 @@ namespace Ridge
     {
         internal Controls Copy() => (Controls)MemberwiseClone();
         public float yaw, pitch, side, forward, aimY, aimP, draw;
-        public bool sprint, crouch, vr, left, aiming, menu;
+        public bool sprint, crouch, vr, left, aiming, menu, flyUp, flyDown;
         public int seq; public float climb; public int fingers, support;
         public Vector3 hand, off, eye, bladeFrom, bladeTo;
         public Act action;
@@ -169,7 +169,7 @@ namespace Ridge
         public int encounters; public float omen, aftershock;
         public int seed, day = 1, serial = 1, peak, weather, visitors;
         public float clock, elapsed, wind, nextWeather = 215, nextEvent = 36, silence, lightning, spawn = 22;
-        public bool ended;
+        public bool ended, creative;
         // Null only on legacy saves, captured once when those worlds load.
         public int[] originalCamps;
         public List<Hunter> players = new List<Hunter>();
@@ -204,6 +204,7 @@ namespace Ridge
         // A small cabin only needs timber. A larger roof span needs scavenged hardware.
         public int[] BuildCost(B part, Vector3 location)
         {
+            if (creative) return Array.Empty<int>();
             int[] basePrice = Catalog.Plans[(int)part].cost;
             if (part != B.Roof)
                 return basePrice;

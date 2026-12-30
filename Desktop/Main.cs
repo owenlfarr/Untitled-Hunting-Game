@@ -31,12 +31,13 @@ namespace Ridge
             k.wheel = GetMouseWheelMove();
             k.shift = Hold(Key.LeftShift);
             k.duck = Hold(Key.LeftControl);
-            k.jump = Tap(Key.Space);
+            k.jump = game.Live && game.S.creative ? Hold(Key.Space) : Tap(Key.Space);
             k.map = Tap(Key.M);
             k.craft = Tap(Key.C);
             k.tab = Tap(Key.Tab);
             k.build = Tap(Key.B);
             k.interact = Tap(Key.E);
+            k.spawn = Tap(Key.P);
             k.light = Tap(Key.F);
             k.heal = Tap(Key.H);
             k.useFood = Tap(Key.G);

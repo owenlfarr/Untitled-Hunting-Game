@@ -390,7 +390,7 @@ namespace Ridge
             used.Clear();
             reflections.Clear();
             bool outside=!land.Below(eye);
-            bool wetBank=outside && !mobile && eye.Y>.11f && eye.Y<34 && land.Shore(eye.X,eye.Z)<38;
+            bool wetBank=false;
             cone=xr ? -.43f : Max(-.17f,.46f-.85f*Abs(dir.Y));
             int ax = Wilderness.Tile(eye.X), az = Wilderness.Tile(eye.Z), n = mobile ? 6 : 8;
             for (int i = -n; i <= n; i++)

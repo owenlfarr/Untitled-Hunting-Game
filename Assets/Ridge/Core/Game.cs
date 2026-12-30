@@ -9,7 +9,7 @@ namespace Ridge
 {
     public enum Page
     {
-        Title, Play, Join, Options, Records, Guide, Pack, Craft, Build, Cache, Pause, End, Wait, Confirm, Map, Zip
+        Title, Play, Join, Options, Records, Guide, Pack, Craft, Build, Cache, Pause, End, Wait, Confirm, Map, Zip, Spawn
     }
     public class Prefs
     {
@@ -27,7 +27,7 @@ namespace Ridge
     {
         public float x, y, mx, my, dx, dy, wheel;
         public bool click, right, held, shift, duck, tab, craft, build, interact, light, reload, back, accept, cancel, attackUp,
-            repair, upgrade, salvage, jump, prev, next, ptt, del, useWater, useFood, heal, vr, drop, menu, grip, openPack, map, watch;
+            repair, upgrade, salvage, jump, prev, next, ptt, del, useWater, useFood, heal, vr, drop, menu, grip, openPack, map, watch, spawn;
         public int number, fingers, supportCurl; public float climb;
         public string typed = "";
         public float yaw, tilt, aimYaw, aimTilt, draw, squeeze, auxSqueeze;
@@ -48,6 +48,8 @@ namespace Ridge
         public Vector3? renderBase;
         public bool exit, zoom, vr, voiceDown, replaceAsHost;
         public int plan = -1, rot, select, field;
+        public K spawnKind = K.Buck;
+        public bool spawnMonsters;
         public float yaw, pitch, now, pull, toastTime;
         public string toast = "", status = "";
         public Keys k = new Keys(); Controls cmd;
@@ -128,7 +130,7 @@ namespace Ridge
             settings.hotbarSeed=S.seed;
             Codec.Save(config,settings);
         }
-        public void Start(bool host, bool resume = false, int seed = 0)
+        public void Start(bool host, bool resume = false, int seed = 0, bool creative = false)
         {
             try
             {
@@ -136,6 +138,12 @@ namespace Ridge
                     Fresh();
                 if (host && (!OpenLobby() || !lobby.ready)) { page = Page.Join; return; }
                 session.Start(settings.name, host, resume, seed, host && publicHost ? Lobby.Public : null, host);
+                if (creative)
+                {
+                    S.creative = true;
+                    foreach (I item in Enum.GetValues(typeof(I)))
+                        if (item != I.None && item != I.Count) Self.bag[item] = 999;
+                }
                 if (host) lobby.Host(session);
                 EnterWorld(resume);
                 yaw = Self.yaw;
@@ -246,6 +254,8 @@ namespace Ridge
                 }
                 else if (k.map)
                     page = Page.Map;
+                else if (k.spawn && S.creative)
+                    page = Page.Spawn;
                 else if (k.tab || k.openPack)
                 {
                     page = Page.Pack;
@@ -265,7 +275,7 @@ namespace Ridge
                 else if (Self.Alive)
                     Play(dt);
             }
-            else if (k.back || k.cancel || k.interact && (page==Page.Cache || page==Page.Craft || page==Page.Pack || page==Page.Build || page==Page.Zip))
+            else if (k.back || k.cancel || k.interact && (page==Page.Cache || page==Page.Craft || page==Page.Pack || page==Page.Build || page==Page.Zip || page==Page.Spawn))
             {
                 if (page == Page.Wait) ReturnToBrowser("");
                 else if (page == Page.Join || page == Page.Confirm)
@@ -383,6 +393,8 @@ namespace Ridge
             cmd.forward = k.y;
             cmd.sprint = k.shift;
             cmd.crouch = k.duck;
+            cmd.flyUp = k.jump;
+            cmd.flyDown = k.duck;
             if (MarkVisitor(S.traveller, k.typed))
             {
                 cmd.visitor = S.traveller.id;

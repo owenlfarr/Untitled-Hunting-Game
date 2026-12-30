@@ -241,6 +241,17 @@ namespace Ridge
                 ClimbStep(h,c,dt,authority);
                 return 0;
             }
+            if(s.creative)
+            {
+                run=false;
+                var free=Dir(c.yaw)*c.forward+Dir(c.yaw+PI/2)*c.side;
+                if(free.LengthSquared()>1) free=Safe(free);
+                h.p += free*(dt*10)+Up*((c.flyUp?1:0)-(c.flyDown?1:0))*(dt*8);
+                h.fall=0;
+                h.flying=true;
+                h.moving=free.LengthSquared()>.01f;
+                return free.Length()*dt*10;
+            }
             var v = Dir(c.yaw) * c.forward + Dir(c.yaw + PI / 2) * c.side;
             if (v.LengthSquared() > 1)
                 v = Safe(v);
