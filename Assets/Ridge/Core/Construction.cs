@@ -23,6 +23,7 @@ namespace Ridge
             {
                 Vector3 v = Solid ? V(Width, Low ? .58f : 1.28f, .09f) :
                     kind == B.Chest || kind == B.Bench ? V(.76f, .5f, .42f) :
+                    kind == B.ZipPost ? V(.76f,Zipline.Height*.5f,.76f) :
                     kind == B.Beacon ? V(.72f,1.69f,.72f) :
                     kind == B.Lantern ? V(.16f, .31f, .16f) :
                     kind == B.Furnace ? V(.65f,.84f,.65f) :
@@ -177,6 +178,7 @@ namespace Ridge
                 fuel = kind == B.Fire ? 425 : 0
             };
             error = "";
+            if (kind==B.ZipPost && w.Below(v)) error="Needs open sky";
             if (kind == B.Bench && players.Exists(m => m.online && part.Blocks(m.p,.27f))) error = "Move clear";
             if (!mounted && (v.Y < .12f && !w.Below(v) || Abs(v.Y - h.p.Y) > 1.5f || (ground == v.Y && w.Slope(v.X, v.Z) > .42f)))
                 error = "Uneven ground";

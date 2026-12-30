@@ -17,7 +17,72 @@ namespace Ridge
         internal float animationTime;
         // Static far trees share a draw call per chunk on the non-instanced renderer.
         readonly Dictionary<int, (Geo geo, ulong mask)> groves = new Dictionary<int, (Geo, ulong)>();
-        void Trees(int key, List<Spot> list)
+        readonly Dictionary<int,(Geo shade,Geo mirror,ulong live)> silhouettes=
+            new Dictionary<int,(Geo,Geo,ulong)>();
+        readonly List<Geo> reflections=new List<Geo>();
+        void ForgetLight(int key)
+        {
+            if(!silhouettes.TryGetValue(key,out var old)) return;
+            release?.Invoke(old.shade);
+            release?.Invoke(old.mirror);
+            silhouettes.Remove(key);
+        }
+        void WoodlandLight(int key,List<Spot> contents,bool wetBank)
+        {
+            ulong live=0;
+            for(int n=0;n<contents.Count;n++)
+                if(!contents[n].Site && !state.Gone(contents[n].id)) live|=1UL<<n;
+            if(!silhouettes.TryGetValue(key,out var batch) || batch.live!=live)
+            {
+                ForgetLight(key);
+                var shade=new Geo();
+                var mirror=new Geo();
+                for(int j=0;j<contents.Count;j++)
+                {
+                    if((live&(1UL<<j))==0) continue;
+                    var s=contents[j];
+                    // Project short, tapered shadows onto the actual local slope.
+                    // The sun's azimuth is fixed for the full day/night cycle.
+                    var away=V(-.4037f,0,-.9149f);
+                    var side=V(.9149f,0,-.4037f);
+                    bool pine=s.kind==Node.Pine;
+                    float h=(pine?13:s.kind==Node.Birch?9:10)*s.scale*(.83f+.31f*Rand(0,s.id&3,45473));
+                    int segments=s.Tree ? 7 : 2;
+                    float len=s.Tree ? h*.78f : .86f*s.scale;
+                    var left=s.pos+Up*.033f;
+                    var right=left;
+                    if((key&1)==0) for(int i=0;i<=segments;i++)
+                    {
+                        float t=i/(float)segments;
+                        float w=s.Tree ? (i<2 ? .13f : pine ? (1-t)*2.4f : 1.94f*Max(0,1-Abs(t-.62f)*2.6f)) :
+                            i==1 ? .42f : .04f;
+                        var center=s.pos+away*(len*t-.25f);
+                        var width=side*(w*s.scale);
+                        var a=land.Ground(center-width)+Up*.038f;
+                        var b=land.Ground(center+width)+Up*.038f;
+                        if(i!=0) shade.Quad(left,right,b,a,0x1f2429);
+                        left=a; right=b;
+                    }
+                    if(!s.Tree || s.pos.Y>9.5f) continue;
+                    // Crossed, low-detail tree silhouettes projected onto the
+                    // water in the vertex shader. The terrain depth clips banks.
+                    var basePt=s.pos;
+                    for(int i=0;i<2;i++)
+                    {
+                        var axis=i==0 ? side : away;
+                        var width=axis*((pine?2.1f:3.1f)*s.scale);
+                        var foot=basePt+Up*(h*(pine?.22f:.5f));
+                        mirror.Quad(basePt-axis*.19f,basePt+axis*.19f,foot+axis*.19f,foot-axis*.19f,Art.Bark);
+                        mirror.Tri(foot-width,basePt+Up*h,foot+width,Art.Pine);
+                        if(!pine) mirror.Quad(foot-width,foot+width,foot+width*.75f+Up*h*.31f,foot-width*.75f+Up*h*.31f,Art.Moss);
+                    }
+                }
+                silhouettes[key]=batch=(shade,mirror,live);
+            }
+            Draw(batch.shade,Matrix4x4.Identity,4);
+            if(wetBank && batch.mirror.Count>0) reflections.Add(batch.mirror);
+        }
+        void Trees(int key, List<Spot> list,Geo terrain)
         {
             ulong mask = 0;
             for (int n = 0; n < list.Count; n++)
@@ -28,12 +93,18 @@ namespace Ridge
                 if (entry.geo != null)
                     release?.Invoke(entry.geo);
                 var mesh = new Geo();
+                int count=terrain.Count;
+                for(int i=0;i<list.Count;i++)
+                    if((mask & (1UL<<i))!=0) count+=Canopy(list[i]).Count;
+                mesh.pos.Capacity=mesh.col.Capacity=count;
+                mesh.pos.AddRange(terrain.pos);
+                mesh.col.AddRange(terrain.col);
                 for (int n = 0; n < list.Count; n++)
                 {
                     if ((mask & (1UL << n)) == 0)
                         continue;
                     var s = list[n];
-                    mesh.Join(plant(s, true), TR(s.pos, s.yaw, 0, 0, s.scale));
+                    mesh.Join(Canopy(s), TR(s.pos, s.yaw, 0, 0, s.scale));
                 }
                 groves[key] = entry = (mesh, mask);
             }
@@ -66,6 +137,15 @@ namespace Ridge
             int key = (((int)s.kind * 4 + variant) * 2 + (far ? 1 : 0)) * 4 + season;
             return plants[key] ??= Art.Plant(s.kind, variant, far, season);
         }
+        readonly Geo[] canopies=new Geo[48];
+        Geo Canopy(Spot s)
+        {
+            int key=(int)s.kind*16+state.Season*4+(s.id&3);
+            return canopies[key] ??= Art.Canopy(s.kind,s.id&3,state.Season);
+        }
+        Geo PassageMesh(Spot cave) => Get("passage"+land.seed+"/"+cave.id,()=>land.Passage(cave));
+        readonly Geo[] outlines=new Geo[(int)Node.SurveyPost+1];
+        Geo Outline(Node kind) => outlines[(int)kind] ??= Art.Outline(kind);
         Geo home(Node k) => Get("home" + k, () => Art.Site(k));
         Geo part(B k, bool open) => Get("part" + k + open, () => Art.Building(k, open));
         readonly Geo[] tools = new Geo[(int)I.Count];
@@ -88,6 +168,7 @@ namespace Ridge
         public Geo Terrain(int a, int b, bool far)
         {
             var g = new Geo();
+            g.pos.Capacity=g.col.Capacity=far ? 744 : 10560;
             int step = far ? 3 : 1;
             for (int i=0; i<=24; i+=step)
                 for (int j=0; j<=24; j+=step)
@@ -111,13 +192,8 @@ namespace Ridge
                     if (p.Y < .5f)
                         c = 0x81765e;
                     bool cliff = (Abs(p.Y - e.Y) + Abs(t.Y - q.Y)) / step > .97f;
-                    if (cliff)
-                        c = Blend(0x504942, 0xaca59a, land.Noise(x * .4f, z * .4f, 67));
-                    if(p.Y>87+Rand(x,z,14)*9)
-                    {
-                        float grade=(Abs(p.Y-e.Y)+Abs(t.Y-q.Y))/step;
-                        c=grade>3.35f && p.Y<159 ? 0x656b7d : Blend(0xb4c9d9,0xfffefa,Rand(x,z,29));
-                    }
+                    if(cliff || p.Y>86)
+                        c=SlopeColor(p.Y,(Abs(p.Y-e.Y)+Abs(t.Y-q.Y))/step,x,z,c);
                     int color = Tint(c, .95f + .1f * Rand(x, z, 9));
                     if (far && (i == 0 || j == 0 || i == 21 || j == 21))
                     {
@@ -163,78 +239,160 @@ namespace Ridge
                 }
             return g;
         }
-        // Sample the actual playable height field at a coarser spacing for
-        // the skyline. Only submit high ground, never a second valley floor.
-        Geo Skyline(Spot peak)
+        // All levels sample the same map, in world coordinates. No cutout
+        // at the snowline and no second projected mountain behind the first.
+        public const float SummitRange=1500;
+        readonly List<Spot> landmarks=new List<Spot>();
+        static bool TallSite(Node k) => k==Node.Relay || k==Node.Tower ||
+            k==Node.Waterworks || k==Node.Dispatch;
+        float PatchDistance2(int x,int z,int size)
         {
+            float h=size*.5f;
+            float dx=Max(0,Abs(eye.X-x-h)-h), dz=Max(0,Abs(eye.Z-z-h)-h);
+            return dx*dx+dz*dz;
+        }
+        bool Split(int x,int z,int size)
+        {
+            int reach=size==48 ? (mobile ? 88 : 132) : size==96 ? (mobile ? 160 : 232) :
+                size==192 ? (mobile ? 296 : 392) : (mobile ? 556 : 728);
+            return PatchDistance2(x,z,size)<reach*reach;
+        }
+        int Spacing(int size) => size==48 ? 6 : size==96 ? 12 : 24;
+        Geo Foothills(int x,int z,int size,int mask)
+        {
+            int step=Spacing(size), n=size/step;
             var g=new Geo();
-            var row=new Vector3[45];
-            for(int z=-132;z<=132;z+=6)
-            {
-                var prev=Vector3.Zero;
-                for(int i=0;i<45;i++)
+            g.pos.Capacity=g.col.Capacity=n*n*(step<=12 ? 12 : 6)+
+                (mask==0 ? 0 : n*(step==6 ? 42 : 20));
+            for(int i=0;i<=n;i++)
+                for(int j=0;j<=n;j++)
+                    terrainGrid[i*25+j]=land.Point(x+i*step,z+j*step);
+            for(int i=0;i<n;i++)
+                for(int j=0;j<n;j++)
                 {
-                    var p=land.Point(peak.pos.X+i*6-132,peak.pos.Z+z)-Up*3;
-                    var old=row[i];
-                    if(i>0 && z>-132 && Max(Max(prev.Y,p.Y),Max(row[i-1].Y,old.Y))>46)
+                    int k=i*25+j;
+                    var a=terrainGrid[k]; var b=terrainGrid[k+1];
+                    var c=terrainGrid[k+26]; var d=terrainGrid[k+25];
+                    float h=(a.Y+b.Y+c.Y+d.Y)*.25f;
+                    float grade=(Abs(a.Y-c.Y)+Abs(b.Y-d.Y))/step;
+                    int u=x+i*step,v=z+j*step;
+                    float grain=Rand(u,v,land.seed);
+                    int color=SlopeColor(h,grade,u,v,state.Season==2 ? 0x909786 :
+                        state.Season==1 ? 0x807144 : h<1 ? 0x807457 : 0x4e683f);
+                    color=Tint(color,.965f+.067f*grain);
+                    int edges=mask & ((i==0?1:0)|(j==n-1?2:0)|(i==n-1?4:0)|(j==0?8:0));
+                    if(edges==0) g.Quad(a,b,c,d,color);
+                    else
                     {
-                        float height=(p.Y+row[i-1].Y+old.Y+prev.Y)*.25f;
-                        int c=height>90 ? 0xd2e6fa : 0x586278;
-                        // Mark the far terrain separately from the decorative ridge.
-                        var tag=Up*256;
-                        g.Quad(prev+tag,old+tag,p+tag,row[i-1]+tag,Geo.Tint(c,.72f+.3f*Rand(i,z,12)));
+                        // Subdivide only the edge shared with finer geometry.
+                        // The 24 m near tiles have one-metre perimeter vertices.
+                        var mid=land.Point(u+step*.5f,v+step*.5f);
+                        int divisions=size==48 ? step : step/Spacing(size/2);
+                        void Edge(Vector3 p,Vector3 q,int bit)
+                        {
+                            var last=p;
+                            if((edges&bit)!=0)
+                                for(int l=1;l<divisions;l++)
+                                {
+                                    var next=land.Ground(p+(q-p)*l/divisions);
+                                    g.Tri(mid,last,next,color);
+                                    last=next;
+                                }
+                            g.Tri(mid,last,q,color);
+                        }
+                        Edge(a,b,1); Edge(b,c,2); Edge(c,d,4); Edge(d,a,8);
                     }
-                    row[i]=p;
-                    prev=old;
-                }
-            }
-            return g;
-        }
-        public const float SummitRange=1350;
-        void DistantPeaks()
-        {
-            foreach(var peak in land.Peaks)
-            {
-                float d=D(peak.pos,eye);
-                if(d>SummitRange || Vector3.Dot(dir,peak.pos-eye)<-170) continue;
-                // Project towards the eye to fit inside the sky box without
-                // changing the angular size or bearing of the summits.
-                float scale=Min(1,276/(d+132));
-                Draw(Get("skyline"+land.seed+"/"+peak.id,()=>Skyline(peak)),
-                    Matrix4x4.CreateTranslation(-Up*256)*Matrix4x4.CreateScale(scale,eye),3);
-            }
-        }
-        Geo RidgeLine()
-        {
-            var g = new Geo();
-            for (int j = 0; j < 4; j++)
-            {
-                Vector3 peak(int k)
-                {
-                    float a = k * Turn / 190;
-                    float h = 13 + j * 7 + 7 * Sin(4 * a + j) + 6 * Sin(9 * a + j * 34) + 3 * Sin(15 * a + j) + 4 * Rand(k % 190, j, 19);
-                    return Dir(a) * (181 + j * 27) + Up * (.52f*h);
-                }
-                int col = new[] { 0x364435, 0x4a554d, 0x5e6b67, 0x747b76 }[j];
-                for (int k = 0; k < 190; k++)
-                {
-                    var l = peak(k);
-                    var r = peak(k + 1);
-                    g.Quad(l, r, r - Up * 98, l - Up * 98, col);
-                    for (int i = 0; i < 5; i++)
+                    if(step<=12 && a.Y>1.1f && a.Y<72 && grade<1.06f && grain>.31f)
                     {
-                        var p = Vector3.Lerp(l, r, i * .2f);
-                        var w = Dir(k * Turn / 190 + PI / 2) * .88f;
-                        g.Tri(p - w - Up, p + w - Up, p + Up * (1 + Rand(i + k, j, 639) * 4), col);
+                        var root=a-Up*1.1f;
+                        float height=7+grain*8;
+                        var side=Dir(grain*21)*Min(step*.45f,3.3f);
+                        int leaf=Tint(state.Season==1 && grain<.67f ? 0x825433 : 0x264737,.82f+.38f*grain);
+                        g.Tri(root-side,root+side,root+Up*height,leaf);
+                        side=Vector3.Cross(Up,side);
+                        g.Tri(root-side,root+side,root+Up*height,leaf);
                     }
                 }
-            }
             return g;
+        }
+        int SlopeColor(float h,float grade,int x,int z,int grass)
+        {
+            float seam=land.Noise(x*.041f,z*.053f,912);
+            float stripe=land.Noise(x*.028f,h*.053f+z*.023f,510);
+            int rock=Blend(0x4d515b,0x90847c,.19f+.51f*stripe+.16f*seam);
+            float snow=Sat((h-94+22*seam-7*Min(3,grade))/16);
+            if(snow>0)
+            {
+                int ice=Blend(0x84a8cf,0xfffdf2,.19f+stripe*.71f);
+                return Blend(rock,ice,snow*(1-.51f*Sat((grade-2.6f)*.78f)*Sat((174-h)/48)));
+            }
+            return Blend(grass,rock,Sat((grade-.71f)*1.43f));
+        }
+        // Conservative horizontal cone for desktop, with extra room on
+        // ultrawide screens and for the much wider headset field of view.
+        float cone;
+        void DrawPatch(int x,int z,int size)
+        {
+            float d2=PatchDistance2(x,z,size);
+            if(d2>SummitRange*SummitRange) return;
+            float facing=dir.X*(x+size*.5f-eye.X)+dir.Z*(z+size*.5f-eye.Z);
+            if(Abs(dir.Y)<.68f && facing < cone*Sqrt(d2)-size*.74f) return;
+            if(Split(x,z,size))
+            {
+                if(size==48) return; // the four regular terrain tiles own this square
+                int sub=size/2;
+                DrawPatch(x,z,sub);
+                DrawPatch(x+sub,z,sub);
+                DrawPatch(x,z+sub,sub);
+                DrawPatch(x+sub,z+sub,sub);
+                return;
+            }
+            int level=size==48 ? 0 : size==96 ? 1 : size==192 ? 2 : 3;
+            int mask=size>48 && Spacing(size)==Spacing(size/2) ? 0 :
+                (Split(x-size,z,size)?1:0)|(Split(x,z+size,size)?2:0)|
+                (Split(x+size,z,size)?4:0)|(Split(x,z-size,size)?8:0);
+            int key=-1-((Wilderness.Key(x/size,z/size)*4+level)*16+mask);
+            used.Add(key);
+            if(!tiles.TryGetValue(key,out var mesh)) tiles[key]=mesh=Foothills(x,z,size,mask);
+            Draw(mesh,Matrix4x4.Identity,3);
+        }
+        void Horizon()
+        {
+            for(int x=(int)Floor((eye.X-SummitRange)/384);x<=(int)Floor((eye.X+SummitRange)/384);x++)
+                for(int z=(int)Floor((eye.Z-SummitRange)/384);z<=(int)Floor((eye.Z+SummitRange)/384);z++)
+                    DrawPatch(x*384,z*384,384);
+            foreach(var site in landmarks)
+            {
+                float d=D(eye,site.pos);
+                if(d>(site.kind==Node.Relay ? 960 : 510) || Vector3.Dot(dir,site.pos-eye)<-42-.25f*d) continue;
+                if(d>145)
+                    {
+                        Put(Outline(site.kind),site.pos);
+                        if(site.Summit) Put(Get("relayTop",()=>{
+                            var g=new Geo();
+                            g.Tube(V(0,26,1),V(0,40,1),.39f,.16f,Art.Rust,4,false);
+                            g.Box(V(0,36,1),3,.32f,3,Art.Iron);
+                            return g;
+                        }),site.pos);
+                    }
+                else Put(home(site.kind),site.pos);
+                if(site.Summit && d<=145)
+                {
+                    Put(Get("summit",Art.Summit),site.pos);
+                    if(!state.Gone(Spot.FlightCache)) Put(Get("deltaWing",Art.WingFrame),site.pos+Up*36.31f);
+                }
+                if(site.kind==Node.Relay && Sin(time*3)>0)
+                    Blob(site.pos+V(0,site.Summit?40:31,1.3f),0xff5126,.21f+d*.00065f,.27f+d*.00065f,.23f,5);
+            }
         }
         void World()
         {
             used.Clear();
-            int ax = Wilderness.Tile(eye.X), az = Wilderness.Tile(eye.Z), n = mobile ? 5 : 8;
+            reflections.Clear();
+            bool outside=!land.Below(eye);
+            bool wetBank=outside && !mobile && eye.Y>.11f && eye.Y<34 && land.Shore(eye.X,eye.Z)<38;
+            cone=xr ? -.43f : Max(-.17f,.46f-.85f*Abs(dir.Y));
+            int ax = Wilderness.Tile(eye.X), az = Wilderness.Tile(eye.Z), n = mobile ? 6 : 8;
             for (int i = -n; i <= n; i++)
                 for (int j = -n; j <= n; j++)
                 {
@@ -242,29 +400,32 @@ namespace Ridge
                     float x = a * 24 + 12, z = b * 24 + 12;
                     var center = V(x, eye.Y, z);
                     float d = D(eye, center);
-                    if (d > (mobile ? 111 : 182) || xr && d > 48 && Vector3.Dot(dir, center-eye) < -.49f*d)
+                    if (!Split((a&~1)*24,(b&~1)*24,48) || xr && d>48 && Abs(dir.Y)<.68f && Vector3.Dot(dir,center-eye)<-.49f*d)
                         continue;
                     bool far = d > (mobile ? 30 : 46);
                     int key = Wilderness.Key(a, b) * 2 + (far ? 1 : 0);
                     used.Add(key);
                     // Keep the tile cached when turning, but skip distant scenery behind the camera.
                     if (!xr && d>40 && Abs(dir.Y)<.78f &&
-                        dir.X*(center.X-eye.X)+dir.Z*(center.Z-eye.Z)<-.32f*d) continue;
+                        dir.X*(center.X-eye.X)+dir.Z*(center.Z-eye.Z)<cone*d-18) continue;
                     if (!tiles.TryGetValue(key, out var terrain))
                     {
                         terrain = Terrain(a, b, far);
                         tiles[key] = terrain;
                     }
-                    Draw(terrain, Matrix4x4.Identity);
-                    if (d > (mobile ? 86 : 129))
+                    if (d > (mobile ? 104 : 154))
+                    {
+                        Draw(terrain,Matrix4x4.Identity);
                         continue;
+                    }
                     var contents = land.TileAt(a, b);
                     bool merged = (xr || mergeTrees) && far && d > 49 && contents.Count <= 64;
-                    if (merged && Vector3.Dot(dir, Safe(center - eye)) > -.4f)
-                        Trees(key, contents);
+                    if (merged) Trees(key,contents,terrain);
+                    else Draw(terrain,Matrix4x4.Identity);
+                    if((!far || wetBank && d<82) && contents.Count<=64 && outside) WoodlandLight(key,contents,wetBank);
                     foreach (var s in contents)
                     {
-                        if (merged && s.Tree)
+                        if (merged && !s.Site)
                             continue;
                         float dist = D(eye, s.pos);
                         if (!s.Site && state.Gone(s.id))
@@ -277,13 +438,7 @@ namespace Ridge
                             continue;
                         if (s.Site)
                         {
-                            Put(home(s.kind), s.pos);
-                            if (s.Summit)
-                            {
-                                Put(Get("summit",Art.Summit),s.pos);
-                                if (!state.Gone(Spot.FlightCache)) Put(Get("deltaWing",Art.WingFrame),s.pos+Up*36.31f);
-                                if (Sin(time*3)>0) Blob(s.pos+V(0,40,1.44f),0xff5126,.22f,.23f,.22f,5);
-                            }
+                            if(!outside || !TallSite(s.kind)) Put(home(s.kind),s.pos);
                             if (s.kind==Node.Cave && (dist<54 || land.Below(eye) && land.CaveAt(eye).id==s.id))
                             {
                                 if(s.Alpine)
@@ -300,7 +455,7 @@ namespace Ridge
                                         return g;
                                     }),s.pos);
                                 }
-                                Draw(Get("passage"+land.seed+"/"+s.id,()=>land.Passage(s)),Matrix4x4.Identity);
+                                Draw(PassageMesh(s),Matrix4x4.Identity);
                                 if (!state.Gone(s.id))
                                 {
                                     var cache=land.Chamber(s,0,28);
@@ -309,8 +464,6 @@ namespace Ridge
                             }
                             if (s.Cache && !state.Gone(s.id))
                                 Put(part(B.Chest, false), s.Chest);
-                            if (s.kind == Node.Relay && Sin(time * 3) > 0)
-                                Blob(s.pos + V(0, 31, 1), 0xff5126, .26f, .29f, .26f, 5);
                         }
                         else
                         {
@@ -320,10 +473,11 @@ namespace Ridge
                                 Blob(root, 0x524729, s.scale*.46f,.155f,s.scale*.44f);
                             }
                             Put(plant(s, dist > (mobile ? 17 : 30)), s.pos, s.yaw, s.scale);
-                            if (!s.Tree && dist < 32) Shadow(s.pos, .55f, .4f);
+
                         }
                     }
                 }
+            if(outside) Horizon();
             foreach (var t in state.timber)
             {
                 float age = Max(0,animationTime - t.at);
@@ -350,12 +504,17 @@ namespace Ridge
                 Blob(tail,0xffad43,.042f,.042f,.042f,5);
                 if (a.stuck <= 0) Rod(tail-axis*.75f,tail,.012f,Art.Bone);
             }
-            if (tiles.Count > (mobile ? 112 : 280))
+            if (tiles.Count > used.Count+(mobile ? 180 : 395))
             {
+                // Releasing GPU meshes can stall the render thread. Stagger
+                // cleanup over frames and keep hot tiles across camera turns.
                 discard.Clear();
                 foreach (int key in tiles.Keys)
-                    if (!used.Contains(key))
-                        discard.Add(key);
+                {
+                    if (used.Contains(key)) continue;
+                    discard.Add(key);
+                    if(discard.Count==12) break;
+                }
                 foreach (int key in discard)
                 {
                     if (groves.TryGetValue(key, out var trees))
@@ -363,6 +522,7 @@ namespace Ridge
                         release?.Invoke(trees.geo);
                         groves.Remove(key);
                     }
+                    ForgetLight(key);
                     release?.Invoke(tiles[key]);
                     tiles.Remove(key);
                 }
@@ -377,19 +537,15 @@ namespace Ridge
                 Put(Get("waterAroundCave",()=>{
                     var g=new Geo();
                     void Water(float x,float z,float u,float v) => g.Quad(V(x,0,z),V(x,0,v),V(u,0,v),V(u,0,z),0x477b7a);
-                    Water(-240,-240,-10,240);
-                    Water(10,-240,240,240);
-                    Water(-10,-240,10,-3);
-                    Water(-10,31,10,240);
+                    Water(-1640,-1640,-10,1640);
+                    Water(10,-1640,1640,1640);
+                    Water(-10,-1640,10,-3);
+                    Water(-10,31,10,1640);
                     return g;
                 }),V(cave.pos.X,0,cave.pos.Z),0,1,2);
-            else Put(Get("water", () => { var g = new Geo(); g.Quad(V(-180, 0, -180), V(-180, 0, 180), V(180, 0, 180), V(180, 0, -180), 0x477b7a); return g; }), V(eye.X, 0, eye.Z), 0, 1, 2);
-            Put(Get("sky", () => { var g = new Geo(); g.Box(Vector3.Zero, 580, 580, 580, 0xffffff); return g; }), eye, 0, 1, 1);
-            if (!land.Below(eye))
-            {
-                DistantPeaks();
-                Put(Get("ridge", RidgeLine), eye-Up*(.81f*Max(0,eye.Y-8)), 0, 1, 3);
-            }
+            else Put(Get("water", () => { var g = new Geo(); g.Quad(V(-1540, 0, -1540), V(-1540, 0, 1540), V(1540, 0, 1540), V(1540, 0, -1540), 0x477b7a); return g; }), V(eye.X, 0, eye.Z), 0, 1, 2);
+            foreach(var mirror in reflections) Draw(mirror,Matrix4x4.Identity,20);
+            Put(Get("sky", () => { var g = new Geo(); g.Box(Vector3.Zero, 3400, 3400, 3400, 0xffffff); return g; }), eye, 0, 1, 1);
             if (crimson>.08f && !land.Below(eye))
                 for(int ember=0;ember<(mobile ? 22 : 49);ember++)
                 {
@@ -398,9 +554,17 @@ namespace Ridge
                     float height=(time*.42f+ember*2.3f)%8-3;
                     Blob(eye+V(-x,height,-z),0xff532d,.017f*crimson,.028f*crimson,.014f*crimson,5);
                 }
+            if(state.cables.Count>0)
+            {
+                cablePosts.Clear();
+                foreach(var post in state.structures)
+                    if(post.kind==B.ZipPost && post.hp>0) cablePosts[post.postId]=post;
+                foreach(var line in state.cables)
+                    if(cablePosts.TryGetValue(line.a,out var a) && cablePosts.TryGetValue(line.b,out var b)) DrawLine(a,b);
+            }
             foreach (var b in state.structures)
             {
-                if (D(eye, b.p) > 105)
+                if (D(eye, b.p) > (b.kind==B.ZipPost ? 310 : 105))
                     continue;
                 bool door = b.kind == B.Door, chest = b.kind == B.Chest;
                 float yaw = b.rot * PI / 2;
@@ -561,8 +725,11 @@ namespace Ridge
         }
         void Shadow(Vector3 p, float a, float b)
         {
-            Draw(Get("shadow", () => { var g = new Geo(); g.Ball(Vector3.Zero, 1, 1, 1, 0x302919, 10, 2); return g; }),
-                Matrix4x4.CreateScale(a, .024f, b) * TR(p + Up * .021f), 4);
+            Draw(Get("shadow", () => {
+                var g=new Geo();
+                for(int i=0;i<10;i++) g.Tri(Vector3.Zero,Dir(i*Turn/10),Dir((i+1)*Turn/10),0x17202a);
+                return g;
+            }),Matrix4x4.CreateScale(a,.012f,b*1.48f)*TR(p+Up*.029f-Dir(.42f)*(b*.45f),.42f),4);
         }
         void Flames(Vector3 p)
         {

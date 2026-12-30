@@ -35,6 +35,13 @@ namespace Ridge
                     Block(8,16,4,4,steel); Block(18,5,2,2,Amber);
                     Block(19,7,1,9,edge); Block(18,15,3,3,Red); Block(18,18,3,2,edge);
                 }
+                else if(id==40+(int)B.ZipPost)
+                {
+                    Block(4,4,3,18,wood); Block(18,3,3,19,wood);
+                    Block(2,4,7,3,Amber); Block(16,3,7,3,Amber);
+                    for(int j=0;j<13;j++) Block(6+j,5+Math.Min(j,12-j)/3,1,2,steel);
+                    Block(10,7,5,3,edge); Block(12,10,1,4,steel); Block(10,14,5,2,Amber);
+                }
                 else if(id==40+(int)B.Beacon)
                 {
                     Block(3,19,18,3,steel); Block(10,11,4,8,wood);
@@ -272,7 +279,7 @@ namespace Ridge
         static int PlanId(int slot) => slot >= (int)B.Roof ? slot + 1 : slot;
         static string[] plansInfo ={
     "Cook, boil and keep warm.","Aim up to build a ceiling.","U + 12 stone to reinforce.","Shoot through the opening.","Open and close with interact.","Shelter over a fire heals you.",
-    "Aim down indoors. Leave top open.","A low barrier.","Store extra supplies.","Unlocks every recipe nearby.","Collect clean water.","Hurts attackers.","A raised lookout with a ladder.","Triggers once on contact.","Reinforced stone base.","Leave a passage open.","A hinged fence section.","Aim at floor, wall or ceiling.","Equip a sickle to sow corn.","Smelt iron ore using timber.","3 x 1.5 m / Rotate to turn.","1.5 x 1.5 m balcony tile.","Fits half a floor edge.","1.5 m hinged gate.","Equip a sickle to sow beans.","Equip a sickle to sow squash.","Lights a field up to 68 m away."};
+    "Aim down indoors. Leave top open.","A low barrier.","Store extra supplies.","Unlocks every recipe nearby.","Collect clean water.","Hurts attackers.","A raised lookout with a ladder.","Triggers once on contact.","Reinforced stone base.","Leave a passage open.","A hinged fence section.","Aim at floor, wall or ceiling.","Equip a sickle to sow corn.","Smelt iron ore using timber.","3 x 1.5 m / Rotate to turn.","1.5 x 1.5 m balcony tile.","Fits half a floor edge.","1.5 m hinged gate.","Equip a sickle to sow beans.","Equip a sickle to sow squash.","Lights a field up to 68 m away.","Link two posts with interact."};
 
         I draggedItem, pendingItem;
         int sourceSlot = -1;

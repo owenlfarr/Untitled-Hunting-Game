@@ -16,7 +16,7 @@ namespace Ridge.UnityClient
             public Mesh mesh; public Material mat; public Matrix4x4[] data = new Matrix4x4[8]; public int count;
         }
         readonly Dictionary<(Geo, int), Batch> batches = new Dictionary<(Geo, int), Batch>();
-        readonly Material[] mats = new Material[20];
+        readonly Material[] mats = new Material[21];
         readonly Material letters;
         readonly Mesh hud;
         float comfort;
@@ -137,6 +137,8 @@ namespace Ridge.UnityClient
             foreach (var m in mats)
             {
                 m.SetVector("uEye", U(v.eye));
+                m.SetVector("uPeak", U(v.nearPeak));
+                m.SetVector("uPeakB", U(v.secondPeak));
                 m.SetVector("uComfort", new Vector4(v.dir.X,v.dir.Y,v.dir.Z,comfort));
                 m.SetVector("uMist", U(v.haze));
                 m.SetVector("uLunar", new Vector4(v.crimson,0,0,0));

@@ -1,4 +1,4 @@
-UNTITLED HUNTING GAME   /   4.1.1   /   WINDOWS X64
+HUSH RIDGE   /   RIDGELINE PLAYTEST   /   WINDOWS X64
 Windows x64   •   Public and private co-op for up to four players
 
 START
@@ -7,6 +7,26 @@ Extract the entire ZIP and open UntitledHuntingGame.exe inside the extracted fol
 Keep the WAV files, Print.png and shaders next to the executable.
 This Windows client includes its own .NET runtime. No Unity install is needed.
 F11 toggles borderless fullscreen. Esc goes back. Options includes a shorter view distance.
+
+RIDGELINE
+
+Tab opens your backpack. Drag items to slots 1 through 6. A new expedition
+starts with six empty slots. Press E to close storage, workbenches, your pack
+or the build menu. Mountains have changed shape, so structures high on old
+slopes may sit at a different height from the surrounding ground.
+If you want to keep your existing world, back up the save folder below first.
+
+ZIPLINES
+
+Press B and choose Zipline post. Each post costs 18 timber, 5 scrap and
+3 iron bars. Place posts in clear, open areas with a good view between them.
+Press E at a post to see the network. Pick a different marker or use the
+arrows to see distance, time and the cost in fiber, scrap and iron bars.
+Only CONNECT spends materials. A blocked route costs nothing. Choose higher
+ground or add an intermediate post if a ridge gets in the way.
+Press E at either end, choose the other end and select RIDE LINE.
+Press E while moving along the cable to turn around. Travel is free.
+Posts must be at least 12 metres apart. Each cable can span up to 840 metres.
 
 FIRST DAY
 
@@ -17,7 +37,7 @@ FIRST DAY
    Press R to rotate a piece and Esc to leave building mode.
 3. Use B to place a Workbench for 5 timber and 2 stone. Stand beside it.
    Press C. Make a longbow with 3 sticks and 3 fiber. Craft three arrows
-   with 3 sticks, 2 stone and 1 fiber. Open Tab to equip the bow or press 3.
+   with 3 sticks, 2 stone and 1 fiber. Open Tab to equip the bow.
 4. Hold left mouse to draw and release to shoot. Use E to harvest, roast,
    fill from the creek, boil water or add timber to a lit fire.
 5. Press M. Look for the tent a few steps north. Aim at the cache and
@@ -63,7 +83,7 @@ Region boundaries change with the world seed.
 Press M and choose REGIONS. Select any region for an illustrated guide to
 its local monsters. Esc > Monster book starts on the local page. A Hollow
 waits for a hunter to look directly at it. Looking away stalls its change.
-Equip binoculars with 6 and hold right mouse to scan from cover.
+Equip binoculars from Tab and hold right mouse to scan from cover.
 
 Some travellers carry a lantern. Face one and press E to accept the shown
 trade. Only one hunter pays and receives the goods. Read the offer first.
@@ -75,15 +95,17 @@ at a lit campfire. A full bow draw flies farther. Aim high on distant shots.
 Enter the cave southeast of spawn from the south. Carry a light and follow
 the orange bands back to the ramp. Both side passages reach the lower room.
 When a creature raises a glowing shard, move sideways or find solid cover.
+Look overhead for mineable deposits. If you hear a hiss above you, stop
+or sidestep quickly. A False Seam strikes the ground ahead of you.
 
 CONTROLS
 
 WASD / mouse       Move / look
 Shift / Ctrl       Sprint / crouch
 Space              Jump or release a ladder
-E                  Interact, revive, use door or attach to ladder
+E                  Interact, climb, revive or close an open station
 W / S at ladder    Walk into the ladder to climb or back down to descend
-1 to 8 / wheel     Switch gear. Wheel also cycles new melee weapons
+1 to 6 / wheel     Use your assigned slots or cycle equipped gear
 Left / right mouse Attack / aim. Use R to reload
 F                  Toggle flashlight
 Tab / C / B / M    Backpack / recipes / build / map
@@ -103,7 +125,7 @@ when all seats have been claimed. Refresh updates the list on demand.
 
 Multiplayer uses Photon Realtime for Internet play and automatic local
 discovery on a shared network. Direct LAN peers see each other's addresses.
-Use 4.1.1 build 12 on every PC and headset. Do not mix old Lobby files.
+Use the Ridgeline playtest on every device. Keep the new Lobby files together.
 Keep the Lobby folder next to UntitledHuntingGame.exe.
 
 BLOOD MOON AND FLIGHT
@@ -129,6 +151,6 @@ This version uses expedition-v3.json and records-v3.json. The old files stay
 in place. Back up your save before upgrading. Retired tools turn into scrap.
 Starting a new expedition replaces the active save.
 
-This build is for keyboard and mouse. Everyone in a party needs version 4.1.1.
+This build is for keyboard and mouse. Use protocol 9 in the whole party.
 Before release, play a full night on separate PCs and check sound, voice,
 performance and reconnects on your target hardware.

@@ -169,6 +169,9 @@ namespace Ridge
             foreach (var a in s.animals)
                 Think(a, dt);
             s.animals.RemoveAll(a => a.hp <= 0 || a.kind!=K.HollowKing && a.age > (a.kind == K.Watcher ? 125 : 250) && a.Monster && !a.charging);
+            if(s.cables.Count>0)
+                foreach(var b in s.structures)
+                    if(b.hp<=0 && b.kind==B.ZipPost) s.Unlink(b.postId);
             s.structures.RemoveAll(b => b.hp <= 0);
             s.drops.RemoveAll(d => (d.time -= dt) <= 0);
             s.tracks.RemoveAll(t => (t.life -= dt) <= 0);
@@ -223,7 +226,22 @@ namespace Ridge
         // The guest predicts motion only. Damage, supplies and combat remain host-owned.
         public float Locomotion(Hunter h, Controls c, float dt, bool authority, out bool run)
         {
-            var v = h.climbing ? Vector3.Zero : Dir(c.yaw) * c.forward + Dir(c.yaw + PI / 2) * c.side;
+            if(h.Riding)
+            {
+                run=false;
+                RideStep(h,dt,authority);
+                return 0;
+            }
+            h.remount=Max(0,h.remount-dt);
+            if(!h.climbing && !h.flying && c.action!=Act.Use && !c.menu && h.remount==0 && Abs(c.forward)>.25f && h.fall<=0)
+                WalkToLadder(h,c);
+            if(h.climbing)
+            {
+                run=false;
+                ClimbStep(h,c,dt,authority);
+                return 0;
+            }
+            var v = Dir(c.yaw) * c.forward + Dir(c.yaw + PI / 2) * c.side;
             if (v.LengthSquared() > 1)
                 v = Safe(v);
             h.lift = Mix(h.lift, c.crouch ? .58f : 0, Min(1, dt * 10));
@@ -337,6 +355,7 @@ namespace Ridge
             h.off = c.off;
             if (!h.Alive)
             {
+                h.zipFrom=h.zipTo=0;
                 if ((h.down -= dt) <= 0)
                     h.dead = true;
                 return;
@@ -355,28 +374,6 @@ namespace Ridge
                     h.bag[I.Shell] -= n;
                     h.shells += n;
                 }
-            }
-            h.remount = Max(0,h.remount-dt);
-            if (!h.climbing && !h.flying && c.action!=Act.Use && !c.menu && h.remount == 0 && Abs(c.forward) > .25f && h.fall <= 0)
-                WalkToLadder(h,c);
-            if (h.climbing)
-            {
-                float delta = c.vr && Abs(c.climb) > .01f ? c.climb * 3.5f : c.forward * 2.28f;
-                float rung = h.p.Y + dt * delta;
-                if ((int)(rung * 3) != (int)(h.p.Y * 3))
-                    s.Sound(Sfx.step, h.p);
-                h.p = V(h.ladder.X, rung, h.ladder.Z);
-                if (delta > 0 && rung >= h.landing.Y)
-                {
-                    h.p = h.landing;
-                    h.climbing = false;
-                }
-                else if (delta < 0 && rung <= h.climbBase)
-                {
-                    h.p = h.ladder;
-                    h.climbing = false;
-                }
-                h.fall = 0;
             }
             bool falling = h.fall < -3.8f;
             float stride = Locomotion(h, c, dt, true, out bool run);
@@ -429,8 +426,17 @@ namespace Ridge
             var b = h.bag;
             if (!h.Alive || !i.Valid())
                 return;
+            if(h.Riding)
+            {
+                if(i.action==Act.Use) ReverseRide(h);
+                return;
+            }
             switch (i.action)
             {
+                case Act.ZipBuy:
+                case Act.ZipRide:
+                    OperatePost(h,i);
+                    break;
                 case Act.MarkTrader:
                     var visitor = s.traveller;
                     if (visitor != null && visitor.id == i.visitor && visitor.change == 0 && !visitor.leaving)
@@ -566,6 +572,7 @@ namespace Ridge
                     }
                     if (b.Pay(s.BuildCost((B)n, part.p)))
                     {
+                        if(part.kind==B.ZipPost) part.postId=s.serial++;
                         s.structures.Add(part);
                         s.Sound(Sfx.build, part.p);
                         h.Say("Built " + Catalog.Plans[n].name);
@@ -618,6 +625,7 @@ namespace Ridge
                         s.Sound(Sfx.fracture, piece.p);
                         h.actionTime = .4f;
                         h.cool = .45f;
+                        if(piece.kind==B.ZipPost) s.Unlink(piece.postId);
                         s.structures.Remove(piece);
                         var cost = Catalog.Plans[(int)piece.kind].cost;
                         for (int j=0;j<cost.Length;j+=2)
@@ -652,6 +660,27 @@ namespace Ridge
                     break;
             }
         }
+        Vector3 LadderFoot(Vector3 center,Vector3 front)
+        {
+            var p=land.Walk(center-front*1.94f);
+            p.Y=s.Support(V(p.X,center.Y,p.Z),p.Y);
+            return p;
+        }
+        void ClimbStep(Hunter h,Controls c,float dt,bool authority)
+        {
+            float speed=c.vr && Abs(c.climb)>.01f ? c.climb*3.5f : c.forward*2.28f;
+            float y=Clip(h.p.Y+speed*dt,h.climbBase,h.landing.Y);
+            var target=Vector3.Lerp(h.ladder,h.landing,Ease(Sat(1-(h.landing.Y-y)/.98f)));
+            target.Y=y;
+            var offset=target-h.p;
+            float travel=offset.Length(), limit=dt*5.6f;
+            float oldY=h.p.Y;
+            h.p=travel>limit ? h.p+offset*(limit/travel) : target;
+            if(authority && (int)(h.p.Y*3)!=(int)(oldY*3)) s.Sound(Sfx.step,h.p);
+            h.fall=0;
+            if(travel<=limit && (speed>0 && y>=h.landing.Y || speed<0 && y<=h.climbBase))
+                h.climbing=false;
+        }
         void WalkToLadder(Hunter h, Controls c)
         {
             bool Mount(Vector3 center, float height, int rotation)
@@ -660,8 +689,8 @@ namespace Ridge
                 if (Vector3.Dot(Dir(c.yaw),front) < .55f) return false;
                 if (c.forward > 0)
                 {
-                    var foot = center-front*1.94f;
-                    if (D(h.p,foot) > .66f || Abs(h.p.Y-land.Walk(foot).Y) > .74f ||
+                    var foot = LadderFoot(center,front);
+                    if (D(h.p,foot) > .66f || Abs(h.p.Y-foot.Y) > .74f ||
                         Vector3.Dot(h.p-foot,front) > .34f) return false;
                 }
                 else if (D(h.p,center-front*.93f) > .58f || Abs(h.p.Y-center.Y-height) > .42f) return false;
@@ -676,12 +705,11 @@ namespace Ridge
         void Climb(Hunter h, Vector3 center, float height, int rotation)
         {
             var front = Dir(rotation * PI / 2);
-            h.ladder = land.Walk(center - front * 1.94f);
+            h.ladder = LadderFoot(center,front);
             h.climbBase = h.ladder.Y;
             h.landing = center - front * .93f + Up * height;
             h.climbing = true;
             h.fall = 0;
-            h.p = V(h.ladder.X, Clip(h.p.Y, h.climbBase, h.landing.Y), h.ladder.Z);
             h.Say(h.vr ? "Push stick to climb or pull a rung" : "Hold W to climb   /   S to descend");
         }
         void Use(Hunter h)
@@ -689,6 +717,7 @@ namespace Ridge
             if (h.climbing)
             {
                 h.climbing = false;
+                h.remount=.35f;
                 return;
             }
             if (s.FacingTrader(h)) { Trade(h); return; }

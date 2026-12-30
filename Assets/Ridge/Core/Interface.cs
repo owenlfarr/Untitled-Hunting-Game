@@ -86,6 +86,9 @@ namespace Ridge
                 case Page.Title:
                     Title();
                     break;
+                case Page.Zip:
+                    ZipMenu();
+                    break;
                 case Page.Map:
                     MapScreen();
                     break;

@@ -15,7 +15,7 @@ namespace Ridge
         public int seq; public float climb; public int fingers, support;
         public Vector3 hand, off, eye, bladeFrom, bladeTo;
         public Act action;
-        public int arg, rot, visitor;
+        public int arg, rot, visitor, post, destination;
         public bool Valid()
         {
             return Abs(yaw) < 100000 && Abs(pitch) < 1.6f && Abs(side) <= 1.01f && Abs(forward) <= 1.01f &&
@@ -30,6 +30,10 @@ namespace Ridge
         public Vector3 ladder, landing;
         public float glideSpeed, glideYaw, bank, bowDraw;
         public bool flying;
+        public int zipFrom, zipTo;
+        public float zipTime;
+        public Vector3 zipStart;
+        public bool Riding => zipFrom!=0;
         public float aimYaw, aimPitch; public int ack; public float climbBase, remount, damageYaw; public int fingers, support;
         public Vector3 p, hand, off, eye;
         public float yaw, pitch, hp = 100, food = 90, water = 90, warm = 72, energy = 100, cell = 100, down, cool, flash, walk, fall, notice, hit, lift, noise, reload, actionTime;
@@ -80,6 +84,7 @@ namespace Ridge
         internal Piece Copy() => (Piece)MemberwiseClone();
         public Vector3 p; public B kind; public int rot, hp, level; public float fuel;
         public bool open, mounted, hanging; public Bag box; public float hinge; public int site;
+        public int postId;
         public bool Low => Catalog.SmallEdge(kind) || kind == B.Fence || kind == B.Gate || kind == B.Spikes;
         public float Width => Catalog.SmallEdge(kind) || kind == B.QuarterFloor ? .75f : 1.5f;
         public float Depth => Solid ? 0 : kind == B.QuarterFloor || kind == B.HalfFloor ? .75f : 1.5f;
@@ -99,7 +104,12 @@ namespace Ridge
             if (Slab) top = Datum + .19f;
             else if (kind == B.Stand) top = p.Y + Story + .19f;
             else if (kind == B.Ramp)
-                top = p.Y + .19f + Story * Sat(.5f + Vector3.Dot(q - p, Dir(rot * PI / 2)) / 3);
+            {
+                float along=Vector3.Dot(q-p,Dir(rot*PI/2));
+                // The next ramp's lower lip must not project onto the one below.
+                if (along < -1.5001f) return ground;
+                top=p.Y+.19f+Story*Sat(.5f+along/3);
+            }
             else return ground;
             return top <= feet + .61f ? Max(ground, top) : ground;
         }
@@ -207,7 +217,8 @@ namespace Ridge
         }
         public string Hint(Hunter h, Wilderness w)
         {
-            if (w.Below(h.p) && w.VeinTarget(this,h,out var mineral))
+            if(h.Riding) return h.vr ? "Zipline  /  Grip to reverse" : "Zipline  /  E to reverse";
+            if (w.Below(h.p) && w.VeinTarget(this,h,out var mineral,true))
                 return mineral.Rarity + " " + Catalog.Name(mineral.item) + (h.held==I.Pickaxe ? "  /  Swing to mine" : "  /  Needs pickaxe");
             if (FacingTrader(h)) return traveller.Offer;
             if (Catalog.Axe(h.held))
@@ -301,7 +312,7 @@ namespace Ridge
                 if (q < best)
                 {
                     best = q;
-                    string t = part == B.Furnace ? (b.fuel > 0 ? "Smelting  /  " + (int)Ceiling(b.fuel) + "s" : b.open ? "Collect iron bar" : "Smelt 2 ore + 2 timber") :
+                    string t = part == B.ZipPost ? "Zipline post" : part == B.Furnace ? (b.fuel > 0 ? "Smelting  /  " + (int)Ceiling(b.fuel) + "s" : b.open ? "Collect iron bar" : "Smelt 2 ore + 2 timber") :
                         Catalog.Bed(part) ? h.held != I.Sickle ? "Equip a sickle to farm" : b.fuel == 0 ? "Sow " + Catalog.Name(Catalog.Crop(part)) : b.fuel >= 180 ? "Harvest " + Catalog.Name(Catalog.Crop(part)) : "Water bed / " + (int)(b.fuel / 1.8f) + "%" :
                   part == B.Lantern ? (b.open ? "Light lantern" : "Extinguish lantern") :
                   part == B.Wicket || part == B.Gate ? b.open ? "Close gate" : "Open gate" :
@@ -413,6 +424,13 @@ namespace Ridge
                 if (!edge && !rim && x + z > 0 && !deck && b != B.Ramp) continue;
                 if (rim && edge && (Catalog.SmallEdge(b) || Catalog.SmallEdge(a.kind)) && x + z > 1.5f) continue;
                 if (edge && rim && r % 2 == a.rot % 2 && (r % 2 == 0 ? z : x) != 0) continue;
+                if(b==B.Ramp && a.kind==B.Ramp && a.rot==r && D(v,a.p+Dir(r*PI/2)*3)<.01f)
+                {
+                    float head=a.p.Y+Piece.Story;
+                    if(!anchored && Abs(head-target)<=Piece.Story+.05f) best=Piece.Story+.05f;
+                    Consider(head);
+                    continue;
+                }
                 Consider(a.Datum);
                 if (deck && (a.kind == B.Wall || a.kind == B.Window || a.kind == B.Frame ||
                     a.kind == B.Door || a.kind == B.Stand || a.kind == B.Ramp &&

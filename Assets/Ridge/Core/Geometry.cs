@@ -138,6 +138,22 @@ namespace Ridge
             r.hip = V(.129f, .95f, -.46f);
             r.shoulder = V(.134f, .96f, .39f);
             g.Loft(c, light, (-.74f, .96f, 0, 0), (-.62f, .95f, .18f, .24f), (-.4f, .95f, .23f, .31f), (-.1f, .94f, .213f, .25f), (.17f, .92f, .24f, .31f), (.4f, .94f, .225f, .34f), (.54f, 1, .158f, .22f), (.62f, 1.02f, 0, 0));
+            if(buck)
+            {
+                // Distinct saddle, flank, pale rump and forward brisket.
+                int saddle=k==K.Moose ? 0x37261e : k==K.Elk ? 0x69472f : 0x6c3927;
+                g.Loft(saddle,c,(-.65f,1.105f,.03f,.043f),(-.405f,1.19f,.132f,.073f),
+                    (-.145f,1.16f,.121f,.052f),(.203f,1.18f,.178f,.081f),(.42f,1.207f,.119f,.082f));
+                g.Ball(V(0,.87f,.414f),.176f,.224f,.189f,k==K.Elk ? 0x593625 : 0xbc8660,7,4);
+                for(int sign=-1;sign<=1;sign+=2)
+                {
+                    g.Ball(V(sign*.117f,.919f,-.475f),.142f,.29f,.214f,Geo.Tint(c,1.07f),7,4);
+                    g.Tri(V(sign*.212f,.796f,-.343f),V(sign*.225f,.817f,.15f),
+                        V(sign*.147f,.696f,.208f),0xd8af7d);
+                    g.Tri(V(sign*.157f,.951f,-.694f),V(sign*.194f,.842f,-.593f),
+                        V(sign*.121f,1.096f,-.65f),Bone);
+                }
+            }
             if (bear || small)
             {
                 g.Ball(V(0, .83f, 0), .36f, .395f, .79f, c, 10, 6);
@@ -149,12 +165,12 @@ namespace Ridge
                 g.Ball(V(0, .96f, -.671f), .125f, .165f, .091f, Bone);
                 g.Tube(V(0, 1.15f, -.63f), V(0, .94f, -.81f), .068f, .036f, c);
             }
-            else if (wolf || k == K.Squirrel)
+            else if (wolf && k!=K.Fox && k!=K.Badger || k == K.Squirrel)
             {
                 g.Tube(V(0, 1, -.57f), V(0, .71f, -.96f), .08f, .144f, c);
                 g.Tube(V(0, .71f, -.96f), V(0, k == K.Squirrel ? 1.7f : .53f, -1.38f), .144f, .032f, dark);
             }
-            else
+            else if(k!=K.Fox)
                 g.Ball(V(0, .97f, -.69f), .11f, .11f, .11f, light);
             if (k == K.Moose)
             {
@@ -165,6 +181,28 @@ namespace Ridge
                     h.Ball(V(.54f*j,.79f,.21f),.39f,.125f,.22f,0xae9167);
                     for (int i = 0; i < 6; i++)
                         h.Tube(V(j*(.26f+i*.116f),.8f,.25f),V(j*(.31f+i*.13f),.97f+i*.034f,.29f),.061f,.012f,Bone);
+                }
+            }
+            if(bear && k!=K.Boar)
+            {
+                int chest=k==K.BrownBear ? 0x955e3b : 0x584239;
+                g.Ball(V(0,1.014f,.43f),.325f,.376f,.302f,Geo.Tint(c,1.19f),8,5,.11f);
+                h.Ball(V(0,.09f,.435f),.147f,.112f,.154f,chest,7,4);
+                h.Ball(V(0,.086f,.578f),.104f,.072f,.065f,Ink,6,3);
+                for(int side=-1;side<=1;side+=2)
+                    g.Tri(V(side*.188f,1.13f,.687f),V(0,.85f,.709f),V(0,.97f,.74f),chest);
+            }
+            if(wolf)
+            {
+                int mantle=k==K.Fox ? 0x8f361c : k==K.MountainLion ? 0xa9754e : k==K.Coyote ? 0x675848 : 0x403f41;
+                g.Loft(mantle,c,(-.662f,1.008f,.068f,.076f),(-.4f,1.14f,.197f,.135f),
+                    (0,1.131f,.18f,.086f),(.357f,1.167f,.248f,.17f),(.51f,1.147f,.183f,.088f));
+                for(int j=-1;j<=1;j+=2)
+                {
+                    h.Ball(V(j*.104f,.075f,.304f),.069f,.098f,.128f,light,6,3);
+                    h.Tri(V(j*.158f,.165f,.261f),V(j*.225f,.041f,.125f),V(j*.123f,.044f,.344f),Geo.Tint(c,1.28f));
+                    h.Tri(V(j*.129f,.158f,.385f),V(j*.068f,.217f,.358f),V(j*.092f,.187f,.429f),mantle);
+                    g.Tri(V(j*.234f,.997f,.48f),V(j*.165f,.576f,.441f),V(0,1.166f,.67f),light);
                 }
             }
             if (k == K.BrownBear) g.Ball(V(0,1.14f,.33f),.33f,.32f,.39f,c);
@@ -203,6 +241,17 @@ namespace Ridge
             int throat = k == K.Elk ? 0x533b2c : c;
             h.Tube(V(0, -.09f, -.035f), V(0, y, .24f), .195f, .103f, throat, 9);
             h.Tube(V(0, -.03f, .126f), V(0, y, .302f), .097f, .09f, k == K.Elk ? dark : light);
+            if(buck)
+            {
+                int bib=k==K.Moose || k==K.Elk ? dark : 0xf6dfb7;
+                h.Tube(V(0,.151f,.224f),V(0,.414f,.356f),.047f,.076f,bib,7);
+                h.Tube(V(0,.366f,.441f),V(0,.401f,.541f),.073f,.061f,bib,6);
+                for(int sign=-1;sign<=1;sign+=2)
+                {
+                    h.Tri(V(sign*.115f,.432f,.341f),V(sign*.088f,.344f,.33f),V(sign*.077f,.425f,.443f),bib);
+                    h.Tube(V(sign*.117f,.562f,.334f),V(sign*.078f,.556f,.418f),.012f,.007f,light,4);
+                }
+            }
             if (k == K.Elk)
                 h.Tube(V(0, .24f, .211f), V(0, -.19f, .222f), .12f, .029f, dark);
             h.Loft(throat, light, (.076f, y, .01f, .01f), (.16f, y, .136f, .142f), (.287f, y, .13f, .145f), (.414f, y - .044f, .086f, .094f), (.56f, y - .106f, .069f, .062f), (.59f, y - .11f, 0, 0));
@@ -218,7 +267,7 @@ namespace Ridge
                 h.Ball(eye + V(.018f * d, .008f, .008f), .027f, .024f, .035f, Ink);
                 h.Ball(eye + V(.039f * d, .014f, .02f), .008f, .007f, .008f, Bone, 5, 3);
                 var ear = V(.081f * d, y + .061f, .17f);
-                var tip = ear + V((buck ? .195f : .088f) * d, small ? .48f : .178f, -.089f);
+                var tip = ear + V((buck ? .195f : .088f) * d, k==K.Rabbit ? .51f : k==K.Squirrel ? .15f : wolf ? .217f : .178f, -.089f);
                 if (bear)
                     h.Ball(ear + V(.05f*d,.113f,-.017f), .078f, .079f, .068f, c);
                 else
@@ -227,7 +276,7 @@ namespace Ridge
                     h.Tube(Vector3.Lerp(ear, tip, .58f), tip, .07f, 0, c);
                     h.Tri(ear + V(-.025f, 0, .05f), tip, ear + V(.043f, .05f, .083f), dark);
                 }
-                if (buck)
+                if (buck && k!=K.Moose)
                 {
                     var end = V(d * .115f, y + .108f, .246f);
                     Vector3[] beam = { V(d * .18f, y + .25f, .179f), V(d * .32f, y + .399f, .099f), V(d * .424f, y + .526f, .188f), V(d * .381f, y + .61f, .34f), V(d * .22f, y + .64f, .51f) };
@@ -236,11 +285,13 @@ namespace Ridge
                         var v = beam[a];
                         if (k == K.Elk)
                             v = V(v.X * 1.36f, y + (v.Y - y) * 1.53f, v.Z - .16f);
-                        h.Tube(end, v, .033f - a * .005f, a == 4 ? 0 : .028f - a * .005f, a < 2 ? 0x846242 : 0xcaa477, 6);
+                        h.Tube(end,v,.041f-a*.006f,a==4 ? 0 : .035f-a*.006f,a<2 ? 0x95704d : 0xdab989,6,false);
                         if (a < 4)
                         {
                             var t = v + V(-d * .054f, (a == 1 ? .31f : .19f) * (k == K.Elk ? 1.33f : 1), a == 0 ? .16f : .041f);
-                            h.Tube(v, t, .021f, 0, Bone, 5);
+                            var knuckle=Vector3.Lerp(v,t,.42f)+V(.038f*d,0,-.027f);
+                            h.Tube(v,knuckle,.024f,.018f,0xcca676,4,false);
+                            h.Tube(knuckle,t,.018f,0,Bone,4,false);
                         }
                         end = v;
                     }
@@ -284,10 +335,39 @@ namespace Ridge
                     leg.Ball(V(0, -.067f, .001f), .113f * fat, .245f, .152f * fat, c);
                     leg.Tube(Vector3.Zero, a, .117f * fat, .076f * fat, c);
                     leg.Tube(a, b, .076f * fat, .043f * fat, c);
-                    leg.Tube(b, e, .043f * fat, .032f * fat * fat, dark);
+                    leg.Tube(b,e,(bear?.074f:.043f)*fat,(bear?.063f:.032f)*fat,dark);
+                    if(buck)
+                    {
+                        leg.Ball(b,.056f,.067f,.052f,Geo.Tint(c,.86f),5,3);
+                        leg.Tube(Vector3.Lerp(b,e,.46f),e,.042f,.037f,fore ? 0x714734 : 0x61402e,5,false);
+                    }
                     leg.Tube(e, V(0, -.92f, .043f), .038f * fat, .05f * fat, light);
-                    leg.Ball(V(0, -.91f, .071f), .058f * fat, .052f, .086f * fat, Ink);
+                    if(wolf || bear || small)
+                    {
+                        float paw=bear ? .136f : .082f;
+                        leg.Ball(V(0,-.889f,.061f),paw,.072f,paw*1.44f,dark,6,3);
+                        for(int toe=-1;toe<=1;toe++)
+                            leg.Ball(V(toe*paw*.61f,-.916f,.061f+paw),paw*.36f,.044f,.065f,Ink,5,2);
+                    }
+                    else leg.Ball(V(0,-.91f,.071f),.058f*fat,.052f,.086f*fat,Ink);
                 }
+            }
+            // Keep the animated pivots intact while changing the silhouettes.
+            if(small || k==K.Badger || k==K.Boar || k==K.MountainLion)
+            {
+                float height=k==K.Badger ? .59f : small ? .71f : k==K.Boar ? .81f : .94f;
+                void Scale(Geo mesh,float sx,float sy,float sz)
+                {
+                    for(int i=0;i<mesh.Count;i++)
+                    {
+                        var p=mesh.pos[i];
+                        mesh.pos[i]=V(p.X*sx,p.Y*sy,p.Z*sz);
+                    }
+                }
+                Scale(g,1,height,1);
+                Scale(h,1,k==K.Badger ? .81f : 1,small ? .68f : k==K.MountainLion ? .71f : 1);
+                r.neck.Y*=height; r.shoulder.Y*=height; r.hip.Y*=height;
+                foreach(var leg in new[]{r.left,r.right,r.hindL,r.hindR}) Scale(leg,1,height,1);
             }
             return r;
         }

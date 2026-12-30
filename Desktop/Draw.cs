@@ -79,6 +79,8 @@ namespace Ridge
                 ClearBackground(Color.Black);
             }
             Set("uEye", Flip(v.eye));
+            Set("uPeak", Flip(v.nearPeak));
+            Set("uPeakB", Flip(v.secondPeak));
             Set4("uLunar", new Vector4(v.crimson,0,0,0));
             Set("uSky", v.sky);
             Set("uMist", v.haze);

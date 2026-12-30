@@ -24,6 +24,8 @@ namespace Ridge
             });
             copy.animals = animals.ConvertAll(a => a.Copy());
             copy.traveller = traveller?.Copy();
+            copy.cables = new List<ZipCable>(cables);
+            copy.ambushes = new List<Ambush>(ambushes);
             copy.spent = new Dictionary<int,int>(spent);
             copy.sounds = new List<Cue>(sounds);
             copy.timber = new List<Timber>(timber);

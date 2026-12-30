@@ -38,7 +38,7 @@ namespace Ridge
     }
     public enum B
     {
-        Fire, Floor, Wall, Window, Door, Roof, Ramp, Fence, Chest, Bench, Catcher, Spikes, Stand, Snare, Footing, Frame, Gate, Lantern, Garden, Furnace, HalfFloor, QuarterFloor, Rail, Wicket, BeanBed, SquashBed, Beacon
+        Fire, Floor, Wall, Window, Door, Roof, Ramp, Fence, Chest, Bench, Catcher, Spikes, Stand, Snare, Footing, Frame, Gate, Lantern, Garden, Furnace, HalfFloor, QuarterFloor, Rail, Wicket, BeanBed, SquashBed, Beacon, ZipPost
     }
     public enum K
     {
@@ -50,7 +50,7 @@ namespace Ridge
     }
     public enum Act
     {
-        None, Use, Attack, Equip, Craft, Place, Repair, Upgrade, Reload, Drop, Deposit, Withdraw, Light, Climb, Jump, Salvage, MarkTrader
+        None, Use, Attack, Equip, Craft, Place, Repair, Upgrade, Reload, Drop, Deposit, Withdraw, Light, Climb, Jump, Salvage, MarkTrader, ZipBuy, ZipRide
     }
     public enum Sky
     {
@@ -126,7 +126,8 @@ namespace Ridge
         new Blueprint("Half floor",115,w,5),new Blueprint("Quarter floor",80,w,3),
         new Blueprint("Short fence",65,w,2),new Blueprint("Short gate",85,w,3,t,1),
         new Blueprint("Bean bed",80,w,3,f,2),new Blueprint("Squash bed",80,w,4,f,2),
-        new Blueprint("Diamond beacon",440,(int)I.Diamond,20)
+        new Blueprint("Diamond beacon",440,(int)I.Diamond,20),
+        new Blueprint("Zipline post",260,w,18,m,5,(int)I.Iron,3)
     };
         public static string[] Notes ={
         "WARDEN LOG    /    06 OCT\n\nThree deer on the salt lick. Four reflections in the creek.\nI broke camp before the sun went down.",

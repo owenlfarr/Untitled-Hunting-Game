@@ -90,6 +90,11 @@ namespace Ridge
             var badges=g.ui.Where(q=>q.y==561 && q.h==20 && q.color==0x101916).OrderBy(q=>q.x).ToArray();
             Expect(badges.Length==6 && badges.Select(q=>q.sx).SequenceEqual(new float[]{32,64,96,128,160,192}),
                 "HUD renders key glyphs 1 2 3 4 5 6 in fixed order");
+            g.Start(false,false,7524);
+            Expect(g.settings.hotbar.All(i=>i==I.None),"new run clears shortcuts even with the same seed");
+            g.settings.hotbar[4]=I.Rifle;
+            g.Start(false,false,941);
+            Expect(g.settings.hotbar.All(i=>i==I.None),"a different world never inherits an unavailable rifle");
         }
 
         public static void RunAll()
@@ -98,6 +103,7 @@ namespace Ridge
             try
             {
                 WatersAndHotbar(root);
+                RidgelineChecks(root);
                 ReleaseScenarios();
                 FieldChecks();
                 ExpeditionChecks(root);

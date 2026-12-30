@@ -3,9 +3,23 @@ in vec3 wp,localPos;
 in vec3 norm;
 in vec3 col;
 out vec4 finalColor;
-uniform vec3 uEye,uMist,uSky,uSun,uBeam,uOrigin,uLantern,uBeacon;
+uniform vec3 uEye,uMist,uSky,uSun,uBeam,uOrigin,uLantern,uBeacon,uPeak,uPeakB;
 uniform vec4 uParams,uFire,uCave,uLunar;
 uniform int uMode;
+// Two mountain silhouettes are derived from the nearby summit positions.
+// Sky, glints and the sun share the main view's lighting, without another pass.
+float crest(vec3 peak,vec3 w,vec3 ray) {
+    vec3 offset=peak-w;
+    float depth=dot(offset.xz,ray.xz);
+    float lateral=abs(offset.x*ray.z-offset.z*ray.x);
+    float height=offset.y-depth*ray.y-1.66*lateral;
+    return step(1.,depth)*(1.-smoothstep(520.,1320.,depth))*smoothstep(-8.,9.,height);
+}
+float airFog(float d,float reach) {
+    float ratio=d/max(1.,reach);
+    float air=(1.-exp(-ratio*(.24+.43*min(1.,ratio))))*mix(.987,.79,smoothstep(95.,225.,reach));
+    return mix(air,1.,smoothstep(1140.,1500.,d));
+}
 float noiseCell(vec3 p) {
     p = fract(p * 0.1031);
     p += dot(p,p.yzx + 33.33);
@@ -28,6 +42,7 @@ vec3 shade(vec3 w,vec3 N,vec3 base){
     float sunset=clamp(1.0-abs(f-.52)*2.24,0.0,1.0);
     vec3 horizon=uMist;
     float disc=distance(v,uSun);
+    if(uMode==20) return vec3(.045,.115,.137)*(.26+.74*f);
     if(uMode==1){
         vec3 bg=mix(horizon,uSky,smoothstep(.015,.84,v.y));
         float night=1.-smoothstep(.02,.53,f);
@@ -53,10 +68,12 @@ vec3 shade(vec3 w,vec3 N,vec3 base){
         return mix(bg,cloud,veil);
     }
     if(uMode==3){
-        // The skydome ridges have local heights below 60. Real peaks
-        // yield to the seamless near terrain within its draw radius.
-        if(localPos.y>180. && distance(localPos.xz,vec2(uEye.x,-uEye.z))<158.) discard;
-        return mix(base*vec3(.46,.61,.77)*(.12+.89*f),horizon,clamp((d-127.)/260.,.14,.93));
+        // Terrain beyond the last tree tiles skips grain and local lights.
+        vec3 n=normalize(N+vec3(.00001,.00001,.00001));
+        float key=abs(dot(n,uSun));
+        vec3 lit=base*(mix(vec3(.036,.055,.097),vec3(.59,.65,.69),f)
+            +key*mix(vec3(.055,.067,.10),vec3(.61,.49,.35),f));
+        return mix(lit,horizon,airFog(d,reach));
     }
     if(uMode==4&&base.r<.32)return vec3(.027,.023,.019);
     if(uMode==5)return base;
@@ -69,21 +86,17 @@ vec3 shade(vec3 w,vec3 N,vec3 base){
     float footprint=length(fwidth(qMat));
     float fine=1.-smoothstep(.012,.05,footprint);
     float broad=1.-smoothstep(.05,.19,footprint);
-    float grainA=grainNoise(qMat*13.);
-    float grainB=grainNoise(qMat*3.25);
+    float grainA=fine>0. ? grainNoise(qMat*13.) : 0.;
+    float grainB=broad>0. ? grainNoise(qMat*3.25) : 0.;
     float tex=1.+.165*fine*grainA+.114*broad*grainB;
-    vec3 key=normalize(vec3(.56,.79,.34));
+    vec3 key=uSun;
     float diffuse=max(0.,dot(N,key));
     float shadeTree=smoothstep(-.74,.64,sin(w.x*1.12+w.z*.34)+sin(w.z*.87-w.x*.71)+.42*sin(w.z*4.2+w.x*7.1));
     vec3 skyLight=mix(vec3(.042,.061,.104),vec3(.56,.63,.68),f);
     vec3 beam=mix(vec3(.05,.068,.112),vec3(.82,.73,.49),f);
-    vec3 light=skyLight*(.84+.16*N.y)+beam*(.3+.7*shadeTree)*diffuse;
+    vec3 light=skyLight*(.84+.16*N.y)+beam*(.67+.33*shadeTree)*diffuse;
     light*=mix(vec3(1.,1.,1.),vec3(.95,.51,.48),uLunar.x);
         light+=sunset*vec3(.29,.095,.004)*(.4+diffuse);
-    if(uMode==2){
-        float rip=sin(w.z*12.+t*1.36+sin(w.x*.73+t*.55))+.13*grainB*broad;
-        base=mix(base,horizon,.16+.21*smoothstep(.79,1.04,rip)*broad);
-    }
     // Attenuate skylight inside the mountain, leaving fire and carried lights intact.
     vec3 localCave=w-uCave.xyz;
     float tunnelZ=-localCave.z;
@@ -100,14 +113,27 @@ vec3 shade(vec3 w,vec3 N,vec3 base){
         reach=max(reach,field*100.);
         float spot=smoothstep(.867,.959,dot(normalize(w-uOrigin),uBeam));
     light+=vec3(1.58,1.42,1.09)*spot*heavy/(1.+d*d*.007);
-    float alpine=smoothstep(65.,105.,w.y)*(1.-shelter);
-        float a=clamp(d/reach,0.,1.)*(1.-.39*alpine);
-    vec3 c=base*tex*light;
-    if(uMode==8)c+=vec3(.52,.07,.05);
-    c=mix(c,horizon,(.22*a+.78*a*a)*.965);
+    float fogAmount=airFog(d,reach);
+        vec3 c=base*tex*light;
+        if(uMode==2){
+            float chop=sin(w.z*8.2+w.x*.62+t*1.48)+.63*sin(w.x*4.7-w.z*2.4-t*.84);
+            float wave=floor(chop*4.)*.25*(.25+.75*broad);
+            vec3 ray=reflect(v,normalize(vec3(wave*.037,1.,wave*.068+grainB*.045)));
+            vec3 skyColor=mix(horizon,uSky,smoothstep(.01,.74,ray.y));
+            float ridge=max(crest(uPeak,w,ray),crest(uPeakB,w,ray));
+            skyColor=mix(skyColor,mix(uSky,vec3(.04,.08,.105),.58),ridge*.76);
+            float sunDot=max(0.,dot(ray,uSun));
+            float shine=(.15*smoothstep(.93,.998,sunDot)+1.1*smoothstep(.996,.9995,sunDot))*(1.-ridge);
+            float slope=1.-clamp(abs(v.y),0.,1.);
+            float mirror=.17+.68*slope*slope*slope;
+            c=mix(c*vec3(.54,.79,.87),skyColor,mirror*(1.-shelter));
+            c+=mix(vec3(.6,.78,1.),vec3(1.,.85,.54),f)*shine*(1.-shelter);
+        }
+        if(uMode==8)c+=vec3(.52,.07,.05);
+    c=mix(c,horizon,fogAmount);
     return max(c,vec3(0.,0.,0.));
 }
 void main(){
-    float alpha=uMode>=10?(19.5-uMode)*.1:uMode==9?.115:uMode==4?.235:(uMode==6||uMode==7?.43:1.);
+    float alpha=uMode==20 ? (.22+.064*sin(wp.z*14.+uParams.y*1.7)) : uMode>=10?(19.5-uMode)*.1:uMode==9?.115:uMode==4?.29:(uMode==6||uMode==7?.43:1.);
     finalColor=vec4(shade(wp,norm,col),alpha);
 }

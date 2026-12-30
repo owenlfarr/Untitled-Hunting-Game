@@ -183,14 +183,15 @@ namespace Ridge
             if (run == null) return true;
             if (run.players == null || run.players.Count < 1 || run.players.Count > 4 ||
                 run.day < 1 || run.weather < 0 || run.weather > (int)Sky.Quake ||
-                !(run.clock >= 0 && run.clock <= 841) || run.spent == null || run.originalCamps?.Length > 16384) return false;
+                !(run.clock >= 0 && run.clock <= 841) || run.spent == null || run.cables==null || run.cables.Count>16384 || run.ambushes==null || run.ambushes.Count>64 ||
+                run.ambushes.Any(a=>!Position(a.landing) || !run.spent.ContainsKey(a.id)) || run.originalCamps?.Length > 16384) return false;
             for (int i = 0; i < run.players.Count; i++)
             {
                 var h = run.players[i];
                 if (h == null || h.id != i + 1 || h.held < I.None || h.held >= I.Count ||
                     h.name == null || h.name.Length > 15 || h.message == null || h.message.Length > 512 ||
                     h.cause == null || h.cause.Length > 128 || !Inventory(h.bag) || !Position(h.p) ||
-                    !Position(h.hand) || !Position(h.eye) || !Position(h.off) ||
+                    !Position(h.zipStart) || !(h.zipTime>=0 && h.zipTime<45) || !Position(h.hand) || !Position(h.eye) || !Position(h.off) ||
                     !(Math.Abs(h.yaw) < 100000 && Math.Abs(h.pitch) < 2)) return false;
             }
             if (run.traveller != null && (!run.traveller.Valid || !Position(run.traveller.p))) return false;
@@ -391,7 +392,7 @@ namespace Ridge
                     if (hostKey != null)
                         using (var mac = new System.Security.Cryptography.HMACSHA256(Encoding.UTF8.GetBytes(Identity)))
                             token = BitConverter.ToString(mac.ComputeHash(Encoding.ASCII.GetBytes(hostKey)), 0, 16).Replace("-", "");
-                    client.Write(Pack(new Request { protocol = 8, who = Clean(name), key = token, code = pin }));
+                    client.Write(Pack(new Request { protocol = 9, who = Clean(name), key = token, code = pin }));
                 }
                 catch (Exception) { error = "Cannot reach that host"; }
             })
@@ -490,9 +491,9 @@ namespace Ridge
                     continue;
                 if (slot == 0)
                 {
-                    if (req.protocol != 8)
+                    if (req.protocol != 9)
                     {
-                        link.Write(Pack(new Frame { fail = "Update all players to Untitled Hunting Game protocol 8" }));
+                        link.Write(Pack(new Frame { fail = "Update all players to Untitled Hunting Game protocol 9" }));
                         members[link] = -1;
                         continue;
                     }
@@ -567,7 +568,7 @@ namespace Ridge
             return Direction(c.forward)!=Direction(lastSent.forward) ||
                 Direction(c.side)!=Direction(lastSent.side) || Direction(c.climb)!=Direction(lastSent.climb);
         }
-        readonly (int seq, Vector3 p)[] history = new (int, Vector3)[64];
+        readonly (int seq, Vector3 p, bool climbing, int ride)[] history = new (int, Vector3, bool, int)[64];
         Simulation prediction;
         Vector3 correction;
         float cameraOffset;
@@ -630,7 +631,7 @@ namespace Ridge
         void SmoothStep(float oldY, Hunter h)
         {
             float rise = h.p.Y - oldY;
-            if (!h.climbing && h.fall == 0 && Math.Abs(rise) > .035f && Math.Abs(rise) <= .62f)
+            if (!h.climbing && !h.Riding && h.fall == 0 && Math.Abs(rise) > .16f && Math.Abs(rise) <= .62f)
                 cameraOffset = M.Clip(cameraOffset-rise,-.62f,.62f);
         }
         readonly Dictionary<int, (Vector3 p, float yaw, float gait, float rise)> goals = new Dictionary<int, (Vector3, float, float, float)>();
@@ -654,7 +655,31 @@ namespace Ridge
             var current = Me;
             // Compare the acknowledged input's original position rather than pulling
             // the player back toward an old coordinate every time a packet arrives.
-            if (current != null && before != null && current.Alive && before.Alive && !current.climbing && !before.climbing)
+            if (current!=null && before!=null && current.Alive && before.Alive &&
+                (current.climbing || before.climbing || current.Riding || before.Riding))
+            {
+                correction=Vector3.Zero;
+                var old=history[current.ack & 63];
+                // Preserve a predicted climb/ride only when the authority agrees
+                // with its mode and position at the acknowledged simulation step.
+                bool cable=current.Riding && before.Riding && before.zipFrom==current.zipFrom && before.zipTo==current.zipTo;
+                bool ladder=!current.Riding && !before.Riding;
+                if(current.ack>0 && old.seq==current.ack && old.climbing==current.climbing &&
+                    old.ride==current.zipFrom && (cable || ladder) &&
+                    Vector3.DistanceSquared(current.p,old.p)<(cable ? 1.6f : .16f) &&
+                    Vector3.DistanceSquared(current.p,before.p)<(cable ? 100 : 6.25f))
+                {
+                    current.p=before.p;
+                    current.fall=before.fall;
+                    current.climbing=before.climbing;
+                    current.ladder=before.ladder;
+                    current.landing=before.landing;
+                    current.climbBase=before.climbBase;
+                    current.remount=before.remount;
+                    if(cable) current.zipTime=before.zipTime;
+                }
+            }
+            else if (current != null && before != null && current.Alive && before.Alive)
             {
                 var old = history[current.ack & 63];
                 bool matched = current.ack > 0 && old.seq == current.ack;
@@ -673,7 +698,8 @@ namespace Ridge
                     correction.Y = 0;
                     if (correction.LengthSquared()<.000225f) correction=Vector3.Zero;
                     bool inAir = before.fall!=0 && (pendingJump || matched && Math.Abs(delta.Y)<.4f);
-                    if (inAir || Math.Abs(before.p.Y-current.p.Y)<.75f)
+                    bool sameSlope=matched && Math.Abs(delta.Y)<.3f && before.fall==0 && current.fall==0;
+                    if (inAir || sameSlope || Math.Abs(before.p.Y-current.p.Y)<.75f)
                     {
                         if (inAir || before.fall!=0 && Math.Abs(delta.Y)<.65f)
                         {
@@ -683,7 +709,7 @@ namespace Ridge
                         else if (current.fall==0)
                         {
                             float localFloor=prediction.Ground(before.p);
-                            if (Math.Abs(localFloor-current.p.Y)<.62f) current.p.Y=localFloor;
+                            if (sameSlope && Math.Abs(localFloor-before.p.Y)<.3f || Math.Abs(localFloor-current.p.Y)<.62f) current.p.Y=localFloor;
                         }
                         if (Math.Abs(renderedY-current.p.Y)<.6f) cameraOffset=renderedY-current.p.Y;
                     }
@@ -779,10 +805,11 @@ namespace Ridge
                 t.stride=M.Mix(t.stride,visitor.gait,blend);
             }
             var me = Me;
-            if (!me.Alive || me.climbing || !c.Valid())
+            if (!me.Alive || !c.Valid())
                 return;
             var start = me.p;
-            bool grounded = me.fall == 0;
+            bool grounded = me.fall == 0 && !me.climbing && !me.Riding;
+            if(me.climbing || me.Riding) correction=Vector3.Zero;
             if (correction != Vector3.Zero)
             {
                 var shift = correction * (1 - MathF.Exp(-dt * 9));
@@ -795,7 +822,12 @@ namespace Ridge
                     if (history[n].seq >= me.ack)
                         history[n].p += applied;
             }
-            if (c.action == Act.Jump && me.fall == 0)
+            if(me.climbing && (c.action==Act.Jump || c.action==Act.Use))
+            {
+                me.climbing=false;
+                me.remount=c.action==Act.Jump ? .65f : .35f;
+            }
+            else if (!me.Riding && c.action == Act.Jump && me.fall == 0)
             {
                 me.fall = 5.3f;
                 jumpSequence = c.seq;
@@ -866,7 +898,7 @@ namespace Ridge
                     Predict(c, Math.Min(.1f, dt));
                     // The host acknowledges a pose after applying its tick. Saving
                     // the pre-move position here adds a forward shove on each ack.
-                    if (send) history[sequence & 63] = (sequence, Me.p);
+                    if (send) history[sequence & 63] = (sequence, Me.p, Me.climbing, Me.zipFrom);
                     Me.yaw = c.yaw;
                     Me.pitch = c.pitch;
                     Me.hand = c.hand;
@@ -898,7 +930,7 @@ namespace Ridge
                 var local = Me;
                 sampledFeet = local != null;
                 if (sampledFeet) previousFeet = local.p;
-                bool grounded = local != null && !local.climbing && local.fall == 0;
+                bool grounded = local != null && !local.climbing && !local.Riding && local.fall == 0;
                 Dispatch();
                 sim.Tick(.025f);
                 if (grounded) SmoothStep(previousFeet.Y,local);

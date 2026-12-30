@@ -9,13 +9,14 @@ namespace Ridge
 {
     public enum Page
     {
-        Title, Play, Join, Options, Records, Guide, Pack, Craft, Build, Cache, Pause, End, Wait, Confirm, Map
+        Title, Play, Join, Options, Records, Guide, Pack, Craft, Build, Cache, Pause, End, Wait, Confirm, Map, Zip
     }
     public class Prefs
     {
         public string name = "Ranger", friends = "";
         public float sound = .75f, sensitivity = 1, height = 0, handPitch;
         public bool blur = true;
+        public int hotbarSeed;
         public I[] hotbar = new I[6];
         public int pinSeed, pinIndex;
         public Vector3[] pins = new Vector3[3];
@@ -115,6 +116,18 @@ namespace Ridge
             Codec.Save(config, settings);
             session.Dispose();
         }
+        void EnterWorld(bool resume)
+        {
+            // Shortcuts are local to the current expedition. A replay with the same
+            // seed is also a fresh world. Keep depleted shortcuts during normal play.
+            CancelHotbarEdit();
+            var row=settings.hotbar;
+            for(int j=0;j<row.Length;j++)
+                if(!resume || settings.hotbarSeed!=S.seed || row[j]!=I.None && Self.bag[row[j]]<=0)
+                    row[j]=I.None;
+            settings.hotbarSeed=S.seed;
+            Codec.Save(config,settings);
+        }
         public void Start(bool host, bool resume = false, int seed = 0)
         {
             try
@@ -124,6 +137,7 @@ namespace Ridge
                 if (host && (!OpenLobby() || !lobby.ready)) { page = Page.Join; return; }
                 session.Start(settings.name, host, resume, seed, host && publicHost ? Lobby.Public : null, host);
                 if (host) lobby.Host(session);
+                EnterWorld(resume);
                 yaw = Self.yaw;
                 pitch = Self.pitch;
                 page = Page.Play;
@@ -251,7 +265,7 @@ namespace Ridge
                 else if (Self.Alive)
                     Play(dt);
             }
-            else if (k.back || k.cancel)
+            else if (k.back || k.cancel || k.interact && (page==Page.Cache || page==Page.Craft || page==Page.Pack || page==Page.Build || page==Page.Zip))
             {
                 if (page == Page.Wait) ReturnToBrowser("");
                 else if (page == Page.Join || page == Page.Confirm)
@@ -313,6 +327,7 @@ namespace Ridge
                 session.Update(dt, cmd, !session.Serving && (page == Page.Pause || page == Page.Options || page == Page.Guide));
                 if (page == Page.Wait && Live)
                 {
+                    EnterWorld(false);
                     yaw = Self.yaw;
                     pitch = Self.pitch;
                     page = Page.Play;
@@ -351,6 +366,11 @@ namespace Ridge
             heldRepeat = k.held ? Max(0,heldRepeat-dt) : 0;
             yaw += k.dx * .00255f * settings.sensitivity;
             pitch = Clip(pitch - k.dy * .00255f * settings.sensitivity, -1.49f, 1.49f);
+            if(h.Riding)
+            {
+                if(k.interact) Send(Act.Use);
+                return;
+            }
             if (!vr && k.click && Catalog.Gun(h.held) && h.reload <= 0 && h.cool <= 0 && (h.held == I.Rifle ? h.rounds : h.shells) > 0)
                 recoil = h.held == I.Rifle ? .064f : .097f;
             if (!vr && recoil > 0)
@@ -397,6 +417,7 @@ namespace Ridge
                 Send(Act.Upgrade);
             if (k.salvage)
                 Send(Act.Salvage);
+            if(k.interact) plan=-1;
             if (plan >= 0)
             {
                 if (k.right || k.reload || k.wheel != 0)
@@ -426,6 +447,13 @@ namespace Ridge
             {
                 var t = S.Look(h, session.Land);
                 if (S.FacingTrader(h)) Send(Act.Use);
+                else if (t.piece?.kind==B.ZipPost)
+                {
+                    page=Page.Zip;
+                    zipMenu=t.piece.postId;
+                    zipTarget=0;
+                    zipChart.Clear();
+                }
                 else if (t.piece?.kind == B.Chest)
                 {
                     Send(Act.Use);

@@ -41,6 +41,7 @@ namespace Ridge
         public readonly List<Spot> Sites = new List<Spot>();
         readonly Dictionary<int, List<Spot>> sitesByTile = new Dictionary<int, List<Spot>>();
         readonly Dictionary<int, List<Spot>> tiles = new Dictionary<int, List<Spot>>();
+        readonly Queue<int> tileOrder = new Queue<int>(700);
         public float Noise(float x, float z, int add = 0)
         {
             int a = (int)Floor(x), b = (int)Floor(z);
@@ -195,7 +196,98 @@ namespace Ridge
         // Choose clear mountain sites after the old landmarks have their IDs.
         // The southern snow ramp is climbable, with teeth of rock to either side.
         public readonly List<Spot> Peaks=new List<Spot>();
-        readonly Dictionary<int,Vector3> mountainTiles=new Dictionary<int,Vector3>();
+        // Each massif has its own strike, jagged crest, spurs and exposed
+        // rock faces. Build the profile once, shared by physics and all LODs.
+        sealed class Massif
+        {
+            public readonly Vector3 origin, summit;
+            readonly Vector3[] pinnacles;
+            readonly float ax,az,along,across,skew,shoulder;
+            public readonly float spur,flank,bend;
+            public Massif(Vector3 center,int seed,int form)
+            {
+                origin=center;
+                int salt=Hash((int)center.X,(int)center.Z,seed);
+                float R(int i)=>Rand(i,salt,5129);
+                float angle=Turn*R(0);
+                ax=Cos(angle); az=Sin(angle);
+                along=1.12f+1.12f*R(1);
+                across=1.96f+1.47f*R(2);
+                skew=R(3)*1.12f-.56f;
+                spur=R(49)>.5f ? 1 : -1;
+                flank=R(50)*.8f+.4f;
+                bend=R(51)*2-1;
+                // Alternate broken crowns, sheer escarpments, serrated
+                // ridges and twin horns around each ring of the map.
+                int count=2+salt%5;
+                if(form==1)
+                {
+                    count=2;
+                    shoulder=17+R(52)*16;
+                    along=1.9f+R(53)*.72f;
+                    across=2.4f+R(54);
+                    skew=spur*.94f;
+                }
+                if(form==2)
+                {
+                    count=6;
+                    along=2.65f;
+                    across=2.1f+R(52)*.65f;
+                    float strike=(R(53)-.5f)*1.28f;
+                    ax=Cos(strike); az=Sin(strike);
+                }
+                if(form==3)
+                {
+                    count=2;
+                    along=2.5f;
+                    across=3.1f;
+                }
+                pinnacles=new Vector3[count+1];
+                // The main crown is offset from the portal. Some ridges
+                // trail away on just one side, others split into a saddle.
+                pinnacles[0]=V((R(4)-.5f)*36,203+R(5)*44,48+R(6)*21);
+                summit=center+pinnacles[0];
+                float side=R(7)<.5f ? 1 : -1;
+                for(int i=1;i<=count;i++)
+                {
+                    int n=i*4+8;
+                    float x=side*(23+R(n)*45);
+                    float z=-28+R(n+1)*98;
+                    pinnacles[i]=V(x,126+R(n+2)*84,z);
+                    if(form==1)
+                        pinnacles[i]=V(-spur*(15+24*i),178-i*14+R(n)*20,41-i*29);
+                    if(form==2)
+                    {
+                        float run=(i<=3 ? i : 3-i)*25;
+                        pinnacles[i]=V(run*ax,214-Abs(run)*.68f+R(n)*19,
+                            52+run*az-Abs(run)*.32f+R(n+1)*8);
+                    }
+                    if(form==3)
+                        pinnacles[i]=i==1 ? V(62*spur,192+R(n)*29,6+R(n+1)*19)
+                            : V(-spur*40,136+R(n)*25,-8);
+                    if(R(n+3)>.32f) side=-side;
+                }
+            }
+            public float Crest(float x,float z)
+            {
+                float height=0;
+                foreach(var p in pinnacles)
+                {
+                    float dx=x-p.X,dz=z-p.Z;
+                    float span=ax*dx+az*dz,face=az*dx-ax*dz;
+                    float u=Abs(span)*along,v=Abs(face)*across;
+                    // A broad crest breaks into a vertical bluff along strike.
+                    if(shoulder>0) u-=Min(Abs(span),shoulder)*(along-.46f);
+                    // Planar faces meet at knife edges. The leeward face
+                    // drops faster, and adjacent summits share a ridge.
+                    float drop=Max(u,v)+.36f*Min(u,v)+skew*face;
+                    height=Max(height,p.Y-drop);
+                }
+                return height;
+            }
+        }
+        readonly Dictionary<int,Massif> mountainTiles=new Dictionary<int,Massif>();
+        public readonly List<Vector3> Summits=new List<Vector3>();
         void RaisePeaks()
         {
             for(int ring=0;ring<3;ring++)
@@ -209,9 +301,11 @@ namespace Ridge
                     if(Shore(center.X,center.Z)<140 || Shore(center.X,center.Z+83)<102 ||
                        Sites.Exists(s=>D(center,s.pos)<(s.kind==Node.Cave ? 215 : 153)) ||
                        Peaks.Exists(s=>D(center,s.pos)<345)) continue;
+                    var massif=new Massif(center,seed,(sector+ring*3+(seed&3))&3);
+                    Summits.Add(massif.summit);
                     for(int a=Tile(center.X-132);a<=Tile(center.X+132);a++)
                         for(int b=Tile(center.Z-132);b<=Tile(center.Z+132);b++)
-                            mountainTiles[Key(a,b)]=center;
+                            mountainTiles[Key(a,b)]=massif;
                     Site(Node.Cave,center.X,center.Z,true);
                     Peaks.Add(Sites[Sites.Count-1]);
                     break;
@@ -221,24 +315,38 @@ namespace Ridge
         float SummitHeight(float x,float z,float ground)
         {
             if(!mountainTiles.TryGetValue(Key(Tile(x),Tile(z)),out var p)) return ground;
-            float u=x-p.X,v=z-p.Z;
+            float u=x-p.origin.X,v=z-p.origin.Z;
             float r=Sqrt(u*u+v*v);
             if(r>=132) return ground;
-            float shelf=118-1.07f*Max(0,Max(Abs(u)-12,-v-7))-.68f*Max(v-14,0);
-            float teeth=0;
-            for(int i=-1;i<=1;i++)
-            {
-                float dx=u-i*44, dz=v-(i==0 ? 64 : i<0 ? 27 : 12);
-                teeth=Max(teeth, (i==0 ? 198 : i<0 ? 172 : 159)-2.32f*Sqrt(dx*dx+dz*dz));
-            }
+            float apronT=Ease(Sat((-v-8)/68));
+            float ridgeAxis=u-34*p.bend*apronT;
+            float shelf=118-1.11f*Max(0,Max(Abs(u)-12,-v-7))-.68f*Max(v-14,0);
+            float gully=Abs(ridgeAxis-13*Sin(.068f*v+p.bend*4));
+            float southFace=118+v*(.87f+.56f*p.flank)-Max(0,gully-9)*.91f;
+            shelf=Mix(shelf,southFace,Ease(Sat((-v-7)/30)));
+            // A stepped lateral spur extends across one flank of the valley.
+            float ledge=132+p.flank*34-1.07f*Abs(u-p.spur*49)-
+                1.58f*Abs(v+26+u*p.bend*.54f);
+            shelf=Max(shelf,ledge*Ease(Sat((Abs(u)-13)/25)));
+            float carve=Ease(Sat((r-10)/21))*Ease(Sat((v+8+Abs(u)*.74f)/24));
+            float warp=(Noise(x/29,z/30,923)-.5f)*13;
+            float teeth=p.Crest(u+warp,v+(Noise(x/19,z/25,134)-.5f)*10);
+            teeth=Mix(shelf,teeth,carve);
             float broken=Abs(Noise(x/17,z/16,345)-.5f)*23+Abs(Noise(x/6,z/7,226)-.5f)*8;
-            float ramp=Ease(Sat((Abs(u)-5)/21))*Ease(Sat((r-8)/19));
-            float relief=Max(shelf,teeth)-ramp*broken;
+            float ramp=Ease(Sat((Abs(ridgeAxis)-5)/21))*Ease(Sat((r-8)/19));
+            // Angle the buttresses into the range. Leave the portal shelf and
+            // the southern ascent intact so the collision surface follows the art.
+            float ribs=Abs(Sin(.094f*u+.051f*v+.88f*Noise(x/27,z/28,715)));
+            float shoulder=Ease(Sat((r-19)/30))*Ease(Sat((131-r)/46));
+            float relief=Max(shelf,teeth)-ramp*broken+
+                ramp*shoulder*(16*ribs*ribs+9*Noise(x/27,z/33,331)-8);
             // Solid bedrock above the ice galleries, even below the jagged ridgeline.
             float cap=118-.27f*Max(0,v-12)-1.55f*Max(0,Max(Abs(u)-26,Max(-v-7,v-83)));
-            relief=Max(relief,cap);
+            if(v>=-7) relief=Max(relief,cap);
+            else relief=Max(relief,cap-52*Ease(Sat((-v-7)/27)));
             // Keep the portal and first room level beneath the main spire.
-            float blend=Ease(Sat((132-r)/38))*Ease(Sat((OriginalShore(x,z)-34)/36));
+            float apron=38+ramp*(26*Noise(x/36,z/24,946)-9);
+            float blend=Ease(Sat((132-r)/apron))*Ease(Sat((OriginalShore(x,z)-34)/36));
             return Mix(ground,Max(ground,relief),blend);
         }
         public float Y(float x, float z)
@@ -367,8 +475,9 @@ namespace Ridge
             int key = Key(a, b);
             if (tiles.TryGetValue(key, out var l))
                 return l;
-            if (tiles.Count > 700)
-                tiles.Clear();
+            // Streaming a long route should not evict every populated tile at once.
+            if (tiles.Count >= 700) tiles.Remove(tileOrder.Dequeue());
+            tileOrder.Enqueue(key);
             l = new List<Spot>(58);
             tiles[key] = l;
             float ox = a * Span, oz = b * Span;

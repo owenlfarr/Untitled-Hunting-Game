@@ -41,6 +41,7 @@ namespace Ridge
                 for(int x=0;x<Size;x++) for(int z=0;z<Size;z++)
                     if(((x+z)&1)==1 && Hash(x,z,salt+2)%9==0) open[x,z]=true;
                 var walls=new List<Vein>();
+                var roofs=new List<Vein>();
                 bool summit=cave.Alpine;
                 int key=-20000000+cave.id*512;
                 for(int x=0;x<Size;x+=2) for(int z=0;z<Size;z+=2)
@@ -56,8 +57,12 @@ namespace Ridge
                         walls.Add(new Vein {id=key-slot,p=p+Up*(1.05f+.6f*Rand(x,z,salt)),normal=normal});
                         break;
                     }
-                    if(z>0 && (x==6 && z==6 || Hash(x,z,salt+239)%13==0))
-                        lures.Add(new Vein {id=key-200-slot,p=w.Chamber(cave,x*4-24,33+z*4),item=I.Diamond,normal=-Up});
+                    if(z==0) continue;
+                    var roof=new Vein {id=key-200-slot,p=w.Chamber(cave,x*4-24,33+z*4),normal=-Up};
+                    roof.item=Hash(x,z,salt+197)%4==0 ? I.Diamond : Hash(x,z,salt+57)%3==0 ? I.Sulfur : I.Ore;
+                    if(x==6 && z==6 || Hash(x,z,salt+239)%13==0)
+                        lures.Add(roof);
+                    else roofs.Add(roof);
                 }
                 // Shuffle before assigning tiers. Even an unlucky seed has diamonds.
                 for(int i=walls.Count-1;i>0;i--)
@@ -71,6 +76,17 @@ namespace Ridge
                     v.item=i<(summit?6:3) ? I.Diamond : summit && i<14 ? I.Froststone :
                         i<(summit ? 26 : 16) ? I.Sulfur : I.Ore;
                     v.amount=v.item==I.Diamond ? (summit ? 4 : 3) : v.item==I.Froststone ? 1 : 3;
+                    veins.Add(v);
+                }
+                // The room IDs are disjoint from wall IDs. Vary the genuine deposits
+                // with the seed, with at least one of every disguise available.
+                for(int i=0;i<roofs.Count && i<10;i++)
+                {
+                    int j=i+Hash(123,i,salt)%(roofs.Count-i);
+                    var v=roofs[j]; roofs[j]=roofs[i];
+                    v.p+=Up*3.32f;
+                    v.item=i==0 ? I.Diamond : i%3==1 ? I.Sulfur : I.Ore;
+                    v.amount=v.item==I.Diamond ? 1 : 3;
                     veins.Add(v);
                 }
             }
@@ -93,7 +109,7 @@ namespace Ridge
         }
         public bool Open(Spot cave,Vector3 d) => d.Z<31 ? Tunnel(d) :
             d.Z<Mine.End && Abs(d.X)<=26 && MineAt(cave).Inside(d);
-        public bool VeinTarget(Run run,Hunter h,out Vein result)
+        public bool VeinTarget(Run run,Hunter h,out Vein result,bool hint=false)
         {
             result=default;
             var cave=CaveAt(h.p);
@@ -101,8 +117,13 @@ namespace Ridge
             var origin=h.vr ? h.p+h.hand : h.Eye;
             var ray=h.vr ? Dir(h.aimYaw,h.aimPitch) : Dir(h.yaw,h.pitch);
             float best=2.85f;
-            foreach(var v in MineAt(cave).veins)
+            var mine=MineAt(cave);
+            // The reticle cannot identify a mimic. Only real veins grant ore.
+            for(int j=0;j<mine.veins.Count+(hint ? mine.lures.Count : 0);j++)
             {
+                bool lure=j>=mine.veins.Count;
+                var v=lure ? mine.lures[j-mine.veins.Count] : mine.veins[j];
+                if(lure) v.p+=Up*3.32f;
                 var delta=v.p-origin;
                 float dist=delta.Length();
                 if(dist>best || dist<.01f || run.Gone(v.id) || Vector3.Dot(delta,v.normal)>.05f) continue;
@@ -267,12 +288,39 @@ namespace Ridge
             return g;
         }
     }
+    public struct Ambush
+    {
+        public int id;
+        public float start;
+        public Vector3 landing;
+    }
+    public partial class Run
+    {
+        public List<Ambush> ambushes=new List<Ambush>();
+    }
     public partial class Simulation
     {
-        // Negative timestamps replicate through the same save/snapshot channel
-        // as depleted veins. Resolve the strike once per trap for the whole party.
+        // Lock the impact point in world space at the hiss. The whole party
+        // sees the same arc and a hunter who stops short can dodge it.
         void CeilingHunters()
         {
+            for(int i=s.ambushes.Count-1;i>=0;i--)
+            {
+                var a=s.ambushes[i];
+                float age=s.elapsed-a.start;
+                if(age<.62f) continue;
+                if(s.spent[a.id]<0)
+                {
+                    s.spent[a.id]=0;
+                    s.Sound(Sfx.scream,a.landing+Up);
+                    s.Sound(Sfx.impact,a.landing);
+                    foreach(var victim in s.players)
+                        if(victim.online && victim.Alive && D(victim.p,a.landing)<1.04f &&
+                            Abs(victim.p.Y-a.landing.Y)<2.1f)
+                            victim.Hurt(250,"The False Seam");
+                }
+                if(age>1.34f) s.ambushes.RemoveAt(i);
+            }
             foreach(var h in s.players)
             {
                 if(!h.online || !h.Alive || !land.Below(h.p)) continue;
@@ -280,22 +328,19 @@ namespace Ridge
                 if(h.p.Z<cave.pos.Z+31) continue;
                 foreach(var lurk in land.MineAt(cave).lures)
                 {
-                    if(!s.spent.TryGetValue(lurk.id,out int stamp))
+                    if(s.spent.ContainsKey(lurk.id) || D(h.p,lurk.p)>1.55f) continue;
+                    for(int n=0;n<5;n++)
                     {
-                        if(D(h.p,lurk.p)>1.5f) continue;
-                        s.spent[lurk.id]=-1-(int)(s.elapsed*1000);
+                        float turn=n==0 ? 0 : (n%2==1 ? 1 : -1)*((n+1)/2)*.46f;
+                        var q=h.p+Dir(h.yaw+turn)*1.78f;
+                        q.Y=land.Surface(q);
+                        if(!land.Below(q) || land.CaveWall(q) || Abs(q.Y-h.p.Y)>1.35f ||
+                            !land.Open(cave,(lurk.p+q)*.5f-cave.pos)) continue;
+                        s.spent[lurk.id]=-1;
+                        s.ambushes.Add(new Ambush{id=lurk.id,start=s.elapsed,landing=q});
                         s.Sound(Sfx.hiss,lurk.p+Up*3);
                         h.Say("Something moved overhead!",.65f);
-                    }
-                    else if(stamp<0 && s.elapsed+(stamp+1)*.001f>=.58f)
-                    {
-                        s.spent[lurk.id]=0;
-                        s.Sound(Sfx.scream,lurk.p+Up*1.5f);
-                        s.Sound(Sfx.impact,lurk.p);
-                        foreach(var victim in s.players)
-                            if(victim.online && victim.Alive && D(victim.p,lurk.p)<1.24f &&
-                                Abs(victim.p.Y-lurk.p.Y)<2.6f)
-                                victim.Hurt(250,"The False Seam");
+                        break;
                     }
                 }
             }
@@ -303,33 +348,49 @@ namespace Ridge
     }
     public sealed partial class View
     {
+        readonly Dictionary<int,(Geo baseRock,Geo glow)> crystals=new Dictionary<int,(Geo,Geo)>();
+        void Crystal(Vector3 p,int color,Vector3 normal)
+        {
+            // Wall ore, ceiling ore and dormant lures share the same meshes.
+            if(!crystals.TryGetValue(color,out var pair))
+            {
+                var rock=new Geo();
+                var tips=new Geo();
+                rock.Ball(-Vector3.UnitZ*.18f,.38f,.36f,.38f,0x383039,6,3,.13f);
+                for(int j=-1;j<=1;j++)
+                {
+                    var tip=V(j*.32f,.12f,j==0?.34f:.18f);
+                    rock.Tube(V(j*.22f,0,-.16f),tip,.128f,.092f,color,5);
+                    tips.Ball(tip,.087f,.12f,.084f,color,5,3,.1f);
+                }
+                crystals[color]=pair=(rock,tips);
+            }
+            var pose=normal.Y<0 ? TR(p,0,PI/2) : TR(p,Angle(normal));
+            Draw(pair.baseRock,pose);
+            Draw(pair.glow,pose,5);
+        }
         void Seams(Spot cave)
         {
             var mine=land.MineAt(cave);
-            void Crystal(Vector3 p,int color,Vector3 normal)
-            {
-                var side=normal.Y==0 ? Vector3.Cross(normal,Up) : Vector3.UnitX;
-                var axis=normal.Y==0 ? Up : Vector3.UnitZ;
-                Blob(p-normal*.18f,0x383039,.38f,.36f,.38f);
-                for(int j=-1;j<=1;j++)
-                {
-                    var root=p+side*(j*.22f);
-                    Rod(root-normal*.16f,root+normal*(j==0?.34f:.18f)+axis*.12f+side*(j*.1f),.128f,color);
-                    Blob(root+normal*(j==0?.34f:.18f)+axis*.12f+side*(j*.1f),color,.087f,.12f,.084f,5);
-                }
-            }
             foreach(var v in mine.veins)
                 if(!state.Gone(v.id) && Vector3.DistanceSquared(eye,v.p)<21*21) Crystal(v.p,v.Color,v.normal);
             foreach(var v in mine.lures)
             {
                 if(Vector3.DistanceSquared(eye,v.p)>21*21) continue;
-                bool active=state.spent.TryGetValue(v.id,out int stamp);
-                if(active && stamp==0) continue;
-                float age=active ? state.elapsed+(stamp+1)*.001f : 0;
-                float fall=Sat((age-.17f)/.41f);
-                var body=v.p+Up*(3.32f-2.34f*fall*fall);
+                if(!state.spent.ContainsKey(v.id))
+                {
+                    Crystal(v.p+Up*3.32f,v.Color,-Up);
+                    continue;
+                }
+                int index=state.ambushes.Count-1;
+                while(index>=0 && state.ambushes[index].id!=v.id) index--;
+                if(index<0) continue;
+                var ambush=state.ambushes[index];
+                float age=Max(0,state.elapsed-ambush.start);
+                float fall=Sat((age-.14f)/.48f);
+                var body=Vector3.Lerp(v.p+Up*3.32f,ambush.landing+Up*.92f,fall);
+                body.Y+=2.4f*fall*(1-fall)-1.65f*Ease(Sat((age-1.06f)/.28f));
                 Crystal(body,v.Color,-Up);
-                if(!active) continue;
                 float flex=Ease(Sat(age*6));
                 for(int j=0;j<8;j++)
                 {

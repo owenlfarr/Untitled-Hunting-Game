@@ -13,9 +13,10 @@ namespace Ridge
             if (!h.flying)
             {
                 // A missing grip or controller pose must never turn a launch into a free fall.
-                if (h.fall>=0 || h.p.Y-Ground(h.p)<1.15f) return false;
+                if (h.fall>=0 || h.p.Y-Ground(h.p)<.85f) return false;
                 h.glideYaw=c.yaw;
-                h.glideSpeed=7.2f;
+                h.glideSpeed=10.5f;
+                h.fall=Max(h.fall,-2.6f);
                 h.bank=0;
                 h.flying=true;
                 if (authority) s.Sound(Sfx.wings,h.p);
@@ -27,14 +28,14 @@ namespace Ridge
                 turn+= (c.left ? 1 : -1)*(c.hand.Y-c.off.Y)*2.4f;
                 dive+=Clip((c.eye.Y-(c.hand.Y+c.off.Y)*.5f-.33f)*2,-.85f,.85f);
             }
-            h.bank=Mix(h.bank,Clip(turn,-1,1),Min(1,dt*4));
-            h.glideYaw+=h.bank*dt*1.08f;
+            h.bank=Mix(h.bank,Clip(turn,-1,1),1-Exp(-dt*6.5f));
+            h.glideYaw+=h.bank*dt*1.34f;
             dive=Clip(dive,-1,1);
-            float drag=h.glideSpeed*h.glideSpeed*.041f;
-            h.glideSpeed=Clip(h.glideSpeed+dt*(4.7f+4*dive-drag),4.2f,16);
+            float drag=h.glideSpeed*h.glideSpeed*.029f;
+            h.glideSpeed=Clip(h.glideSpeed+dt*(5.5f+4.5f*dive-drag),5.5f,18);
             // The sink floor rules out altitude gain from repeatedly flaring.
-            float sink=Max(1.38f,2.25f+2.7f*dive+Abs(h.bank)*.83f+Max(0,7-h.glideSpeed)*.91f);
-            h.fall=Mix(h.fall,-sink,Min(1,dt*5));
+            float sink=Max(.94f,1.32f+Max(0,dive)*2.45f+Min(0,dive)*.44f+Abs(h.bank)*.52f+Max(0,8-h.glideSpeed)*.64f);
+            h.fall=Mix(h.fall,-sink,1-Exp(-dt*7));
             move=(Dir(h.glideYaw)*h.glideSpeed+Dir(s.wind)*(s.Wet ? 1.65f : .62f))*dt;
             return true;
         }

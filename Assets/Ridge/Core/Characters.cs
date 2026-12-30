@@ -243,6 +243,72 @@ namespace Ridge
             g.Tube(V(.034f * side, 0, -.061f), thumb || grip>.55f ? V(.023f * side, -.052f, .026f) : V(.075f * side, -.018f, .024f), .022f, .016f, c);
             return g;
         }
+        public static Geo RangerHead(int variant)
+        {
+            var g=new Geo();
+            int skin=variant==2 ? 0x905636 : variant==3 ? 0xc58b5e : 0xcd9065;
+            int hair=variant==1 ? 0x69391e : variant==3 ? 0x695648 : 0x3c281e;
+            int cap=variant==0 ? 0x5f6e43 : variant==1 ? 0xa74623 : variant==2 ? 0x345651 : 0x79603d;
+            // Flat cheek planes, a tapered jaw and a short bill under the patch.
+            g.Tube(V(0,-.184f,.021f),V(0,-.061f,0),.098f,.144f,skin,9);
+            g.Tube(V(0,-.061f,0),V(0,.069f,0),.145f,.14f,skin,9);
+            g.Ball(V(0,-.033f,-.055f),.151f,.141f,.124f,hair,8,4);
+            g.Tube(V(0,.016f,0),V(0,.134f,-.015f),.172f,.136f,cap,10);
+            g.Tube(V(0,.133f,-.015f),V(0,.159f,-.023f),.137f,.053f,cap,10);
+            g.Tube(V(0,.012f,0),V(0,.043f,0),.177f,.17f,Geo.Tint(cap,.71f),10,false);
+            g.Ball(V(0,.013f,.157f),.157f,.017f,.131f,cap,10,2);
+            g.Box(V(0,.075f,.154f),.096f,.064f,.015f,0xd3a55a);
+            g.Tri(V(-.033f,.055f,.164f),V(.033f,.055f,.164f),V(0,.099f,.164f),Pine);
+            for(int i=-1;i<=1;i+=2)
+            {
+                g.Ball(V(i*.141f,-.062f,-.008f),.028f,.045f,.031f,skin,5,3);
+                g.Box(V(i*.128f,-.03f,.042f),.031f,.108f,.068f,hair);
+                g.Tube(V(i*.085f,-.006f,.116f),V(i*.024f,-.016f,.145f),.009f,.014f,hair,4);
+                g.Ball(V(i*.056f,-.043f,.13f),.028f,.013f,.012f,0xf4d8a7,5,3);
+                g.Box(V(i*.051f,-.045f,.141f),.019f,.022f,.011f,Ink);
+                g.Tri(V(i*.108f,-.051f,.105f),V(i*.061f,-.072f,.14f),V(i*.104f,-.101f,.09f),Geo.Tint(skin,.84f));
+                g.Tube(V(i*.126f,-.075f,.037f),V(i*.072f,-.14f,.103f),.021f,.039f,hair,5);
+            }
+            g.Tube(V(0,-.031f,.137f),V(0,-.092f,.162f),.013f,.026f,Geo.Tint(skin,1.12f),5);
+            g.Tube(V(0,-.124f,.052f),V(0,-.213f,.065f),.109f,.073f,hair,8);
+            g.Box(V(0,-.13f,.156f),.085f,.012f,.015f,Ink);
+            return g;
+        }
+        public static Geo RangerJacket(int coat)
+        {
+            var g=new Geo();
+            int trim=Geo.Tint(coat,1.43f);
+            g.Tube(V(0,-.82f,-.054f),V(0,-.38f,-.044f),.196f,.245f,coat,9);
+            g.Ball(V(0,-.32f,-.036f),.307f,.14f,.202f,trim,8,4);
+            g.Tube(V(0,-.305f,0),V(0,-.155f,0),.161f,.092f,0x956344,7);
+            g.Tube(V(0,-.326f,0),V(0,-.21f,-.019f),.199f,.167f,0xb0582e,8);
+            g.Tri(V(-.125f,-.29f,.166f),V(.142f,-.29f,.157f),V(.034f,-.511f,.216f),0xcb6231);
+            for(int i=-1;i<=1;i+=2)
+            {
+                g.Tube(V(.174f*i,-.237f,-.14f),V(.153f*i,-.28f,.127f),.038f,.046f,Bark,5);
+                g.Tube(V(.153f*i,-.28f,.127f),V(.135f*i,-.688f,.107f),.046f,.029f,Bark,5);
+                g.Box(V(.148f*i,-.408f,.171f),.076f,.052f,.017f,Brass);
+                g.Box(V(.093f*i,-.579f,.152f),.115f,.123f,.056f,trim);
+                g.Box(V(.093f*i,-.538f,.182f),.121f,.046f,.021f,coat);
+                g.Box(V(.093f*i,-.548f,.195f),.018f,.016f,.01f,Brass);
+                g.Box(V(.188f*i,-.748f,.054f),.115f,.149f,.139f,0x66432c);
+                g.Box(V(.188f*i,-.713f,.118f),.116f,.052f,.034f,0xa06a3f);
+            }
+            g.Tube(V(0,-.8f,-.049f),V(0,-.714f,-.049f),.217f,.215f,0x422f24,10);
+            g.Box(V(0,-.752f,.167f),.102f,.064f,.032f,Brass);
+            g.Box(V(0,-.752f,.19f),.064f,.033f,.02f,Ink);
+            return g;
+        }
+        public static Geo HikingBoot()
+        {
+            var g=new Geo();
+            g.Box(V(0,-.04f,.047f),.166f,.053f,.319f,Ink);
+            g.Box(V(0,.023f,.04f),.158f,.101f,.282f,Bark);
+            g.Box(V(0,.006f,.161f),.161f,.074f,.073f,Coal);
+            g.Tube(Vector3.Zero,Up*.18f,.098f,.085f,0x51321e,7);
+            for(int n=0;n<3;n++) g.Box(V(0,.064f+.039f*n,.093f),.117f,.012f,.016f,Honey);
+            return g;
+        }
         public static Geo Pack()
         {
             var g = new Geo();

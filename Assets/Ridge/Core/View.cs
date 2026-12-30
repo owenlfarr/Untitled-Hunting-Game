@@ -15,6 +15,22 @@ namespace Ridge
         bool snowing;
         public float RainVolume => snowing ? 0 : .16f * precipitation * (1-.84f*muffling);
         public Vector4 caveVolume;
+        public Vector3 nearPeak,secondPeak;
+        void ReflectionPeaks()
+        {
+            float first=1500*1500,second=first;
+            nearPeak=secondPeak=V(0,-1000,0);
+            foreach(var crest in land.Summits)
+            {
+                float d=Vector3.DistanceSquared(eye,crest);
+                if(d<first)
+                {
+                    secondPeak=nearPeak; second=first;
+                    nearPeak=crest; first=d;
+                }
+                else if(d<second) { secondPeak=crest; second=d; }
+            }
+        }
         readonly System.Collections.Generic.List<Piece> roofs = new System.Collections.Generic.List<Piece>();
         readonly System.Collections.Generic.List<Spot> sites = new System.Collections.Generic.List<Spot>();
 
@@ -57,7 +73,7 @@ namespace Ridge
                 return y + .074f;
             }
             home.Y = Max(FloorAt(home), h.p.Y + .07f);
-            if (h.climbing || Abs(h.fall) > 1.2f)
+            if (h.climbing || h.Riding || Abs(h.fall) > 1.2f)
             {
                 anchors[id] = home;
                 stepping[id] = false;
@@ -127,11 +143,19 @@ namespace Ridge
         }
         public void Begin(Run run, Wilderness map, Hunter h, float now, bool menu, bool quest, bool zoom)
         {
-            if (land != map || cachedSeason != run.Season)
+            if (land != map || cachedSeason != run.Season || mobile!=quest)
             {
                 foreach (var g in tiles.Values)
                     release?.Invoke(g);
                 tiles.Clear();
+                foreach(var pair in silhouettes.Values)
+                {
+                    release?.Invoke(pair.mirror);
+                    release?.Invoke(pair.shade);
+                }
+                silhouettes.Clear();
+                landmarks.Clear();
+                foreach(var site in map.Sites) if(TallSite(site.kind)) landmarks.Add(site);
                 foreach (var grove in groves.Values)
                     release?.Invoke(grove.geo);
                 groves.Clear();
@@ -149,18 +173,19 @@ namespace Ridge
             dir = menu ? Dir(.035f * Sin(time * .063f), .034f) : Dir(h.yaw, h.pitch);
             light = menu ? .51f : Sat(run.Light + Max(0, run.lightning) * 2.8f);
             WeatherFrame(run,map,menu);
+            ReflectionPeaks();
             clock = run.clock;
             if (zoom) sight = h.held==I.Glass ? 19 : h.held==I.Rifle ? 18 : 37;
             focus = menu ? 0 : Sat(focus + (zoom ? frameDt/.17f : -frameDt/.14f));
             fov = Mix(67,sight,Ease(focus));
             float over = cloud;
             float gold = Sat(1 - Abs(light - .54f) * 2.18f);
-            int top = Blend(Blend(0x04061a, 0x4784ac, light), 0x7b8989, over * (.05f + .95f * light));
-            int horizon = Blend(Blend(Blend(0x111831, 0xf4eac9, light), 0xffb067, gold), 0x9da5a3, over * (.05f + .95f * light));
+            int top = Blend(Blend(0x04061a, 0x4a86b4, light), 0x7b8989, over * (.05f + .95f * light));
+            int horizon = Blend(Blend(Blend(0x111831, 0xe3e7da, light), 0xffb067, gold), 0x9da5a3, over * (.05f + .95f * light));
             sky = RGB(top);
             haze = RGB(horizon);
             star = Safe(V(.397f, .194f + .44f * (menu ? 0 : Abs(Sin(clock * .0087f))), .9f));
-            fog = (quest ? 91 : 157) * (.53f + .47f * light) * (1-Max(.59f*mist,.31f*precipitation));
+            fog = (quest ? 174 : 260) * (.53f + .47f * light) * (1-Max(.59f*mist,.31f*precipitation));
             crimson = !menu && run.BloodMoon ? Ease(Sat(Min(clock-360,run.NightEnd-clock)/18)) : 0;
             if (crimson>0)
             {
@@ -209,6 +234,8 @@ namespace Ridge
         {
             World();
             if (title && xr) Campsite();
+            foreach(var rider in state.players)
+                if(rider.online && rider.Riding && rider.Alive && D(eye,rider.p)<85) Trolley(rider);
             foreach (var m in state.players)
                 if (m.online && m.id != h.id && !m.dead)
                     Body(m);
@@ -219,7 +246,8 @@ namespace Ridge
                 Rain();
             if (!h.Alive)
                 return;
-            if (plan >= 0)
+            if (h.Riding && !h.vr) return;
+            if (plan >= 0 && !h.Riding)
             {
                 var b = state.Preview(h, land, (B)plan, rot, out string error);
                 Put(part(b.kind, false), b.p, b.rot * PI / 2, 1, error == "" ? 6 : 7);
@@ -285,12 +313,12 @@ namespace Ridge
                 return;
             if (!h.vr && zoom)
                 mat = TR(V(0, -.123f, .41f - recoil * .052f), 0, -recoil * .1f) * head;
-            if (h.held==I.Glider && !h.climbing && !pack)
+            if (h.held==I.Glider && !h.climbing && !h.Riding && !pack)
             {
                 Wing(h);
                 if (!h.vr) return;
             }
-            bool free = h.held==I.Glider || h.climbing || h.held == I.None || h.vr && pack;
+            bool free = h.Riding || h.held==I.Glider || h.climbing || h.held == I.None || h.vr && pack;
             if (!free)
             {
                 Draw(tool(h.held), mat);
@@ -438,9 +466,10 @@ namespace Ridge
                 Rod(b,h.Eye-axis*.27f-Up*.39f,.063f,Sleeve(h));
             }
         }
+        readonly Geo[] rangerHeads=new Geo[4], rangerJackets=new Geo[3];
         void Body(Hunter m, bool self = false)
         {
-            if (!self && m.held==I.Glider && !m.climbing) Wing(m);
+            if (!self && m.held==I.Glider && !m.climbing && !m.Riding) Wing(m);
             int jacket = Sleeve(m);
             var origin = m.p + (m.vr ? V(m.eye.X, 0, m.eye.Z) : Vector3.Zero);
             if (self && m.vr)
@@ -451,22 +480,15 @@ namespace Ridge
             var shoulder = At(0, tall - .28f, -.056f);
             if (!self)
             {
-                Blob(At(0, tall - .045f, 0), 0xab7b54, .154f, .189f, .161f);
-                Blob(At(0, tall + .081f, 0), Art.Pine, .171f, .122f, .18f);
-                Blob(At(0, tall + .047f, .173f), Art.Pine, .172f, .024f, .111f);
-                for (int side = -1; side <= 1; side += 2)
-                {
-                    Blob(At(.059f*side, tall-.039f,.143f), Art.Bone,.032f,.018f,.021f);
-                    Blob(At(.059f*side, tall-.038f,.157f), Art.Ink,.016f,.018f,.015f);
-                    Rod(At(.095f*side,tall-.002f,.129f), At(.031f*side,tall-.012f,.157f), .012f, Art.Bark);
-                    Blob(At(.145f*side,tall-.062f,0),0xaa714b,.025f,.04f,.032f);
-                }
-                Blob(At(0,tall-.076f,.164f),0xbf8559,.026f,.041f,.029f);
-                Blob(At(0,tall-.156f,.05f),0x543623,.124f,.083f,.092f);
-                Rod(At(-.04f,tall-.122f,.148f),At(.04f,tall-.122f,.148f),.009f,Art.Ink);
+                if(!m.climbing && !m.Riding && m.fall==0) Shadow(m.p,.4f,.61f);
+                int face=(m.id-1)&3,style=m.bag[I.Coat]>0 ? 2 : m.id&1;
+                var head=rangerHeads[face] ??= Art.RangerHead(face);
+                var coat=rangerJackets[style] ??= Art.RangerJacket(jacket);
+                Draw(head,TR(At(0,tall,0),m.yaw,-Clip(m.pitch,-.63f,.63f)*.65f));
+                Draw(coat,TR(At(0,tall,0),m.yaw,m.Alive ? 0 : 1.38f));
                 Draw(Get("pack", Art.Pack), TR(At(0, tall - .401f, -.242f), m.yaw));
             }
-            Rod(At(0, tall - .79f, -.09f), shoulder, .219f, jacket);
+            else Rod(At(0, tall - .79f, -.09f), shoulder, .219f, jacket);
             if (m.bag[I.Coat] > 0)
             {
                 Rod(At(0,tall-.86f,-.07f),shoulder,.25f,jacket);
@@ -492,7 +514,7 @@ namespace Ridge
                 for(int side=-1;side<=1;side+=2)
                     Rod(At(side*.14f,tall-.25f,-.16f),At(side*.14f,tall-.35f,.24f),.047f,0x333832);
             }
-            bool pc = !m.vr && !self && m.Alive && !m.climbing && m.held != I.Glider;
+            bool pc = !m.vr && !self && m.Alive && !m.climbing && !m.Riding && m.held != I.Glider;
             bool left = m.left ^ (pc && m.held == I.Bow);
             Vector3 support = default;
             var desktop = pc ? PcPose(m, Max(0, animationTime-state.elapsed), out support) : default;
@@ -508,8 +530,14 @@ namespace Ridge
                 var knee = Bend(hip, foot, Dir(m.yaw), .47f, .455f);
                 Rod(hip, knee, .111f, 0x3a4141);
                 Rod(knee, foot, .091f, 0x404541);
-                Draw(Get("boot", () => { var g = new Geo(); g.Box(Vector3.Zero, .146f, .148f, .312f, Art.Ink); return g; }), TR(foot, m.yaw));
+                Draw(Get("boot",Art.HikingBoot), TR(foot,m.yaw));
                 var hand = m.vr ? m.p + ((j == 1) ^ m.left ? m.hand : m.off) : At(j * .25f, tall - .75f, .24f - .19f * swing);
+                if(m.Riding && !m.vr)
+                {
+                    var end=state.Post(m.zipTo);
+                    var axis=end==null ? m.yaw : Angle(end.p-m.p);
+                    hand=m.p+Up*1.82f+Dir(axis)*.35f+Dir(axis+PI/2)*(.305f*j);
+                }
                 if (pc) hand = ((j == 1) ^ left) ? desktop.Translation : support;
                 var top = At(j * .222f, tall - .268f, 0);
                 var elbow = Bend(top, hand, At(.45f * j, -1, -.67f) - origin, .343f, .314f);
@@ -534,8 +562,8 @@ namespace Ridge
                         int bits = primary ? m.fingers : m.support;
                         Draw(Glove(j < 0, ((bits >> 4) & 7) / 4f, bits & 15), TR(Vector3.Zero,0,0,-j*1.38f) * TR(hand,primary ? m.aimYaw : m.yaw, primary ? -m.aimPitch : 0));
                     }
-                    else Blob(hand, Art.Bark, .061f, .068f, .064f);
-                    if (m.held!=I.Glider && ((j == 1) ^ left))
+                    else if(!m.Riding) Blob(hand, Art.Bark, .061f, .068f, .064f);
+                    if (!m.Riding && m.held!=I.Glider && ((j == 1) ^ left))
                     {
                         var pose = pc ? desktop : TR(hand, m.vr ? m.aimYaw : m.yaw, m.vr ? -m.aimPitch : -m.pitch);
                         Draw(tool(m.held), pose);

@@ -91,7 +91,7 @@ namespace Ridge.UnityClient
             if (GetComponent<AudioListener>() == null)
                 gameObject.AddComponent<AudioListener>();
             cam.nearClipPlane = .037f;
-            cam.farClipPlane = 550;
+            cam.farClipPlane = 4000;
             cam.clearFlags = CameraClearFlags.SolidColor;
             cam.allowHDR = false;
             cam.allowMSAA = true;

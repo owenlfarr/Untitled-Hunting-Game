@@ -147,8 +147,15 @@ namespace Ridge
             s.animals.Clear(); s.spawn=9000;
             sim.Tick(.025f);
             Expect(h.Alive && s.spent[mine.lures[0].id]<0,"ore mimic telegraphs before dropping");
-            for(int j=0;j<25;j++) sim.Tick(.025f);
-            Expect(!h.Alive && h.cause=="The False Seam","ceiling strike downs armored hunter");
+            var target=s.ambushes.Single().landing;
+            Expect(Vector3.Dot(target-h.p,Dir(h.yaw))>1.04f && w.Below(target),"mimic locks a point in front, inside the mine");
+            var victim=sim.Join("Scout"); victim.p=target;
+            for(int j=0;j<26;j++) sim.Tick(.025f);
+            Expect(h.Alive && !victim.Alive && victim.cause=="The False Seam","stop short to dodge a lethal landing");
+            var roofVein=mine.veins.First(v=>v.normal==-Up && v.item==I.Diamond);
+            h.p=roofVein.p-Up*3.32f-Dir(0)*.55f;
+            h.p.Y=w.Surface(h.p); h.yaw=0; h.pitch=System.MathF.Atan2(roofVein.p.Y-h.Eye.Y,.55f);
+            Expect(w.VeinTarget(s,h,out var ore) && ore.id==roofVein.id,"ceiling crystal is reachable with a pickaxe");
         }
 
         static void FieldChecks()

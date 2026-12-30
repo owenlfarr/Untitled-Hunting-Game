@@ -7,6 +7,73 @@ namespace Ridge
 {
     public static partial class Art
     {
+        // The middle distance needs a readable crown and trunk, not the
+        // individual root caps, branch joints and leaf clusters of a close tree.
+        public static Geo Canopy(Node kind,int seed,int season)
+        {
+            var g=new Geo();
+            bool pine=kind==Node.Pine,birch=kind==Node.Birch;
+            float h=(pine?13:birch?9:10)*(.83f+.31f*Rand(0,seed,45473));
+            int c=pine ? 0x294c3d : season==2 ? 0x777969 :
+                season==1 ? (birch?0xc48a34:0xa94f23) : birch ? 0x829740 : 0x496740;
+            c=Tint(c,.78f+.41f*Rand(1,seed,45473));
+            g.Tube(-Up*1.4f,Up*(h*.74f),birch?.18f:.3f,.052f,birch?0xb4ad8e:0x4a3628,4,false);
+            if(pine)
+                for(int j=0;j<3;j++)
+                    g.Tube(Up*(h*(.22f+.225f*j)),Up*(h*(.67f+.21f*j)),h*(.198f-.046f*j),.02f,Tint(c,.72f+.19f*j),5,false);
+            else
+            {
+                float radius=birch ? 2.3f : 3.55f;
+                g.Ball(Up*(h*.68f),radius,h*.31f,radius*.9f,c,5,3,.29f);
+                g.Ball(Up*h*.87f+Dir(seed)*.76f,radius*.78f,h*.21f,radius*.66f,Tint(c,1.12f),4,2,.22f);
+            }
+            return g;
+        }
+        public static Geo Outline(Node kind)
+        {
+            var g=new Geo();
+            if(kind==Node.Relay)
+            {
+                for(int i=0;i<3;i++)
+                {
+                    var axis=Dir(i*Turn/3);
+                    for(int n=0;n<6;n++)
+                    {
+                        Vector3 Point(int j) => V(0,j*4.55f,1)+axis*(1.85f-.26f*j);
+                        g.Tube(Point(n)-(n==0 ? Up*3 : Vector3.Zero),Point(n+1),.18f,.14f,n%2==0?Rust:Bone,3,false);
+                    }
+                }
+                g.Tube(V(0,27,1),V(0,31,1),.22f,.11f,Iron,4,false);
+                g.Tube(V(0,18,1),V(-1.3f,18.5f,1),.24f,1.12f,Cloth,6);
+            }
+            else if(kind==Node.Dispatch)
+            {
+                g.Box(V(0,.42f,1),3.3f,2.6f,1.56f,Pine);
+                g.Tube(V(1,0,1),V(1,6,1),.2f,.14f,Iron,4,false);
+                g.Tube(V(1,4,1),V(1,5.5f,0),.13f,1.4f,Cloth,6);
+            }
+            else
+            {
+                bool water=kind==Node.Waterworks;
+                var basePoint=water ? Vector3.UnitZ : Vector3.Zero;
+                for(int j=0;j<4;j++)
+                {
+                    var d=Dir(j*PI/2+PI/4);
+                    g.Tube(basePoint+d*(water?1.6f:2.4f)-Up*2,basePoint+d*(water?1.2f:1.9f)+Up*6.4f,.25f,.13f,Bark,4,false);
+                }
+                if(water)
+                {
+                    g.Tube(basePoint+Up*5,basePoint+Up*8,1.62f,1.62f,0x647d76,7);
+                    g.Tube(basePoint+Up*8,basePoint+Up*9,1.78f,.02f,Rust,7);
+                }
+                else
+                {
+                    g.Box(Up*4.2f,3.4f,.38f,3.4f,Honey);
+                    g.Box(Up*6.39f,3.73f,.36f,3.73f,Rust);
+                }
+            }
+            return g;
+        }
         public static Geo Plant(Node k, int seed, bool lod, int season)
         {
             var g = new Geo();
@@ -19,13 +86,13 @@ namespace Ridge
                 float high = (pine ? 13 : birch ? 9 : 10) * (.83f + R() * .31f);
                 int leaf = pine ? 0x294c3d : season == 2 ? 0x757365 : season == 1 ? (birch ? 0xcb892d : seed % 2 == 0 ? 0xa34225 : 0xba6b2d) : birch ? 0x7a913e : 0x486440;
                 leaf = Tint(leaf, .78f + R() * .41f);
-                g.Tube(V(0,-1.12f,0),V(0,.21f,0),birch?.38f:.57f,birch?.169f:.29f,bark,8);
+                if(!lod) g.Tube(V(0,-1.12f,0),V(0,.21f,0),birch?.38f:.57f,birch?.169f:.29f,bark,8);
                 g.Tube(V(0, -.55f, 0), V(.08f, high, 0), birch ? .155f : .275f, .034f, bark, lod ? 4 : 7, false);
                 if (!lod)
                     for (int j = 0; j < 8; j++)
                     {
                         var dir = Dir(Turn * R());
-                        g.Tube(V(0, .84f * R(), 0), dir * (.52f + R() * .5f) - Up * .32f, .16f, .051f, bark, 5, true);
+                        g.Tube(V(0, .84f * R(), 0), dir * (.52f + R() * .5f) - Up * .32f, .16f, .051f, bark, 4, false);
                         if (birch)
                             g.Tube(Up * (j * .67f + .35f), Up * (j * .67f + .409f), .17f - j * .009f, .16f - j * .009f, Iron, 5, false);
                     }
@@ -36,7 +103,7 @@ namespace Ridge
                     {
                         float u = j / (float)layers, y = high * (.21f + u * .73f), width = high * (.189f - .145f * u);
                         int c = Tint(leaf, .64f + .56f * u);
-                        int a = lod ? 6 : 16;
+                        int a = lod ? 6 : 11;
                         var top = Up * (y + high * (lod ? .32f : .202f));
                         if (j == layers - 1)
                             top = Up * (high * 1.083f);
@@ -86,10 +153,10 @@ namespace Ridge
                         {
                             g.Ball(tip, birch ? 1.66f : 2.58f, 1.78f, birch ? 1.61f : 2.22f, c, lod ? 5 : 8, lod ? 3 : 4, .61f);
                             if (!lod)
-                                for (int i = 0; i < 6; i++)
+                                for (int i = 0; i < 4; i++)
                                 {
-                                    var q = tip + Dir(i * 2.39f) * 1.86f - Up * .61f;
-                                    g.Ball(q, .99f, .95f, .92f, Tint(c, .84f + R() * .26f), 5, 3, .65f);
+                                    var q = tip + Dir(i * 2.39f) * 1.65f - Up * .61f;
+                                    g.Ball(q, 1.19f, 1.04f, 1.18f, Tint(c, .84f + R() * .26f), 5, 2, .43f);
                                 }
                         }
                         else
@@ -161,6 +228,28 @@ namespace Ridge
                 Box(0,.443f,.505f,.53f,.43f,.14f,Ink);
                 Box(0,.45f,.584f,.4f,.27f,.04f,open?0xe77936:0x4d2920);
                 for(int i=-2;i<=2;i++)Box(i*.08f,.42f,.619f,.024f,.33f,.035f,Iron);
+            }
+            else if (b==B.ZipPost)
+            {
+                const float top=Zipline.Height;
+                for(int i=-1;i<=1;i+=2)
+                {
+                    var foot=V(i*.63f,-.25f,0);
+                    g.Tube(foot,V(i*.32f,top+.26f,0),.16f,.115f,Bark,7);
+                    g.Tube(foot,foot+Up*.66f,.255f,.19f,Iron,6);
+                    g.Tube(foot+Up*.54f,V(i*.44f,top*.56f,0),.064f,.044f,Honey,5);
+                    for(int j=0;j<=3;j++)
+                        g.Tube(V(i*.58f,1+j*.13f,0),V(i*.58f,1.08f+j*.13f,0),.163f,.163f,j%2==0 ? 0xf8a138 : Iron,6);
+                    Box(0,top-.12f,.24f*i,1.42f,.19f,.12f,Honey);
+                    g.Tube(V(i*.16f,top,0),V(i*.25f,top,0),.31f,.31f,Brass,8);
+                }
+                for(int n=0;n<4;n++)
+                    g.Tube(V(n%2==0?-.46f:.46f,2.7f+n*1.66f,.1f),V(n%2==0?.46f:-.46f,4.36f+n*1.66f,.1f),.07f,.07f,Honey,5);
+                g.Tube(V(-.72f,top,0),V(.72f,top,0),.12f,.12f,Iron,8);
+                Box(-.62f,1.12f,.23f,.39f,.52f,.26f,Iron);
+                Box(-.62f,1.17f,.37f,.23f,.16f,.04f,0xe78938);
+                Box(0,top+.44f,0,.15f,.78f,.15f,Iron);
+                g.Tri(V(0,top+.85f,0),V(0,top+.4f,0),V(1.15f,top+.54f,0),0xd4552c);
             }
             else if (b == B.Beacon)
             {
