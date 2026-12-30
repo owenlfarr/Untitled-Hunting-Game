@@ -15,7 +15,7 @@ const homepage = 'https://github.com/' + repo
 const version = '4.1.1'
 const mobile = 'nodejs-mobile-react-native-18.20.4.tgz'
 const integrity = 'Lba5nYNwEbw+K9WQnxcyY/9Beagw+NIVbyrCU6burCJZ1p1iKxSXTp5rctgvRxzQb4ARY0r9Uy1k7Dseb1FhVw=='
-const apkName = 'HushRidge-Quest-' + version + '.apk'
+const apkName = 'Untitled-Hunting-Game-Quest-' + version + '.apk'
 const output = join(root, 'Builds', 'Quest')
 const apk = join(output, apkName)
 const libs = ['libunity.so','libil2cpp.so','libopenxr_loader.so','libUnityOpenXR.so',
@@ -159,7 +159,7 @@ function publish(revision, work) {
   const url = homepage+'/releases/download/'+tag+'/'+apkName
   if (spawnSync('gh',['auth','status','--hostname','github.com'],{stdio:'ignore'}).status===0) {
     run('gh',['release','create',tag,apk,'--repo',repo,'--target',revision,'--prerelease',
-      '--title','Hush Ridge '+version+' for Quest','--notes','ARM64 OpenXR sideload build from '+revision+'. Use Windows 4.1.1 for co-op.'])
+      '--title','Untitled Hunting Game '+version+' for Quest','--notes','ARM64 OpenXR sideload build from '+revision+'. Use Windows 4.1.1 for co-op.'])
     return url
   }
   // Standalone tag, not a branch. Keep the binary outside the history pulled by PC players.
@@ -171,7 +171,7 @@ function publish(revision, work) {
   fs.copyFileSync(apk,join(tagDir,apkName))
   fs.writeFileSync(join(tagDir,'SOURCE.txt'),homepage+'/commit/'+revision+'\nSHA-256 '+hash(apk)+'\n')
   git(['add','-f','--',apkName,'SOURCE.txt'],tagDir)
-  git(['-c','user.name=Hush Ridge','-c','user.email=hushridge@users.noreply.github.com',
+  git(['-c','user.name=Untitled Hunting Game','-c','user.email=hushridge@users.noreply.github.com',
     'commit','-qm','Quest sideload build from '+revision],tagDir)
   git(['push',target,'HEAD:refs/tags/'+tag],tagDir)
   return homepage+'/raw/refs/tags/'+tag+'/'+apkName

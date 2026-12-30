@@ -68,7 +68,7 @@ namespace Ridge.Editor
             ctx.AddObjectToAsset("root", root);
             ctx.SetMainObject(root);
         }
-        [MenuItem("Hush Ridge/Inspect models in a new scene")]
+        [MenuItem("Untitled Hunting Game/Inspect models in a new scene")]
         public static void Gallery()
         {
             if (!UnityEditor.SceneManagement.EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())

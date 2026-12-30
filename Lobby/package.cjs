@@ -21,8 +21,8 @@ if (process.argv[2] === '--check') {
   return
 }
 const dest = path.resolve(process.argv[2])
-const player = process.argv[3] || 'HushRidge.exe'
-if (!['HushRidge.exe', 'HushRidgeVR.exe'].includes(player) ||
+const player = process.argv[3] || 'UntitledHuntingGame.exe'
+if (!['UntitledHuntingGame.exe', 'UntitledHuntingGameVR.exe'].includes(player) ||
     !fs.existsSync(path.join(dest, player))) throw Error('Publish the Windows game first')
 const output = path.join(dest, 'Lobby')
 const modules = path.join(__dirname, 'node_modules')

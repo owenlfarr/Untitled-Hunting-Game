@@ -12,7 +12,7 @@ GameObject:
   - component: {fileID: 103}
   - component: {fileID: 102}
   m_Layer: 0
-  m_Name: Hush Ridge - Expedition
+  m_Name: Untitled Hunting Game - Expedition
   m_TagString: MainCamera
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0

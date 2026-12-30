@@ -17,7 +17,7 @@ namespace Ridge
             {
                 using var f = File.CreateText(Path.Combine(directory, name + ".obj"));
                 using var m = File.CreateText(Path.Combine(directory, name + ".mtl"));
-                f.WriteLine("# Hush Ridge / metres / Y up");
+                f.WriteLine("# Untitled Hunting Game / metres / Y up");
                 f.WriteLine("mtllib " + name + ".mtl");
                 var colors = new HashSet<int>();
                 int vertex = 1;

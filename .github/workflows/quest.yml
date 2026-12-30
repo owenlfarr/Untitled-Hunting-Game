@@ -55,13 +55,13 @@ jobs:
         if: steps.activation.outputs.ready == 'true'
         run: |
           node Tools/Quest.cjs --verify
-          cp Builds/Quest/HushRidge.apk HushRidge-Quest-4.1.1.apk
+          cp Builds/Quest/HushRidge.apk Untitled-Hunting-Game-Quest-4.1.1.apk
           echo apk=yes >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: steps.verify.outputs.apk == 'yes'
         with:
-          name: HushRidge-Quest
-          path: HushRidge-Quest-4.1.1.apk
+          name: Untitled-Hunting-Game-Quest
+          path: Untitled-Hunting-Game-Quest-4.1.1.apk
           if-no-files-found: error
           compression-level: 0
   publish:
@@ -73,13 +73,13 @@ jobs:
     steps:
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
-          name: HushRidge-Quest
+          name: Untitled-Hunting-Game-Quest
       - name: Publish verified sideload APK
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           tag="quest-4.1.1-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
-          gh release create "$tag" HushRidge-Quest-4.1.1.apk --prerelease \
+          gh release create "$tag" Untitled-Hunting-Game-Quest-4.1.1.apk --prerelease \
             --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
-            --title "Hush Ridge 4.1.1 for Quest" --notes "ARM64 OpenXR sideload build. Use Windows 4.1.1 for co-op."
-          echo "[Download Quest APK](https://github.com/$GITHUB_REPOSITORY/releases/download/$tag/HushRidge-Quest-4.1.1.apk)" >> "$GITHUB_STEP_SUMMARY"
+            --title "Untitled Hunting Game 4.1.1 for Quest" --notes "ARM64 OpenXR sideload build. Use Windows 4.1.1 for co-op."
+          echo "[Download Quest APK](https://github.com/$GITHUB_REPOSITORY/releases/download/$tag/Untitled-Hunting-Game-Quest-4.1.1.apk)" >> "$GITHUB_STEP_SUMMARY"

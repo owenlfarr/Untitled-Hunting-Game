@@ -34,13 +34,13 @@ namespace Ridge.Editor
                 }
             };
         }
-        [MenuItem("Hush Ridge/Open expedition")]
+        [MenuItem("Untitled Hunting Game/Open expedition")]
         public static void Open()
         {
             if (EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())
                 EditorSceneManager.OpenScene(Scene);
         }
-        [MenuItem("Hush Ridge/Configure OpenXR for Quest and PCVR")]
+        [MenuItem("Untitled Hunting Game/Configure OpenXR for Quest and PCVR")]
         public static void ConfigureVR()
         {
             if (!EditorBuildSettings.TryGetConfigObject(XRGeneralSettings.k_SettingsKey, out XRGeneralSettingsPerBuildTarget general) || general == null)
@@ -100,7 +100,7 @@ namespace Ridge.Editor
             AssetDatabase.SaveAssets();
             Debug.Log("OpenXR configured. Check XR Plug-in Management > Project Validation before deploying.");
         }
-        [MenuItem("Hush Ridge/Build/Windows desktop")]
+        [MenuItem("Untitled Hunting Game/Build/Windows desktop")]
         public static void PC()
         {
             var config = XRGeneralSettingsPerBuildTarget.XRGeneralSettingsForBuildTarget(BuildTargetGroup.Standalone);
@@ -110,15 +110,15 @@ namespace Ridge.Editor
                 EditorUtility.SetDirty(config);
                 AssetDatabase.SaveAssets();
             }
-            Build(BuildTarget.StandaloneWindows64, "Builds/PC/HushRidge.exe");
+            Build(BuildTarget.StandaloneWindows64, "Builds/PC/UntitledHuntingGame.exe");
         }
-        [MenuItem("Hush Ridge/Build/Windows OpenXR")]
+        [MenuItem("Untitled Hunting Game/Build/Windows OpenXR")]
         public static void VR()
         {
             ConfigureVR();
-            Build(BuildTarget.StandaloneWindows64, "Builds/VR/HushRidgeVR.exe");
+            Build(BuildTarget.StandaloneWindows64, "Builds/VR/UntitledHuntingGameVR.exe");
         }
-        [MenuItem("Hush Ridge/Build/Quest APK")]
+        [MenuItem("Untitled Hunting Game/Build/Quest APK")]
         public static void Quest()
         {
             ConfigureVR();

@@ -16,8 +16,7 @@ namespace Ridge
             // Transparent space around the planks keeps both sides of the trail visible.
             Quad(248,84,84,68,0,756,259,209,Amber);
             Text("NORTH FORK   /   APPALACHIA",359,97,36,Paper);
-            Quad(245,186,320,96,0,320,600,181,Paper);
-            Quad(584,186,320,96,0,503,600,181,0xff8347);
+            Quad(365,159,540,135,0,320,600,150,0xffffff);
             Rect(246,303,778,3,0xe0a15f);
             bool saved = session.CanResume;
             if (Button(saved ? "CONTINUE" : "SOLO EXPEDITION",244,330,378,72,true,36))

@@ -1,9 +1,9 @@
-HUSH RIDGE   /   4.1.1   /   WINDOWS X64
+UNTITLED HUNTING GAME   /   4.1.1   /   WINDOWS X64
 Windows x64   •   Public and private co-op for up to four players
 
 START
 
-Extract the entire ZIP and open HushRidge.exe inside the extracted folder.
+Extract the entire ZIP and open UntitledHuntingGame.exe inside the extracted folder.
 Keep the WAV files, Print.png and shaders next to the executable.
 This Windows client includes its own .NET runtime. No Unity install is needed.
 F11 toggles borderless fullscreen. Esc goes back. Options includes a shorter view distance.
@@ -104,7 +104,7 @@ when all seats have been claimed. Refresh updates the list on demand.
 Multiplayer uses Photon Realtime for Internet play and automatic local
 discovery on a shared network. Direct LAN peers see each other's addresses.
 Use 4.1.1 build 12 on every PC and headset. Do not mix old Lobby files.
-Keep the Lobby folder next to HushRidge.exe.
+Keep the Lobby folder next to UntitledHuntingGame.exe.
 
 BLOOD MOON AND FLIGHT
 

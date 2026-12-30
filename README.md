@@ -1,4 +1,4 @@
-# Hush Ridge 4.1.1 for Quest and Windows
+# Untitled Hunting Game 4.1.1 for Quest and Windows
 
 Use version 4.1.1 on every device in a party. The Windows x64 game runs as a standalone .NET desktop client. The Android build uses Unity OpenXR. Both share the world, game rules and lobby protocol. Back up existing saves before upgrading. Version 4.1 upgrades old inventories in place. Hammers and machetes become scrap. On Windows back up `%LOCALAPPDATA%\NorthFork\HushRidge` first.
 
@@ -6,10 +6,10 @@ This folder is the Unity project. You can recognize the root by the three folder
 
 ## Open the game
 
-1. Extract the entire archive. In Unity Hub, use Add from disk and choose the HushRidge folder.
+1. Extract the entire archive. In Unity Hub, use Add from disk and choose the Untitled-Hunting-Game folder.
 2. The project targets Unity 6.0, editor 6000.0.40f1, and the built-in render pipeline. Let Package Manager finish downloading the packages in Packages/manifest.json. Keep both input backends enabled for desktop testing.
-3. Open Assets/Scenes/HushRidge.unity. Use Hush Ridge > Check project for import checks. Press Play and click New solo run.
-4. Use Hush Ridge > Inspect models in a new scene for a separate model gallery. Return with Hush Ridge > Open expedition. The gallery is a disposable scene.
+3. Open Assets/Scenes/HushRidge.unity. Use Untitled Hunting Game > Check project for import checks. Press Play and click New solo run.
+4. Use Untitled Hunting Game > Inspect models in a new scene for a separate model gallery. Return with Untitled Hunting Game > Open expedition. The gallery is a disposable scene.
 
 Quest 4.1.1 targets Android build 14 and runs the multiplayer worker in a private Android service. The project targets 6000.0.40f1. The APK uses an Android debug signature for sideloading. Check TESTING.md for hardware checks before distribution.
 
@@ -85,11 +85,11 @@ Monsters gain health with the night count and party size. A floor overhead shiel
 
 Open **Multiplayer** and choose a call sign. Choose **Private** or **Public**, then **Host new** or **Resume as host**. Private is the default. Each private start generates a new 12-character invite on the HUD and pause screen. Friends can type or paste it. Public rooms appear with the host, day, player count and connection time. Join directly from the list. Keep the same local profile to reclaim a reserved seat. The host must stay connected.
 
-Install the matching Photon builds on every device. On Windows, extract the whole ZIP and keep the Lobby folder beside HushRidge.exe. On Quest, install the updated APK, then select the call sign or invite field to open the controller keyboard.
+Install the matching Photon builds on every device. On Windows, extract the whole ZIP and keep the Lobby folder beside UntitledHuntingGame.exe. On Quest, install the updated APK, then select the call sign or invite field to open the controller keyboard.
 
 Windows and Quest share the Photon Realtime 4.4 SDK in a bundled Node.js worker. Both use the same Photon app and the `us` region so friends can find each other across platforms. The app supports 20 concurrent users across all rooms. Each expedition still has up to four players. LAN discovery runs automatically and works without internet access. Direct peers can see each other’s network addresses. Display names are unverified.
 
-Solo and hosted scores stay local. For a dedicated public host run `HushRidge.exe --server PUBLIC`. For a private invite run `HushRidge.exe --server`.
+Solo and hosted scores stay local. For a dedicated public host run `UntitledHuntingGame.exe --server PUBLIC`. For a private invite run `UntitledHuntingGame.exe --server`.
 
 For a source build, install .NET 8 and Node.js 24, then run `npm ci --prefix Lobby --ignore-scripts` to install the locked SDK and worker dependencies. Leave `HUSH_TRANSPORT` unset for automatic Photon and LAN discovery. For testing, `HUSH_TRANSPORT=relay` forces Photon, `HUSH_TRANSPORT=lan` isolates the local network and `HUSH_TRANSPORT=dht` runs the direct HyperDHT diagnostic only.
 
@@ -97,7 +97,7 @@ Options contains separate switches for push-to-talk, incoming voice mute and mim
 
 ## OpenXR and builds
 
-Use the Unity Hub Android Build Support module with SDK, NDK, and OpenJDK for Quest. Install Windows build support for Windows players. Switch the active Unity build profile to the intended platform before building. Use Hush Ridge > Configure OpenXR for Quest and PCVR, then review XR Plug-in Management > Project Validation for that platform. This configures OpenXR, the Touch controller profile, Meta Quest support, Vulkan, Android ARM64 and IL2CPP. Build using the Hush Ridge > Build menu. Windows desktop disables automatic XR startup for that build. Reconfigure VR to enable XR again.
+Use the Unity Hub Android Build Support module with SDK, NDK, and OpenJDK for Quest. Install Windows build support for Windows players. Switch the active Unity build profile to the intended platform before building. Use Untitled Hunting Game > Configure OpenXR for Quest and PCVR, then review XR Plug-in Management > Project Validation for that platform. This configures OpenXR, the Touch controller profile, Meta Quest support, Vulkan, Android ARM64 and IL2CPP. Build using the Untitled Hunting Game > Build menu. Windows desktop disables automatic XR startup for that build. Reconfigure VR to enable XR again.
 
 ### Building the Quest APK on Windows
 
@@ -105,7 +105,7 @@ Install the Android Build Support, SDK & NDK Tools and OpenJDK modules for Unity
 
 From a clean project folder in Windows PowerShell, run `./Quest.bat` for a local APK or `./Quest.bat --publish` to build and share the latest main. The script builds a temporary copy of the committed project. It stages the ARM64 multiplayer libraries, then verifies the package name, version, signature and required native libraries.
 
-The sideload package is `Builds/Quest/HushRidge-Quest-4.1.1.apk`. The build log is `Builds/Quest/Unity.log`. Publishing creates a public prerelease with an authenticated GitHub CLI. With Git alone, builds below 100 MiB go into a separate download tag outside main. The script prints the partner URL and saves it to `Builds/Quest/Partner-link.txt`. Keep using the same signing machine for upgrades. Store distribution needs a release key.
+The sideload package is `Builds/Quest/Untitled-Hunting-Game-Quest-4.1.1.apk`. The build log is `Builds/Quest/Unity.log`. Publishing creates a public prerelease with an authenticated GitHub CLI. With Git alone, builds below 100 MiB go into a separate download tag outside main. The script prints the partner URL and saves it to `Builds/Quest/Partner-link.txt`. Keep using the same signing machine for upgrades. Store distribution needs a release key.
 
 ### Touch controller gestures
 

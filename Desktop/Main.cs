@@ -75,7 +75,7 @@ namespace Ridge
                 throw new ArgumentException("Use PUBLIC, a 12-character invite, or omit to generate a fresh private code.");
             s.Start("Server", true, s.CanResume, 0, code == Lobby.Public || code == null ? code : Lobby.Normalize(code), true);
             lobby.Host(s);
-            Console.WriteLine("Hush Ridge | " + Lobby.Format(s.code));
+            Console.WriteLine("Untitled Hunting Game | " + Lobby.Format(s.code));
             bool stop = false;
             Console.CancelKeyPress += (o, e) => { e.Cancel = true; stop = true; };
             Stopwatch clock = Stopwatch.StartNew();
@@ -135,7 +135,7 @@ namespace Ridge
             using var game = new Game(root);
             SetTraceLogLevel(TraceLogLevel.Warning);
             SetConfigFlags(ConfigFlags.ResizableWindow | ConfigFlags.AlwaysRunWindow | ConfigFlags.Msaa4xHint | (review ? ConfigFlags.HiddenWindow : 0));
-            InitWindow(store ? 1920 : 1280, store ? 1080 : 720, "Hush Ridge");
+            InitWindow(store ? 1920 : 1280, store ? 1080 : 720, "Untitled Hunting Game");
             SetWindowMinSize(854, 480);
             SetExitKey(Key.Null);
             SetTargetFPS(75);

@@ -7,7 +7,7 @@ namespace Ridge.Editor
 {
     public static class RidgeValidation
     {
-        [MenuItem("Hush Ridge/Check project")]
+        [MenuItem("Untitled Hunting Game/Check project")]
         public static void Validate()
         {
             void Check(bool ok, string item)
@@ -43,7 +43,7 @@ namespace Ridge.Editor
             sim.Tick(.025f);
             var copy = Codec.Decode<Run>(Codec.Encode(sim.s));
             Check(copy.players.Count == 2 && copy.day == 2, "Save and dawn check failed");
-            Debug.Log("Hush Ridge project checks passed.");
+            Debug.Log("Untitled Hunting Game project checks passed.");
         }
     }
 }

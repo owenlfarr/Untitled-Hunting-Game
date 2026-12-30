@@ -30,10 +30,10 @@ jobs:
           dotnet publish Desktop/HushRidge.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -p:DebugType=None -o dist
           node Lobby/package.cjs dist
           cp -r Licenses Desktop/Start-here.txt dist/
-          for f in HushRidge.exe Print.png Film.fs Woods.fs Woods.vs grove.wav hollow.wav; do test -s "dist/$f"; done
+          for f in UntitledHuntingGame.exe Print.png Film.fs Woods.fs Woods.vs grove.wav hollow.wav; do test -s "dist/$f"; done
       - uses: actions/upload-artifact@v4
         with:
-          name: HushRidge-Windows-x64
+          name: Untitled-Hunting-Game-Windows-x64
           path: dist/
           if-no-files-found: error
           retention-days: 30

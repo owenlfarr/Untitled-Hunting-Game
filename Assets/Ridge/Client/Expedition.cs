@@ -78,7 +78,14 @@ namespace Ridge.UnityClient
         void Awake()
         {
             Application.runInBackground = true;
-            game = new Game(Path.Combine(Application.persistentDataPath, "HushRidge"));
+            string data = Application.persistentDataPath;
+#if UNITY_STANDALONE_WIN || UNITY_EDITOR_WIN
+            // Unity derives the desktop data directory from the display name.
+            var legacy = Path.Combine(Path.GetDirectoryName(data), "Hush Ridge");
+            if (Directory.Exists(Path.Combine(legacy, "HushRidge")))
+                data = legacy;
+#endif
+            game = new Game(Path.Combine(data, "HushRidge"));
             if (!TryGetComponent<Camera>(out cam))
                 cam = gameObject.AddComponent<Camera>();
             if (GetComponent<AudioListener>() == null)

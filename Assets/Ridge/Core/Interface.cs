@@ -141,8 +141,8 @@ namespace Ridge
             Quad(0, 0, 874, 720, 1, 710, 957, 8, 0x060f0d, 248);
             Quad(72, 49, 46, 39, 0, 756, 259, 209, Amber);
             Text("APPALACHIAN  /  SURVIVAL HORROR", 129, 59, 19, Paper);
-            Quad(67, 110, 355, 106, 0, 320, 600, 181, Paper);
-            Quad(67, 216, 355, 106, 0, 503, 600, 181, 0xef7943);
+            Quad(65, 141, 535, 134, 0, 320, 600, 150, 0xffffff);
+            Rect(67, 295, 528, 2, Amber, 172);
             string[] list = session.CanResume ? new[] { "Continue", "New solo run", "Multiplayer", "Records", "Options", "Field guide" } : new[] { "New solo run", "Multiplayer", "Records", "Options", "Field guide" };
             float y = 350;
             for (int i = 0; i < list.Length; i++, y += 42)

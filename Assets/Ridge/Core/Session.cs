@@ -492,7 +492,7 @@ namespace Ridge
                 {
                     if (req.protocol != 8)
                     {
-                        link.Write(Pack(new Frame { fail = "Update all players to Hush Ridge protocol 8" }));
+                        link.Write(Pack(new Frame { fail = "Update all players to Untitled Hunting Game protocol 8" }));
                         members[link] = -1;
                         continue;
                     }
