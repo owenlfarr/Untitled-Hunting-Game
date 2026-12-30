@@ -466,7 +466,7 @@ namespace Ridge
                             break;
                         if (item == I.Rifle)
                         {
-                            int rounds = Math.Min(5 - h.rounds, b[I.Round]);
+                            int rounds = Belt.Transfer(h);
                             b[I.Round] -= rounds;
                             h.rounds += rounds;
                         }

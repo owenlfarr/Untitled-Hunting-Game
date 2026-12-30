@@ -15,6 +15,8 @@ namespace Ridge
         internal static Vector3 Socket(I gun) => gun==I.Shotgun ? V(0,-.049f,.18f) : V(0,-.086f,.13f);
         internal static int Count(Hunter h) => h.bag[h.held==I.Shotgun?I.Shell:I.Round];
         internal static bool Full(Hunter h) => h.held==I.Shotgun?h.shells>=2:h.rounds>=5;
+        internal static int Transfer(Hunter h) =>
+            Math.Min(Count(h), h.held==I.Shotgun ? (Full(h)?0:1) : Math.Max(0,5-h.rounds));
         internal void Reset(){carrying=I.None;waitForRelease=false;}
         internal bool Move(Hunter h, Keys k, Vector3 socket, bool left, bool seated, bool valid, bool held, bool down)
         {
@@ -66,7 +68,7 @@ namespace Ridge
                 return g;
             });
             Draw(bag,pouch);
-            int reserves=Belt.Count(h)-(carryingAmmo?(shells?1:5):0);
+            int reserves=Belt.Count(h)-(carryingAmmo?Belt.Transfer(h):0);
             int count=Math.Min(shells?4:2,shells?reserves:(reserves+4)/5);
             for(int i=0;i<count;i++)Draw(ammo,TR(V((i-(count-1)*.5f)*(shells?.041f:.071f),.035f,0))*pouch);
             if(!shells && h.rounds>0)Draw(ammo,TR(V(0,-.057f,.13f))*gun);

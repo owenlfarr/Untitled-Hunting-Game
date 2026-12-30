@@ -14,6 +14,8 @@ namespace Ridge
             h.rounds = 2;
             h.bag[I.Round] = 4;
             h.bag[I.Shell] = 2;
+            Expect(Belt.Transfer(h)==3 && Belt.Count(h)-Belt.Transfer(h)==1,
+                "partial magazine preview leaves spare ammo on the belt");
             var belt = new Belt();
             var socket = V(.15f,1.3f,.49f);
             Keys Grip(bool held, bool down, Vector3 p, bool tracked = true)
