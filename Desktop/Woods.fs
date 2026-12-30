@@ -3,18 +3,9 @@ in vec3 wp,localPos;
 in vec3 norm;
 in vec3 col;
 out vec4 finalColor;
-uniform vec3 uEye,uMist,uSky,uSun,uBeam,uOrigin,uLantern,uBeacon,uPeak,uPeakB;
+uniform vec3 uEye,uMist,uSky,uSun,uBeam,uOrigin,uLantern,uBeacon;
 uniform vec4 uParams,uFire,uCave,uLunar;
 uniform int uMode;
-// Two mountain silhouettes are derived from the nearby summit positions.
-// Sky, glints and the sun share the main view's lighting, without another pass.
-float crest(vec3 peak,vec3 w,vec3 ray) {
-    vec3 offset=peak-w;
-    float depth=dot(offset.xz,ray.xz);
-    float lateral=abs(offset.x*ray.z-offset.z*ray.x);
-    float height=offset.y-depth*ray.y-1.66*lateral;
-    return step(1.,depth)*(1.-smoothstep(520.,1320.,depth))*smoothstep(-8.,9.,height);
-}
 float airFog(float d,float reach) {
     float ratio=d/max(1.,reach);
     float air=(1.-exp(-ratio*(.24+.43*min(1.,ratio))))*mix(.987,.79,smoothstep(95.,225.,reach));
@@ -42,7 +33,6 @@ vec3 shade(vec3 w,vec3 N,vec3 base){
     float sunset=clamp(1.0-abs(f-.52)*2.24,0.0,1.0);
     vec3 horizon=uMist;
     float disc=distance(v,uSun);
-    if(uMode==20) return vec3(.045,.115,.137)*(.26+.74*f);
     if(uMode==1){
         vec3 bg=mix(horizon,uSky,smoothstep(.015,.84,v.y));
         float night=1.-smoothstep(.02,.53,f);
@@ -81,14 +71,18 @@ vec3 shade(vec3 w,vec3 N,vec3 base){
     if(uMode==7)return vec3(1.,.21,.13);
     N=normalize(N+vec3(.00001));
     if(dot(N,v)>0.)N=-N;
-    // Keep grain attached to the mesh. Fade frequencies smaller than a pixel.
-    vec3 qMat=uMode==2 ? w : localPos;
-    float footprint=length(fwidth(qMat));
-    float fine=1.-smoothstep(.012,.05,footprint);
-    float broad=1.-smoothstep(.05,.19,footprint);
-    float grainA=fine>0. ? grainNoise(qMat*13.) : 0.;
-    float grainB=broad>0. ? grainNoise(qMat*3.25) : 0.;
-    float tex=1.+.165*fine*grainA+.114*broad*grainB;
+    // Keep the fine dither fixed to each facet. Broad grain fades with distance.
+    float footprint=length(fwidth(localPos));
+    float tex=1.;
+    if(uMode==2){
+        float ripple=sin(w.z*8.2+w.x*.62+t*1.48)+.63*sin(w.x*4.7-w.z*2.4-t*.84);
+        tex=.91+.025*floor(ripple*2.)*(1.-smoothstep(.06,.26,footprint));
+    } else if(footprint<.19){
+        float fine=1.-smoothstep(.012,.05,footprint);
+        float broad=1.-smoothstep(.05,.19,footprint);
+        tex+=.114*broad*grainNoise(localPos*3.25);
+        if(fine>0.) tex+=.10*fine*(noiseCell(floor(localPos*13.))-.5);
+    }
     vec3 key=uSun;
     float diffuse=max(0.,dot(N,key));
     float shadeTree=smoothstep(-.74,.64,sin(w.x*1.12+w.z*.34)+sin(w.z*.87-w.x*.71)+.42*sin(w.z*4.2+w.x*7.1));
@@ -114,26 +108,12 @@ vec3 shade(vec3 w,vec3 N,vec3 base){
         float spot=smoothstep(.867,.959,dot(normalize(w-uOrigin),uBeam));
     light+=vec3(1.58,1.42,1.09)*spot*heavy/(1.+d*d*.007);
     float fogAmount=airFog(d,reach);
-        vec3 c=base*tex*light;
-        if(uMode==2){
-            float chop=sin(w.z*8.2+w.x*.62+t*1.48)+.63*sin(w.x*4.7-w.z*2.4-t*.84);
-            float wave=floor(chop*4.)*.25*(.25+.75*broad);
-            vec3 ray=reflect(v,normalize(vec3(wave*.037,1.,wave*.068+grainB*.045)));
-            vec3 skyColor=mix(horizon,uSky,smoothstep(.01,.74,ray.y));
-            float ridge=max(crest(uPeak,w,ray),crest(uPeakB,w,ray));
-            skyColor=mix(skyColor,mix(uSky,vec3(.04,.08,.105),.58),ridge*.76);
-            float sunDot=max(0.,dot(ray,uSun));
-            float shine=(.15*smoothstep(.93,.998,sunDot)+1.1*smoothstep(.996,.9995,sunDot))*(1.-ridge);
-            float slope=1.-clamp(abs(v.y),0.,1.);
-            float mirror=.17+.68*slope*slope*slope;
-            c=mix(c*vec3(.54,.79,.87),skyColor,mirror*(1.-shelter));
-            c+=mix(vec3(.6,.78,1.),vec3(1.,.85,.54),f)*shine*(1.-shelter);
-        }
-        if(uMode==8)c+=vec3(.52,.07,.05);
+    vec3 c=base*tex*light;
+    if(uMode==8)c+=vec3(.52,.07,.05);
     c=mix(c,horizon,fogAmount);
     return max(c,vec3(0.,0.,0.));
 }
 void main(){
-    float alpha=uMode==20 ? (.22+.064*sin(wp.z*14.+uParams.y*1.7)) : uMode>=10?(19.5-uMode)*.1:uMode==9?.115:uMode==4?.29:(uMode==6||uMode==7?.43:1.);
+    float alpha=uMode>=10?(19.5-uMode)*.1:uMode==9?.115:uMode==4?.29:(uMode==6||uMode==7?.43:1.);
     finalColor=vec4(shade(wp,norm,col),alpha);
 }

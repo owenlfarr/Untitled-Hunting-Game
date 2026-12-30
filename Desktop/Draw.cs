@@ -8,7 +8,27 @@ namespace Ridge
 {
     public unsafe class DesktopDraw
     {
-        readonly Dictionary<Geo, Mesh> meshes = new Dictionary<Geo, Mesh>();
+        // Geometry is immutable between uploads. Cache its bounds for every instance.
+        sealed class CachedMesh
+        {
+            public readonly Vector3 center, half;
+            public Mesh mesh;
+            public bool uploaded;
+            public CachedMesh(Geo g)
+            {
+                Vector3 lo = g.pos[0], hi = lo;
+                foreach (var p in g.pos)
+                {
+                    lo = Vector3.Min(lo,p);
+                    hi = Vector3.Max(hi,p);
+                }
+                center = (lo+hi)*.5f;
+                half = (hi-lo)*.5f;
+            }
+        }
+        readonly Dictionary<Geo, CachedMesh> meshes = new Dictionary<Geo, CachedMesh>();
+        readonly Vector3[] planes = new Vector3[4];
+        readonly Dictionary<string,int> uniforms = new Dictionary<string,int>();
         Shader shader, film; int filmId;
         RenderTexture2D target;
         View current;
@@ -30,8 +50,8 @@ namespace Ridge
         }
         void Free(Geo g)
         {
-            if (meshes.Remove(g, out var m))
-                UnloadMesh(m);
+            if (meshes.Remove(g, out var m) && m.uploaded)
+                UnloadMesh(m.mesh);
         }
         Mesh Make(Geo g)
         {
@@ -55,14 +75,42 @@ namespace Ridge
             UploadMesh(ref a, false);
             return a;
         }
-        void Set(string k, Vector3 x) => SetShaderValue(shader, GetShaderLocation(shader, k), x, ShaderUniformDataType.Vec3);
-        void Set4(string k, Vector4 x) => SetShaderValue(shader, GetShaderLocation(shader, k), x, ShaderUniformDataType.Vec4);
+        int Uniform(string name)
+        {
+            if (!uniforms.TryGetValue(name,out int id))
+                uniforms[name] = id = GetShaderLocation(shader,name);
+            return id;
+        }
+        void Set(string k, Vector3 x) => SetShaderValue(shader, Uniform(k), x, ShaderUniformDataType.Vec3);
+        void Set4(string k, Vector4 x) => SetShaderValue(shader, Uniform(k), x, ShaderUniformDataType.Vec4);
         Vector3 Flip(Vector3 v) => new Vector3(v.X, v.Y, -v.Z);
+        void CameraPlanes(View v, float aspect)
+        {
+            var forward = Safe(v.dir);
+            var right = Safe(Vector3.Cross(Up,forward));
+            var up = Vector3.Cross(forward,right);
+            float slope = MathF.Tan(v.fov*MathF.PI/360f);
+            planes[0] = forward*(slope*aspect)+right;
+            planes[1] = forward*(slope*aspect)-right;
+            planes[2] = forward*slope+up;
+            planes[3] = forward*slope-up;
+        }
+        bool InView(CachedMesh m, Matrix4x4 transform)
+        {
+            var delta = Vector3.Transform(m.center,transform)-current.eye;
+            var half = Vector3.Abs(new Vector3(transform.M11,transform.M12,transform.M13))*m.half.X
+                     + Vector3.Abs(new Vector3(transform.M21,transform.M22,transform.M23))*m.half.Y
+                     + Vector3.Abs(new Vector3(transform.M31,transform.M32,transform.M33))*m.half.Z;
+            foreach (var plane in planes)
+                if (Vector3.Dot(plane,delta)+Vector3.Dot(Vector3.Abs(plane),half)<-.05f) return false;
+            return true;
+        }
         public void Begin(View v)
         {
+            current = v;
+            int width = Math.Max(4, GetScreenWidth()), height = Math.Max(4, GetScreenHeight());
             if (!v.mobile)
             {
-                int width = Math.Max(4, GetScreenWidth()), height = Math.Max(4, GetScreenHeight());
                 // Bound the post-processing pass on high-DPI displays. HUD stays native.
                 float scale = Math.Min(1f,MathF.Sqrt(2073600f / ((float)width*height)));
                 width=(int)MathF.Round(width*scale);
@@ -78,9 +126,8 @@ namespace Ridge
                 BeginTextureMode(target);
                 ClearBackground(Color.Black);
             }
+            CameraPlanes(v,(float)width/height);
             Set("uEye", Flip(v.eye));
-            Set("uPeak", Flip(v.nearPeak));
-            Set("uPeakB", Flip(v.secondPeak));
             Set4("uLunar", new Vector4(v.crimson,0,0,0));
             Set("uSky", v.sky);
             Set("uMist", v.haze);
@@ -112,17 +159,21 @@ namespace Ridge
         }
         void Render(Geo g, Matrix4x4 world, int fx)
         {
+            if (g.Count == 0) return;
             if (!meshes.TryGetValue(g, out var m))
+                meshes[g] = m = new CachedMesh(g);
+            if (!InView(m,world)) return;
+            if (!m.uploaded)
             {
-                m = Make(g);
-                meshes[g] = m;
+                m.mesh = Make(g);
+                m.uploaded = true;
             }
             if (mode != fx)
             {
                 SetShaderValue(shader, loc, fx, ShaderUniformDataType.Int);
                 mode = fx;
             }
-            DrawMesh(m, mat, Matrix4x4.Transpose(world * Matrix4x4.CreateScale(1, 1, -1)));
+            DrawMesh(m.mesh, mat, Matrix4x4.Transpose(world * Matrix4x4.CreateScale(1, 1, -1)));
         }
     }
 }

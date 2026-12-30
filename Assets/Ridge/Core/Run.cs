@@ -12,6 +12,7 @@ namespace Ridge
         internal Controls Copy() => (Controls)MemberwiseClone();
         public float yaw, pitch, side, forward, aimY, aimP, draw;
         public bool sprint, crouch, vr, left, aiming, menu, flyUp, flyDown;
+        internal bool toggleFlight;
         public int seq; public float climb; public int fingers, support;
         public Vector3 hand, off, eye, bladeFrom, bladeTo;
         public Act action;
@@ -29,7 +30,8 @@ namespace Ridge
         public bool online = true, light, dead, vr, left, moving, aiming, menu, climbing, sheltered;
         public Vector3 ladder, landing;
         public float glideSpeed, glideYaw, bank, bowDraw;
-        public bool flying;
+        public bool flying, freeFlight;
+        internal bool invulnerable, landingFromFlight;
         public int zipFrom, zipTo;
         public float zipTime;
         public Vector3 zipStart;
@@ -52,7 +54,7 @@ namespace Ridge
         }
         public void Hurt(float x, string reason = "", bool directional = true)
         {
-            if (!Alive)
+            if (invulnerable || !Alive)
                 return;
             hp = Max(0, hp - x * (x < 5 ? 1 : bag[I.ScaleArmor] > 0 ? .56f : bag[I.Vest] > 0 ? .72f : 1));
             cause = reason;
@@ -198,7 +200,12 @@ namespace Ridge
             }
             sounds.Add(new Cue { id = serial++, sound = s, p = p, at = elapsed, listener = listener });
         }
-        public Hunter Find(int id) => players.Find(x => x.id == id);
+        public Hunter Find(int id)
+        {
+            foreach (var player in players)
+                if (player.id == id) return player;
+            return null;
+        }
         public bool Gone(int id) => spent.TryGetValue(id, out int n) && n <= 0;
         public bool AtBench(Hunter h) => structures.Exists(b => b.kind == B.Bench && b.hp > 0 && Vector3.Distance(b.p, h.p) < 3.6f);
         // A small cabin only needs timber. A larger roof span needs scavenged hardware.

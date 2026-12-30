@@ -31,7 +31,7 @@ namespace Ridge
         public int number, fingers, supportCurl; public float climb;
         public string typed = "";
         public float yaw, tilt, aimYaw, aimTilt, draw, squeeze, auxSqueeze;
-        public bool ammo;
+        public bool ammo, jumpHeld;
         public Vector3 belt;
         public Vector3 hand, other, eye, bladeFrom, bladeTo;
         public Matrix4x4? pose, support;
@@ -61,7 +61,7 @@ namespace Ridge
         public Hunter POV => Self != null && Self.dead && S.players.Any(m => m.Alive && m.online) ? S.players.First(m => m.Alive && m.online) : Self;
         public bool Captured => page == Page.Play;
         public bool Live => S != null && Self != null;
-        public float blink; float recoil, heldRepeat;
+        public float blink; float recoil, heldRepeat, jumpWindow;
         public string config => Path.Combine(root, "options.json");
         public Game(string path)
         {
@@ -120,6 +120,7 @@ namespace Ridge
         }
         void EnterWorld(bool resume)
         {
+            jumpWindow = 0;
             // Shortcuts are local to the current expedition. A replay with the same
             // seed is also a fresh world. Keep depleted shortcuts during normal play.
             CancelHotbarEdit();
@@ -137,13 +138,7 @@ namespace Ridge
                 if (session.IsGame || session.Remote)
                     Fresh();
                 if (host && (!OpenLobby() || !lobby.ready)) { page = Page.Join; return; }
-                session.Start(settings.name, host, resume, seed, host && publicHost ? Lobby.Public : null, host);
-                if (creative)
-                {
-                    S.creative = true;
-                    foreach (I item in Enum.GetValues(typeof(I)))
-                        if (item != I.None && item != I.Count) Self.bag[item] = 999;
-                }
+                session.Start(settings.name, host, resume, seed, host && publicHost ? Lobby.Public : null, host, creative);
                 if (host) lobby.Host(session);
                 EnterWorld(resume);
                 yaw = Self.yaw;
@@ -233,6 +228,7 @@ namespace Ridge
         }
         public void Step(Keys input, float dt)
         {
+            jumpWindow = page == Page.Play ? Max(0, jumpWindow - dt) : 0;
             dt = Min(.23f, dt);
             k = input;
             vr = k.vr;
@@ -254,7 +250,7 @@ namespace Ridge
                 }
                 else if (k.map)
                     page = Page.Map;
-                else if (k.spawn && S.creative)
+                else if (k.spawn && S.creative && !session.Remote)
                     page = Page.Spawn;
                 else if (k.tab || k.openPack)
                 {
@@ -378,6 +374,7 @@ namespace Ridge
             pitch = Clip(pitch - k.dy * .00255f * settings.sensitivity, -1.49f, 1.49f);
             if(h.Riding)
             {
+                jumpWindow = 0;
                 if(k.interact) Send(Act.Use);
                 return;
             }
@@ -393,15 +390,28 @@ namespace Ridge
             cmd.forward = k.y;
             cmd.sprint = k.shift;
             cmd.crouch = k.duck;
-            cmd.flyUp = k.jump;
-            cmd.flyDown = k.duck;
+            if (S.creative && !vr)
+            {
+                cmd.flyUp = k.jumpHeld;
+                cmd.flyDown = k.duck;
+                if (k.jump)
+                {
+                    cmd.toggleFlight = jumpWindow > 0;
+                    jumpWindow = cmd.toggleFlight ? 0 : .32f;
+                    if (cmd.toggleFlight)
+                    {
+                        Send(Act.Jump);
+                        return;
+                    }
+                }
+            }
             if (MarkVisitor(S.traveller, k.typed))
             {
                 cmd.visitor = S.traveller.id;
                 Send(Act.MarkTrader);
                 return;
             }
-            if (k.jump)
+            if (k.jump && !h.freeFlight)
                 Send(Act.Jump);
             var slots = settings.hotbar;
             if (k.number > 0 && k.number <= slots.Length)

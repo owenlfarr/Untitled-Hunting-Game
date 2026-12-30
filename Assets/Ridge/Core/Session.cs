@@ -303,7 +303,7 @@ namespace Ridge
                 }
                 catch { error = "Cannot read records"; }
         }
-        public void Start(string name, bool host, bool resume, int seed = 0, string room = null, bool browser = false)
+        public void Start(string name, bool host, bool resume, int seed = 0, string room = null, bool browser = false, bool creative = false)
         {
             if (resume)
             {
@@ -315,6 +315,7 @@ namespace Ridge
             else
             {
                 sim = new Simulation(seed != 0 ? seed : new Random().Next(1, 9999999));
+                sim.s.creative = creative;
                 save = new Archive { state = sim.s, code = room ?? new Random().Next(100000, 999999).ToString() };
             }
             if (browser) save.code = room ?? Lobby.Invite();
@@ -631,7 +632,7 @@ namespace Ridge
         void SmoothStep(float oldY, Hunter h)
         {
             float rise = h.p.Y - oldY;
-            if (!h.climbing && !h.Riding && h.fall == 0 && Math.Abs(rise) > .16f && Math.Abs(rise) <= .62f)
+            if (!h.freeFlight && !h.climbing && !h.Riding && h.fall == 0 && Math.Abs(rise) > .16f && Math.Abs(rise) <= .62f)
                 cameraOffset = M.Clip(cameraOffset-rise,-.62f,.62f);
         }
         readonly Dictionary<int, (Vector3 p, float yaw, float gait, float rise)> goals = new Dictionary<int, (Vector3, float, float, float)>();
@@ -930,11 +931,17 @@ namespace Ridge
                 var local = Me;
                 sampledFeet = local != null;
                 if (sampledFeet) previousFeet = local.p;
-                bool grounded = local != null && !local.climbing && !local.Riding && local.fall == 0;
+                bool grounded = local != null && !local.freeFlight && !local.climbing && !local.Riding && local.fall == 0;
                 Dispatch();
                 sim.Tick(.025f);
                 if (grounded) SmoothStep(previousFeet.Y,local);
                 step -= .025f;
+            }
+            // Mouse look should follow the display even between 40 Hz simulation steps.
+            if (c != null && !c.vr && Me is Hunter viewer && c.Valid())
+            {
+                viewer.yaw = c.yaw;
+                viewer.pitch = c.pitch;
             }
             if (State.ended && !recorded)
             {

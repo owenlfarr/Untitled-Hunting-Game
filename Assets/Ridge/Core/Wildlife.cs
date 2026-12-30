@@ -586,7 +586,7 @@ namespace Ridge
                 }
                 return false;
             }
-            var seek = Advance();
+            var seek = velocity == 0 ? a.p : Advance();
             foreach (var b in s.structures)
             {
                 if (b.kind == B.Snare && Abs(b.p.Y - seek.Y - a.Lift) < .6f && D(b.p, seek) < .8f && b.hp > 0)

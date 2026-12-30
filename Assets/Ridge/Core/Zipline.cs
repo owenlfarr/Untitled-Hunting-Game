@@ -122,6 +122,7 @@ namespace Ridge
             if(!linked) { h.Say("Cable missing"); return; }
             string blocked=CheckLine(here,other);
             if(blocked!="") { h.Say(blocked); return; }
+            h.freeFlight=h.landingFromFlight=false;
             h.zipFrom=here.postId;
             h.zipTo=other.postId;
             h.zipTime=0;

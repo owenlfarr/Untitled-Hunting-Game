@@ -31,7 +31,8 @@ namespace Ridge
             k.wheel = GetMouseWheelMove();
             k.shift = Hold(Key.LeftShift);
             k.duck = Hold(Key.LeftControl);
-            k.jump = game.Live && game.S.creative ? Hold(Key.Space) : Tap(Key.Space);
+            k.jump = Tap(Key.Space);
+            k.jumpHeld = Hold(Key.Space);
             k.map = Tap(Key.M);
             k.craft = Tap(Key.C);
             k.tab = Tap(Key.Tab);

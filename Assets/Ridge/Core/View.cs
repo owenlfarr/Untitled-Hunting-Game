@@ -150,7 +150,6 @@ namespace Ridge
                 tiles.Clear();
                 foreach(var pair in silhouettes.Values)
                 {
-                    release?.Invoke(pair.mirror);
                     release?.Invoke(pair.shade);
                 }
                 silhouettes.Clear();
@@ -173,7 +172,7 @@ namespace Ridge
             dir = menu ? Dir(.035f * Sin(time * .063f), .034f) : Dir(h.yaw, h.pitch);
             light = menu ? .51f : Sat(run.Light + Max(0, run.lightning) * 2.8f);
             WeatherFrame(run,map,menu);
-            ReflectionPeaks();
+            if (xr) ReflectionPeaks();
             clock = run.clock;
             if (zoom) sight = h.held==I.Glass ? 19 : h.held==I.Rifle ? 18 : 37;
             focus = menu ? 0 : Sat(focus + (zoom ? frameDt/.17f : -frameDt/.14f));

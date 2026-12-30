@@ -89,10 +89,13 @@ namespace Ridge
             }
             return label.ToString().ToUpperInvariant();
         }
+        static readonly K[] spawnKinds = (K[])Enum.GetValues(typeof(K));
+        static readonly string[] spawnLabels = spawnKinds.Select(CreatureLabel).ToArray();
+        static readonly string[] spawnActions = spawnLabels.Select(label => "SPAWN " + label + " AHEAD").ToArray();
         void SpawnMenu()
         {
             Panel("CREATURE SPAWNER");
-            if (!S.creative)
+            if (!Live || !S.creative || session.Remote)
             {
                 Text("Available in Creative mode.", 212, 190, 22, Ghost);
                 return;
@@ -100,20 +103,23 @@ namespace Ridge
             if (Button("WILDLIFE", 212, 158, 200, 42, !spawnMonsters, 19)) spawnMonsters = false;
             if (Button("MONSTERS", 425, 158, 200, 42, spawnMonsters, 19)) spawnMonsters = true;
             Text(spawnMonsters ? "Choose a creature from the dark." : "Choose an animal to bring into the world.", 212, 216, 18, Ghost);
-            K[] all = (K[])Enum.GetValues(typeof(K));
-            K[] choices = all.Where(kind => (kind >= K.Hollow) == spawnMonsters).ToArray();
-            for (int i = 0; i < choices.Length; i++)
+            if ((spawnKind >= K.Hollow) != spawnMonsters)
+                spawnKind = spawnMonsters ? K.Hollow : K.Buck;
+            int start = spawnMonsters ? (int)K.Hollow : 0;
+            int end = spawnMonsters ? spawnKinds.Length : (int)K.Hollow;
+            for (int index = start; index < end; index++)
             {
+                int i = index - start;
                 float x = 212 + (i % 3) * 286;
                 float y = 252 + (i / 3) * 51;
-                if (Button(CreatureLabel(choices[i]), x, y, 270, 43, spawnKind == choices[i], 17))
-                    spawnKind = choices[i];
+                if (Button(spawnLabels[index], x, y, 270, 43, spawnKind == spawnKinds[index], 17))
+                    spawnKind = spawnKinds[index];
             }
-            if (Button("SPAWN " + CreatureLabel(spawnKind) + " AHEAD", 212, 565, 420, 52, true, 20))
+            if (Button(spawnActions[(int)spawnKind], 212, 565, 420, 52, true, 20))
             {
                 Vector3 p = session.Land.Ground(Self.p + Dir(Self.yaw) * 7);
                 session.sim.AddAnimal(spawnKind, p, Self.yaw + PI);
-                Self.Say(CreatureLabel(spawnKind) + " spawned", 2.2f);
+                Self.Say(spawnLabels[(int)spawnKind] + " spawned", 2.2f);
                 page = Page.Play;
             }
             Text("P opens this menu  /  E or ESC closes it", 653, 581, 17, Ghost);
@@ -332,6 +338,13 @@ namespace Ridge
             Text(phase + S.day.ToString("00"), 46, 32, 27);
             Text(((int)seconds / 60).ToString("00") + ":" + ((int)seconds % 60).ToString("00"), 158, 35, 21, Amber);
             Text(new[] { "Summer", "Autumn", "Winter", "Spring" }[S.Season] + " / " + sky, 46, 67, 17, Ghost);
+            if (S.creative && !vr && !zoom)
+            {
+                Rect(28, 116, 272, h.freeFlight ? 70 : 49, Dark, 191);
+                Text(h.freeFlight ? "CREATIVE  /  FLYING" : "CREATIVE  /  P  SPAWN", 43, 120, 18, Sea);
+                Text(h.freeFlight ? "Double-tap SPACE to land" : "Double-tap SPACE to fly", 43, 141, 17);
+                if (h.freeFlight) Text("SPACE up   CTRL down   P spawn", 43, 162, 16, Amber);
+            }
             string[] compass = { "N", "NE", "E", "SE", "S", "SW", "W", "NW" };
             if (settings.pinSeed == S.seed && settings.pinned[settings.pinIndex])
             {

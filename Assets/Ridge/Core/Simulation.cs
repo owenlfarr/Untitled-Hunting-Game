@@ -61,10 +61,23 @@ namespace Ridge
                 h.bag.Give(I.Wrap);
                 h.bag.Give(I.Wood, 2);
                 h.bag.Give(I.Rock, 1);
+                if (s.creative)
+                    for (int item = 1; item < (int)I.Count; item++) h.bag[(I)item] = 999;
                 s.players.Add(h);
                 s.peak = s.players.Count;
             }
             h.online = true;
+            h.invulnerable = s.creative;
+            if (s.creative)
+            {
+                h.dead = false;
+                h.down = h.hit = 0;
+                h.hp = 100;
+                h.cause = "";
+                // Older Creative saves used the glider flag for permanent flight.
+                if (h.held != I.Glider || h.freeFlight) h.flying = false;
+            }
+            else h.freeFlight = false;
             inputs[h.id] = new Controls { yaw = h.yaw, pitch = h.pitch };
             return h;
         }
@@ -233,7 +246,7 @@ namespace Ridge
                 return 0;
             }
             h.remount=Max(0,h.remount-dt);
-            if(!h.climbing && !h.flying && c.action!=Act.Use && !c.menu && h.remount==0 && Abs(c.forward)>.25f && h.fall<=0)
+            if(!h.climbing && !h.flying && !h.freeFlight && c.action!=Act.Use && !c.menu && h.remount==0 && Abs(c.forward)>.25f && h.fall<=0)
                 WalkToLadder(h,c);
             if(h.climbing)
             {
@@ -241,16 +254,20 @@ namespace Ridge
                 ClimbStep(h,c,dt,authority);
                 return 0;
             }
-            if(s.creative)
+            if(s.creative && h.freeFlight)
             {
                 run=false;
                 var free=Dir(c.yaw)*c.forward+Dir(c.yaw+PI/2)*c.side;
                 if(free.LengthSquared()>1) free=Safe(free);
                 h.p += free*(dt*10)+Up*((c.flyUp?1:0)-(c.flyDown?1:0))*(dt*8);
+                const float edge = Wilderness.Border - .5f;
+                h.p.X = Clip(h.p.X,-edge,edge);
+                h.p.Z = Clip(h.p.Z,-edge,edge);
+                h.p.Y = Max(h.p.Y,land.Surface(h.p));
                 h.fall=0;
-                h.flying=true;
+                h.lift=0;
                 h.moving=free.LengthSquared()>.01f;
-                return free.Length()*dt*10;
+                return 0;
             }
             var v = Dir(c.yaw) * c.forward + Dir(c.yaw + PI / 2) * c.side;
             if (v.LengthSquared() > 1)
@@ -261,7 +278,7 @@ namespace Ridge
             v *= dt * speed * (h.web>0?.26f:1);
             if (!h.climbing && s.Weather==Sky.Hurricane && !Cover(h.p))
                 v+=Dir(s.wind)*dt*(c.crouch || c.vr && c.eye.Y<1.26f ? .38f : 2.65f+1.45f*Sin(s.elapsed*2.1f));
-            bool flight = Glide(h,c,dt,ref v,authority);
+            bool flight = !h.landingFromFlight && Glide(h,c,dt,ref v,authority);
             if (flight) run=false;
             var start = h.p;
             Slide(h, v);
@@ -285,6 +302,7 @@ namespace Ridge
                     h.Hurt((-h.fall - 11) * 6, "Fall", false);
                 h.p.Y = y;
                 h.flying=false;
+                h.landingFromFlight=false;
                 h.fall = 0;
             }
             // A fall, respawn or network correction can start inside solid geometry.
@@ -390,9 +408,15 @@ namespace Ridge
             float stride = Locomotion(h, c, dt, true, out bool run);
             int prev = (int)(h.walk / 1.82f);
             h.walk += stride;
-            if (!h.climbing && h.fall == 0 &&
+            if (!h.climbing && !h.freeFlight && h.fall == 0 &&
                 (falling || h.moving && !c.crouch && prev != (int)(h.walk / 1.82f)))
                 s.Sound(h.p.Y <= 0 && !land.Below(h.p) ? Sfx.splash : falling ? Sfx.thud : Sfx.step, h.p);
+            if (s.creative)
+            {
+                h.hp = h.energy = h.water = h.food = 100;
+                h.warm = 72;
+                return;
+            }
             h.energy = Clip(h.energy + dt * (run ? -13 : h.actionTime > 0 ? 0 : 8), 0, 100);
             h.food = Max(0, h.food - dt * (run ? .128f : .081f));
             h.water = Max(0, h.water - dt * (run ? .171f : .113f));
@@ -454,6 +478,17 @@ namespace Ridge
                         visitor.impostor = true;
                     break;
                 case Act.Jump:
+                    if (s.creative && !i.vr && i.toggleFlight)
+                    {
+                        h.climbing = h.flying = false;
+                        h.freeFlight = !h.freeFlight;
+                        h.landingFromFlight = !h.freeFlight;
+                        h.fall = h.lift = h.bank = 0;
+                        h.remount = .35f;
+                        h.Say(h.freeFlight ? "Flight on   /   SPACE up   CTRL down" : "Flight off", 2);
+                        break;
+                    }
+                    if (h.freeFlight) break;
                     if (h.climbing)
                     {
                         h.climbing = false;
@@ -715,6 +750,7 @@ namespace Ridge
         }
         void Climb(Hunter h, Vector3 center, float height, int rotation)
         {
+            h.freeFlight = h.landingFromFlight = false;
             var front = Dir(rotation * PI / 2);
             h.ladder = LadderFoot(center,front);
             h.climbBase = h.ladder.Y;

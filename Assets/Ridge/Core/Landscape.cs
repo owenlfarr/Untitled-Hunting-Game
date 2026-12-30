@@ -17,17 +17,15 @@ namespace Ridge
         internal float animationTime;
         // Static far trees share a draw call per chunk on the non-instanced renderer.
         readonly Dictionary<int, (Geo geo, ulong mask)> groves = new Dictionary<int, (Geo, ulong)>();
-        readonly Dictionary<int,(Geo shade,Geo mirror,ulong live)> silhouettes=
-            new Dictionary<int,(Geo,Geo,ulong)>();
-        readonly List<Geo> reflections=new List<Geo>();
+        readonly Dictionary<int,(Geo shade,ulong live)> silhouettes=
+            new Dictionary<int,(Geo,ulong)>();
         void ForgetLight(int key)
         {
             if(!silhouettes.TryGetValue(key,out var old)) return;
             release?.Invoke(old.shade);
-            release?.Invoke(old.mirror);
             silhouettes.Remove(key);
         }
-        void WoodlandLight(int key,List<Spot> contents,bool wetBank)
+        void WoodlandLight(int key,List<Spot> contents)
         {
             ulong live=0;
             for(int n=0;n<contents.Count;n++)
@@ -36,7 +34,6 @@ namespace Ridge
             {
                 ForgetLight(key);
                 var shade=new Geo();
-                var mirror=new Geo();
                 for(int j=0;j<contents.Count;j++)
                 {
                     if((live&(1UL<<j))==0) continue;
@@ -51,7 +48,7 @@ namespace Ridge
                     float len=s.Tree ? h*.78f : .86f*s.scale;
                     var left=s.pos+Up*.033f;
                     var right=left;
-                    if((key&1)==0) for(int i=0;i<=segments;i++)
+                    for(int i=0;i<=segments;i++)
                     {
                         float t=i/(float)segments;
                         float w=s.Tree ? (i<2 ? .13f : pine ? (1-t)*2.4f : 1.94f*Max(0,1-Abs(t-.62f)*2.6f)) :
@@ -63,24 +60,10 @@ namespace Ridge
                         if(i!=0) shade.Quad(left,right,b,a,0x1f2429);
                         left=a; right=b;
                     }
-                    if(!s.Tree || s.pos.Y>9.5f) continue;
-                    // Crossed, low-detail tree silhouettes projected onto the
-                    // water in the vertex shader. The terrain depth clips banks.
-                    var basePt=s.pos;
-                    for(int i=0;i<2;i++)
-                    {
-                        var axis=i==0 ? side : away;
-                        var width=axis*((pine?2.1f:3.1f)*s.scale);
-                        var foot=basePt+Up*(h*(pine?.22f:.5f));
-                        mirror.Quad(basePt-axis*.19f,basePt+axis*.19f,foot+axis*.19f,foot-axis*.19f,Art.Bark);
-                        mirror.Tri(foot-width,basePt+Up*h,foot+width,Art.Pine);
-                        if(!pine) mirror.Quad(foot-width,foot+width,foot+width*.75f+Up*h*.31f,foot-width*.75f+Up*h*.31f,Art.Moss);
-                    }
                 }
-                silhouettes[key]=batch=(shade,mirror,live);
+                silhouettes[key]=batch=(shade,live);
             }
             Draw(batch.shade,Matrix4x4.Identity,4);
-            if(wetBank && batch.mirror.Count>0) reflections.Add(batch.mirror);
         }
         void Trees(int key, List<Spot> list,Geo terrain)
         {
@@ -388,9 +371,7 @@ namespace Ridge
         void World()
         {
             used.Clear();
-            reflections.Clear();
             bool outside=!land.Below(eye);
-            bool wetBank=false;
             cone=xr ? -.43f : Max(-.17f,.46f-.85f*Abs(dir.Y));
             int ax = Wilderness.Tile(eye.X), az = Wilderness.Tile(eye.Z), n = mobile ? 6 : 8;
             for (int i = -n; i <= n; i++)
@@ -422,7 +403,7 @@ namespace Ridge
                     bool merged = (xr || mergeTrees) && far && d > 49 && contents.Count <= 64;
                     if (merged) Trees(key,contents,terrain);
                     else Draw(terrain,Matrix4x4.Identity);
-                    if((!far || wetBank && d<82) && contents.Count<=64 && outside) WoodlandLight(key,contents,wetBank);
+                    if(!far && contents.Count<=64 && outside) WoodlandLight(key,contents);
                     foreach (var s in contents)
                     {
                         if (merged && !s.Site)
@@ -544,7 +525,6 @@ namespace Ridge
                     return g;
                 }),V(cave.pos.X,0,cave.pos.Z),0,1,2);
             else Put(Get("water", () => { var g = new Geo(); g.Quad(V(-1540, 0, -1540), V(-1540, 0, 1540), V(1540, 0, 1540), V(1540, 0, -1540), 0x477b7a); return g; }), V(eye.X, 0, eye.Z), 0, 1, 2);
-            foreach(var mirror in reflections) Draw(mirror,Matrix4x4.Identity,20);
             Put(Get("sky", () => { var g = new Geo(); g.Box(Vector3.Zero, 3400, 3400, 3400, 0xffffff); return g; }), eye, 0, 1, 1);
             if (crimson>.08f && !land.Below(eye))
                 for(int ember=0;ember<(mobile ? 22 : 49);ember++)
