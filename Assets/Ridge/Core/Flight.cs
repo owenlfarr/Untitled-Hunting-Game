@@ -13,10 +13,10 @@ namespace Ridge
             if (!h.flying)
             {
                 // A missing grip or controller pose must never turn a launch into a free fall.
-                if (h.fall>=0 || h.p.Y-Ground(h.p)<.85f) return false;
+                if (h.fall>0 || h.p.Y-Ground(h.p)<.72f) return false;
                 h.glideYaw=c.yaw;
-                h.glideSpeed=10.5f;
-                h.fall=Max(h.fall,-2.6f);
+                h.glideSpeed=13.5f;
+                h.fall=-1.15f;
                 h.bank=0;
                 h.flying=true;
                 if (authority) s.Sound(Sfx.wings,h.p);
@@ -31,12 +31,13 @@ namespace Ridge
             h.bank=Mix(h.bank,Clip(turn,-1,1),1-Exp(-dt*6.5f));
             h.glideYaw+=h.bank*dt*1.34f;
             dive=Clip(dive,-1,1);
-            float drag=h.glideSpeed*h.glideSpeed*.029f;
-            h.glideSpeed=Clip(h.glideSpeed+dt*(5.5f+4.5f*dive-drag),5.5f,18);
-            // The sink floor rules out altitude gain from repeatedly flaring.
-            float sink=Max(.94f,1.32f+Max(0,dive)*2.45f+Min(0,dive)*.44f+Abs(h.bank)*.52f+Max(0,8-h.glideSpeed)*.64f);
-            h.fall=Mix(h.fall,-sink,1-Exp(-dt*7));
-            move=(Dir(h.glideYaw)*h.glideSpeed+Dir(s.wind)*(s.Wet ? 1.65f : .62f))*dt;
+            // Trim holds a forward course even with no input. Pulling back
+            // trades speed for distance without stalling or gaining altitude.
+            float cruise=14.5f+3.5f*dive;
+            h.glideSpeed=Mix(h.glideSpeed,cruise,1-Exp(-dt*2.3f));
+            float sink=1.12f+Max(0,dive)*1.18f+Min(0,dive)*.25f+Abs(h.bank)*.38f;
+            h.fall=Mix(h.fall,-sink,1-Exp(-dt*5));
+            move=Dir(h.glideYaw)*(h.glideSpeed*dt);
             return true;
         }
     }

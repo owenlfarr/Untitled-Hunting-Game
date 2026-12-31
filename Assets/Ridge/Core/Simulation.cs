@@ -279,7 +279,7 @@ namespace Ridge
             v *= dt * speed * (h.web>0?.26f:1);
             if (!h.climbing && s.Weather==Sky.Hurricane && !Cover(h.p))
                 v+=Dir(s.wind)*dt*(c.crouch || c.vr && c.eye.Y<1.26f ? .38f : 2.65f+1.45f*Sin(s.elapsed*2.1f));
-            bool flight = !h.landingFromFlight && Glide(h,c,dt,ref v,authority);
+            bool flight = Glide(h,c,dt,ref v,authority);
             if (flight) run=false;
             var start = h.p;
             Slide(h, v);
@@ -341,7 +341,7 @@ namespace Ridge
             float floor = Ground(q);
             if (floor >= h.p.Y + .62f) return;
             // The ramp can only be entered through its south opening.
-            if (land.Portal(q) && !land.Below(h.p) && floor < h.p.Y - .7f) return;
+            if (!h.flying && land.Portal(q) && !land.Below(h.p) && floor < h.p.Y - .7f) return;
             foreach (var b in s.structures)
             {
                 float gap = b.Top(q) - h.p.Y;

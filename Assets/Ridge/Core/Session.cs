@@ -750,7 +750,23 @@ namespace Ridge
                 Vector3 delta = matched ? current.p-old.p : waiting ? Vector3.Zero : current.p-before.p;
                 if (jumpSequence>0 && current.ack>=jumpSequence) jumpSequence=0;
                 bool pendingJump=jumpSequence>0 && sequence-jumpSequence<32;
-                if (delta.LengthSquared() < 2.25f && Vector3.DistanceSquared(current.p, before.p) < (matched || waiting ? 36f : 6.25f))
+                // Compare airborne snapshots at the acknowledged input. A
+                // normal round trip at glider speed can exceed walking limits.
+                bool gliding=before.flying && current.flying && matched;
+                if(gliding && delta.LengthSquared()<16 && Vector3.DistanceSquared(current.p,before.p)<144 &&
+                    Math.Abs(delta.Y)<.85f)
+                {
+                    correction=new Vector3(delta.X,0,delta.Z);
+                    if(correction.LengthSquared()<.01f) correction=Vector3.Zero;
+                    current.p=before.p;
+                    current.p.Y+=delta.Y*.08f;
+                    current.fall=before.fall;
+                    current.glideYaw=before.glideYaw;
+                    current.bank=before.bank;
+                    current.glideSpeed=before.glideSpeed;
+                    cameraOffset=renderedY-current.p.Y;
+                }
+                else if (delta.LengthSquared() < 2.25f && Vector3.DistanceSquared(current.p, before.p) < (matched || waiting ? 36f : 6.25f))
                 {
                     // Quantization or tick-boundary noise should not move the camera.
                     correction = delta;
@@ -873,7 +889,9 @@ namespace Ridge
             if(me.climbing || me.Riding) correction=Vector3.Zero;
             if (correction != Vector3.Zero)
             {
-                var shift = correction * (1 - MathF.Exp(-dt * 9));
+                var shift = correction * (1 - MathF.Exp(-dt * (me.flying ? 3 : 9)));
+                if(me.flying && shift.LengthSquared()>dt*dt*9)
+                    shift=Vector3.Normalize(shift)*(dt*3);
                 correction -= shift;
                 prediction.Slide(me,shift);
                 // Record only movement that actually cleared walls and door frames.

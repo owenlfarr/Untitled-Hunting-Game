@@ -255,7 +255,7 @@ namespace Ridge
             if (h.held==I.Glider && !h.climbing)
             {
                 if (h.vr) return h.flying ? "Left stick steers   /   Hold both grips to bank by hand" : "Step off a ledge to glide   /   Left stick steers";
-                return h.flying ? "Bank to steer   /   Pull back to slow" : "Step off a ledge   /   A D steer   W dive   S flare";
+                return h.flying ? "Auto glide   /   A D turn   W dive   S slow" : "Step off a ledge   /   A D steer   W dive   S flare";
             }
             if (h.held == I.Rod)
                 return h.bite == 0 ? (h.vr ? "Hold trigger and flick rod forward" : "Cast into water") :

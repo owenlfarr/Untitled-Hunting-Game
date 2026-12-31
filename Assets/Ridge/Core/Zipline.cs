@@ -23,7 +23,14 @@ namespace Ridge
             float sag=Min(1.8f,Vector3.Distance(a,b)*.007f);
             return Vector3.Lerp(a,b,t)+Up*(Height+rise-4*t*(1-t)*sag);
         }
-        public static float Duration(Vector3 a,Vector3 b,float rise=0) => 2*(Lift+rise/7)+Vector3.Distance(a,b)/Speed;
+        public static float Duration(Vector3 a,Vector3 b,float rise=0) => 2*(Lift+rise/7)+CruiseSpan(a,b);
+        // Budget the acceleration and braking time instead of compressing
+        // both ramps into the constant-speed travel time.
+        static float CruiseSpan(Vector3 a,Vector3 b)
+        {
+            float cruise=Vector3.Distance(a,b)/Speed;
+            return cruise+Min(.32f,cruise*.25f);
+        }
         public static Vector3 Position(Vector3 start,Vector3 a,Vector3 b,float time,float rise=0)
         {
             float lift=Lift+rise/7;
@@ -32,7 +39,7 @@ namespace Ridge
             if(time>span+lift) return b+Up*((Height+rise-Harness)*Ease(Sat((2*lift+span-time)/lift)));
             // Ease both transitions symmetrically so reversing preserves position.
             float u=Sat((time-lift)/span);
-            float ramp=Min(.22f,.32f/span);
+            float ramp=Min(.2f,.32f/span);
             float travel=u<ramp ? .5f*u*u/ramp : u>1-ramp ?
                 1-ramp-.5f*(1-u)*(1-u)/ramp : u-.5f*ramp;
             return Cable(a,b,travel/(1-ramp),rise)-Up*Harness;

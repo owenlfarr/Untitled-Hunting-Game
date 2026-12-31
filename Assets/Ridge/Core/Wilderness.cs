@@ -544,6 +544,17 @@ namespace Ridge
         }
         public static bool Blocks(Spot s, Vector3 p)
         {
+            // The horizontal footprint ends at the top of the prop.
+            float height=p.Y-s.pos.Y;
+            if(height>0)
+            {
+                if(s.Tree && height>(s.kind==Node.Pine ? 13 : s.kind==Node.Birch ? 9 : 10)*
+                    s.scale*(.83f+.31f*Rand(0,s.id&3,45473))) return false;
+                if(s.kind==Node.Rock && height>1.2f*s.scale) return false;
+                if(s.Hut && height>4.5f) return false;
+                if(s.kind==Node.Cave && height>5) return false;
+                if(s.kind>=Node.Mill && height>(s.Summit ? 40 : 8)) return false;
+            }
             float x = Abs(s.pos.X - p.X), z = p.Z - s.pos.Z;
             if (s.Hut)
             {
