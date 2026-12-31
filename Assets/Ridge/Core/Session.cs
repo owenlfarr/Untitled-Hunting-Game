@@ -605,6 +605,8 @@ namespace Ridge
         }
         readonly (int seq, Vector3 p, bool climbing, int ride)[] history = new (int, Vector3, bool, int)[64];
         Simulation prediction;
+        internal bool CanSee(Vector3 eye, Vector3 point) =>
+            (Remote ? prediction : sim)?.Visible(eye,point) == true;
         Vector3 correction;
         float cameraOffset;
         public float CameraOffset => cameraOffset;
@@ -699,7 +701,16 @@ namespace Ridge
                 // with its mode and position at the acknowledged simulation step.
                 bool cable=current.Riding && before.Riding && before.zipFrom==current.zipFrom && before.zipTo==current.zipTo;
                 bool ladder=!current.Riding && !before.Riding;
-                if(current.ack>0 && old.seq==current.ack && old.climbing==current.climbing &&
+                if(cable && Math.Abs(current.zipTime-before.zipTime)<.45f &&
+                    Vector3.DistanceSquared(current.zipStart,before.zipStart)<.01f)
+                {
+                    // A snapshot is already behind the local trolley. Follow the same
+                    // cable clock and ease in drift instead of snapping back per packet.
+                    float drift=current.zipTime-before.zipTime;
+                    current.zipTime=before.zipTime+M.Clip(drift,-.12f,.12f)*.06f;
+                    current.p=before.p;
+                }
+                else if(current.ack>0 && old.seq==current.ack && old.climbing==current.climbing &&
                     old.ride==current.zipFrom && (cable || ladder) &&
                     Vector3.DistanceSquared(current.p,old.p)<(cable ? 1.6f : .16f) &&
                     Vector3.DistanceSquared(current.p,before.p)<(cable ? 100 : 6.25f))

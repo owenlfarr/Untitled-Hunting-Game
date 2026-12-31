@@ -681,7 +681,7 @@ namespace Ridge
         {
             foreach (var cue in state.sounds)
             {
-                if (cue.sound != Sfx.rasp && cue.sound != Sfx.chime && cue.sound != Sfx.fracture)
+                if (cue.sound != Sfx.rasp || cue.actor != 0)
                     continue;
                 float age = animationTime - cue.at;
                 if (age < .06f || age > .85f || D(cue.p, eye) > 32)

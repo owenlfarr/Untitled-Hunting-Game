@@ -30,7 +30,12 @@ namespace Ridge
             float span=Duration(a,b,rise)-2*lift;
             if(time<lift) return Vector3.Lerp(start,a+Up*(Height+rise-Harness),Ease(Sat(time/lift)));
             if(time>span+lift) return b+Up*((Height+rise-Harness)*Ease(Sat((2*lift+span-time)/lift)));
-            return Cable(a,b,Sat((time-lift)/span),rise)-Up*Harness;
+            // Ease both transitions symmetrically so reversing preserves position.
+            float u=Sat((time-lift)/span);
+            float ramp=Min(.22f,.32f/span);
+            float travel=u<ramp ? .5f*u*u/ramp : u>1-ramp ?
+                1-ramp-.5f*(1-u)*(1-u)/ramp : u-.5f*ramp;
+            return Cable(a,b,travel/(1-ramp),rise)-Up*Harness;
         }
     }
 
@@ -162,7 +167,7 @@ namespace Ridge
             h.zipTo=other.postId;
             h.zipTime=0;
             h.zipStart=h.p;
-            s.Sound(Sfx.chime,h.p);
+            s.Sound(Sfx.latch,h.p);
         }
         void ReverseRide(Hunter h)
         {
@@ -227,15 +232,16 @@ namespace Ridge
                 p=q;
             }
         }
-        void Trolley(Hunter rider)
+        void Trolley(Hunter rider, bool local)
         {
             var a=state.Post(rider.zipFrom);
             var b=state.Post(rider.zipTo);
             if(a==null || b==null) return;
-            var p=rider.p+Up*Zipline.Harness;
+            var feet=local && !rider.vr ? eye-Up*(1.66f-rider.lift) : rider.p;
+            var p=feet+Up*Zipline.Harness;
             float course=Angle(b.p-a.p);
             var side=Dir(course+PI/2);
-            var grip=rider.p+Up*1.82f+Dir(course)*.35f;
+            var grip=feet+Up*1.82f+Dir(course)*.35f;
             Blob(p,Art.Brass,.19f,.12f,.16f);
             Rod(grip-side*.39f,grip+side*.39f,.028f,Art.Iron);
             for(int i=-1;i<=1;i+=2)
@@ -245,7 +251,9 @@ namespace Ridge
                 if(!rider.vr)
                 {
                     Draw(Glove(i<0,1),TR(hand,course,0,-i*1.31f));
-                    if(D(eye,rider.p)<.15f)
+                    if(local)
+                        Rod(hand,eye+side*(i*.27f)-Up*.33f,.065f,Sleeve(rider));
+                    else if(D(eye,rider.p)<.15f)
                         Rod(hand,rider.Eye+side*(i*.27f)-Up*.33f,.065f,Sleeve(rider));
                 }
             }

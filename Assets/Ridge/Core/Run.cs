@@ -72,6 +72,8 @@ namespace Ridge
         internal Beast Copy() => (Beast)MemberwiseClone();
         public int territory;
         public bool startled;
+        internal Spot coverTree;
+        internal float seekCoverAt, peekUntil;
         public float leap, recovery, air, windup;
         public Vector3 aim;
         public float Lift => kind == K.Mothman || kind == K.Tempest ? air : leap > 0 ? Sin(PI * Sat(leap / .64f)) * 1.12f : 0;
@@ -131,6 +133,7 @@ namespace Ridge
                 return false;
             return (rot % 2 == 0 ? x < Width + .02f + extra && z < .09f + extra : x < .09f + extra && z < Width + .02f + extra);
         }
+        public bool Indestructible => kind == B.Wall && level == 4;
         public int MaxHP => Catalog.Plans[(int)kind].life * (level==4 ? 12 : level==3 ? 7 : 1 + level);
         public string Grade => level==4 ? "Plated iron" : level==3 ? "Stone" : level==2 ? "Braced log" : level==1 ? "Timber" : "Basic";
         public I UpgradeItem => level<2 ? I.Scrap : level==2 ? I.Rock : I.Iron;
@@ -153,6 +156,7 @@ namespace Ridge
         // farther than a tool hit or footstep. Leave room for concurrent cues.
         public float Volume(Vector3 ear)
         {
+            if (sound == Sfx.call) return .065f + .9f * Sat(Vector3.Distance(ear,p)/54);
             bool player = actor != 0;
             float range = sound == Sfx.gun ? 150 : sound == Sfx.step ? (player ? 38 : 26) :
                 player && (sound == Sfx.axe || sound == Sfx.fracture) ? 90 :
@@ -163,7 +167,7 @@ namespace Ridge
             if (player) gain = sound == Sfx.step ? .68f : sound == Sfx.gun ? .94f : .84f;
             return gain * Sat(1-d) / (1+(player ? 1.55f : 2.6f)*d);
         }
-        public float Pitch => .935f + Rand(id,1,3)*.129f;
+        public float Pitch => sound == Sfx.call ? 1f : .935f + Rand(id,1,3)*.129f;
     }
     public struct Focus
     {
@@ -232,9 +236,13 @@ namespace Ridge
             if (w.Below(h.p) && w.VeinTarget(this,h,out var mineral,true))
                 return mineral.Rarity + " " + Catalog.Name(mineral.item) + (h.held==I.Pickaxe ? "  /  Swing to mine" : "  /  Needs pickaxe");
             if (FacingTrader(h)) return traveller.Offer;
+            var wall = h.vr ? null : Target(h);
+            if (wall != null && wall.kind == B.Wall && wall.site == 0)
+                return wall.Indestructible ? "Iron wall  /  Unbreakable" :
+                    "[U] Reinforce  /  " + (wall.level >= 3 ? "5 iron bars" : wall.level == 2 ? "12 stone" : "12 stone or 2 scrap");
             if (Catalog.Axe(h.held))
             {
-                var part = Target(h);
+                var part = h.vr ? Target(h) : wall;
                 if (part != null && !part.Door && !Catalog.Loose(part.kind) && part.kind != B.Stand)
                     return (h.vr ? "Hold trigger" : "Swing axe [LMB]") + " to dismantle " + Catalog.Plans[(int)part.kind].name;
             }
@@ -464,7 +472,7 @@ namespace Ridge
                 v.Y += .19f;
             Piece p = new Piece { kind = b, p = v, rot = r, hp = Catalog.Plans[(int)b].life, fuel = b == B.Fire ? 425 : 0, box = b == B.Chest ? new Bag() : null };
             error = "";
-            if (v.Y < .15f || D(v, h.p) > 5 || Abs(v.Y - h.p.Y) > 3.2f || !anchored && height - ground > 6 || ground > height + .28f)
+            if (v.Y < .15f || D(v, h.p) > 5 || Abs(v.Y - h.p.Y) > 3.2f || !anchored && height - ground > 6 || !(anchored && (deck || edge)) && ground > height + .28f)
                 error = "Uneven ground";
             if (w.Below(h.p) || w.Portal(v)) error = "Keep the cave entrance clear";
             if (mismatch)

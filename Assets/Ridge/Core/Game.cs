@@ -16,7 +16,7 @@ namespace Ridge
         public string name = "Ranger", friends = "";
         public float sound = .75f, sensitivity = 1, height = 0, handPitch;
         public bool blur = true;
-        public int hotbarSeed;
+        public int hotbarSeed, seenMonsters;
         public I[] hotbar = new I[6];
         public int pinSeed, pinIndex;
         public Vector3[] pins = new Vector3[3];
@@ -339,6 +339,7 @@ namespace Ridge
                     pitch = Self.pitch;
                     page = Page.Play;
                 }
+                if (Live && page == Page.Play && Self.Alive) ObserveMonsters();
                 if (Live && S.ended)
                     page = Page.End;
                 if (session.error.Length > 0 && session.Remote && page != Page.End)

@@ -38,7 +38,7 @@ namespace Ridge
             if (!hail)
                 foreach (var b in s.structures)
                 {
-                    if (b.site != 0 || b.kind==B.Footing || b.kind==B.Chest) continue;
+                    if (b.Indestructible || b.site != 0 || b.kind==B.Footing || b.kind==B.Chest) continue;
                     if (quake && (b.Solid || b.Slab)) b.hp -= b.level > 0 ? 2 : 7;
                     else if (!quake && (b.kind==B.Fence || b.kind==B.Gate || Catalog.SmallEdge(b.kind) || b.kind==B.Wall)) b.hp-=4;
                 }
@@ -69,7 +69,7 @@ namespace Ridge
                     velocity = d>13 ? 4.5f : d<6 ? -2.1f : .65f;
                     if (a.recovery<=0 && d<17)
                     {
-                        if(a.windup<=0){a.windup=1.28f;s.Sound(Sfx.chime,a.p);}
+                        if(a.windup<=0){a.windup=1.28f;s.Sound(Sfx.creak,a.p);}
                         velocity=0;
                         if ((a.windup-=dt)<=0)
                         {
@@ -128,7 +128,7 @@ namespace Ridge
                                 if(a.windup<=0){a.windup=1.14f;s.Sound(Sfx.creak,barrier.p);}
                                 if((a.windup-=dt)<=0)
                                 {
-                                    a.recovery=1.3f;barrier.hp-=98+s.day*2;
+                                    a.recovery=1.3f;if(!barrier.Indestructible) barrier.hp-=98+s.day*2;
                                     s.Sound(Sfx.fracture,barrier.p);
                                     if(barrier.kind==B.Spikes)Damage(a,38);
                                 }

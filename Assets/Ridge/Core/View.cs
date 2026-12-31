@@ -235,7 +235,7 @@ namespace Ridge
             World();
             if (title && xr) Campsite();
             foreach(var rider in state.players)
-                if(rider.online && rider.Riding && rider.Alive && D(eye,rider.p)<85) Trolley(rider);
+                if(rider.online && rider.Riding && rider.Alive && D(eye,rider.p)<85) Trolley(rider,rider.id==h.id);
             foreach (var m in state.players)
                 if (m.online && m.id != h.id && !m.dead)
                     Body(m, false, party?.PresentedPlayer(m));

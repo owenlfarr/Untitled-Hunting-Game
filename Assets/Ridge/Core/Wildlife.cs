@@ -138,7 +138,7 @@ namespace Ridge
                 {
                     var cue = R();
                     ForestSound(cue < .22f ? Sfx.rustle : cue < .41f ? Sfx.whistle : cue < .58f ? Sfx.rasp :
-                        cue < .72f ? Sfx.chime : cue < .88f ? Sfx.howl : Sfx.breath, 2 + R() * 2, 3 + 12 * R());
+                        cue < .72f ? Sfx.twig : cue < .88f ? Sfx.howl : Sfx.breath, 2 + R() * 2, 3 + 12 * R());
                     if (cue < .18f)
                         s.silence = 4;
                 }
@@ -200,7 +200,7 @@ namespace Ridge
                 return;
             }
         }
-        bool Visible(Vector3 origin, Vector3 target)
+        internal bool Visible(Vector3 origin, Vector3 target)
         {
             var diff = target - origin;
             var dir = Safe(diff);
@@ -225,6 +225,38 @@ namespace Ridge
                 }
             }
             return true;
+        }
+        // Commit to one trunk for a few seconds instead of scanning the forest every tick.
+        void Stalk(Beast a, Hunter prey, float d, bool seen, ref float goal, ref float speed)
+        {
+            if (a.age >= a.seekCoverAt)
+            {
+                a.seekCoverAt = a.age + 4 + Rand(a.id,(int)a.age,s.seed)*2;
+                a.coverTree = default;
+                float best = 12;
+                foreach (var tree in land.Near(a.p,10))
+                {
+                    if (!tree.Tree || s.Gone(tree.id) || tree.scale < .85f) continue;
+                    float distance = D(tree.pos,prey.p);
+                    if (distance < 6 || distance > d-1 || Abs(tree.pos.Y-a.p.Y)>3) continue;
+                    float score = D(a.p,tree.pos)+.48f*(distance-d);
+                    if (score >= best) continue;
+                    a.coverTree = tree;
+                    best = score;
+                }
+            }
+            var trunk = a.coverTree;
+            if (trunk.id == 0 || s.Gone(trunk.id)) return;
+            var away = Safe(V(trunk.pos.X-prey.p.X,0,trunk.pos.Z-prey.p.Z));
+            var behind = trunk.pos + away*(trunk.Radius+.56f);
+            bool peek = a.age < a.peekUntil;
+            if (!peek && D(a.p,behind)<.23f && a.seekCoverAt-a.age>1.3f)
+                a.peekUntil = a.age + 1.2f;
+            var side = Vector3.Cross(Up,away)*((a.id&1)==0 ? 1 : -1);
+            var dest = behind + side*(peek && a.peekUntil-a.age<.78f ? trunk.Radius+.32f : 0);
+            float gap = D(dest,a.p);
+            if (gap<.16f) { goal=Angle(prey.p-a.p); speed=0; }
+            else { goal=Angle(dest-a.p); speed=Min(gap*3,seen ? 3.6f : 2.5f); }
         }
         void Think(Beast a, float dt)
         {
@@ -370,7 +402,7 @@ namespace Ridge
                 if (a.think <= 0 && a.kind!=K.HollowKing)
                 {
                     a.think = d < 18 ? 4 + R() * 6 : 8 + R() * 14;
-                    // Silbon already throws a call every seven seconds.
+                    // Silbon has a dedicated whistle timer.
                     if (d < 40 && a.kind != K.Silbon && a.windup <= 0 && a.leap <= 0 && (s.silence <= 0 || s.BloodMoon))
                         LocalCue(CreatureCall(a), VoiceAt(a));
                 }
@@ -390,7 +422,7 @@ namespace Ridge
                             a.grazing = a.gaze < .33f;
                             goal = face + 1.28f;
                             rage = false;
-                            a.gaze = Max(0, a.gaze + dt * (scoped ? 3.2f : focused ? 1 : -1.2f));
+                            a.gaze = Max(0, a.gaze + dt * (scoped ? 2.35f : focused ? 1.9f : -1.2f));
                             if (focused && a.gaze >= 2.05f)
                             {
                                 a.reveal = .001f;
@@ -405,20 +437,16 @@ namespace Ridge
                         }
                         else
                         {
-                            if (!focused && a.raise < 1)
-                            {
-                                rage = false;
-                                break;
-                            }
+                            if (!focused && a.raise < 1) { rage=false; break; }
                             float prior = a.reveal;
                             a.reveal += dt;
-                            if (prior < .58f && a.reveal >= .58f)
+                            if (prior < .4f && a.reveal >= .4f)
                                 s.Sound(Sfx.scream, a.p);
-                            a.raise = Max(a.raise, Sat((a.reveal - .55f) * 1.09f));
-                            rage = a.raise >= 1 && a.reveal > 1.83f;
+                            a.raise = Max(a.raise, Sat((a.reveal - .4f) / .44f));
+                            rage = a.raise >= 1 && a.reveal > .86f;
                             if (rage)
                             {
-                                float phase = (a.reveal - 1.83f) % 7.4f;
+                                float phase = (a.reveal - .86f) % 7.4f;
                                 velocity = phase < 2.75f ? 8.95f + Min(2, s.day * .052f) : phase < 5.75f ? 4.9f : 1.66f;
                                 if (phase >= 5.75f && d > 3)
                                     goal += .98f;
@@ -492,13 +520,13 @@ namespace Ridge
                         }
                         break;
                     case K.Silbon:
-                        // Circles unseen, throwing the whistle to the far side of the listener.
+                        // The sound originates at the hat. Each listener hears inverse distance.
                         if (a.recovery <= 0)
                         {
-                            s.Sound(Sfx.call, target.p + Dir(face) * (d < 9 ? 28 : 3));
+                            s.Sound(Sfx.call, VoiceAt(a));
                             a.recovery = 7;
                         }
-                        if (d > 6) goal += 1.02f;
+                        goal = face + .11f*Sin(a.age*1.3f);
                         rage = d < 7 || a.alert > 0 || a.age > 24;
                         velocity = rage ? 7.8f : seen ? 1.1f : 4.4f;
                         break;
@@ -519,15 +547,23 @@ namespace Ridge
                         velocity = !rage ? 0 : a.age % 8 < 2.5f ? 8.6f : 3.8f;
                         break;
                 }
+                if ((a.kind==K.Mimic || a.kind==K.Wendigo || a.kind==K.Watcher && !seen) &&
+                    a.age < a.urge && a.alert<=0 && d>8 && d<50 && !land.Below(a.p))
+                {
+                    rage=false;
+                    velocity=seen ? .55f : 2.9f;
+                    goal=face;
+                    Stalk(a,target,d,seen,ref goal,ref velocity);
+                }
                 if (s.BloodMoon && a.kind!=K.HollowKing && velocity>0) velocity*=1.16f;
                 a.charging = a.kind == K.Hollow || a.kind == K.Mothman ? rage : rage || a.kind != K.Watcher && d < 2.3f;
-                if (a.age > 110 && s.day < 4 && a.alert <= 0 && !(a.kind == K.Hollow && a.raise == 0))
+                if (a.kind != K.Silbon && a.age > 110 && s.day < 4 && a.alert <= 0 && !(a.kind == K.Hollow && a.raise == 0))
                 {
                     goal += PI;
                     velocity = 4;
                     a.charging = false;
                 }
-                if (a.kind < K.Wendigo && (a.kind != K.Watcher || rage) && d < 6 && a.alert <= 0 && (target.sheltered || s.day < 3 && s.structures.Any(b => b.kind == B.Fire && b.fuel > 0 && D(target.p, b.p) < 3.6f)))
+                if (a.kind != K.Silbon && a.kind < K.Wendigo && (a.kind != K.Watcher || rage) && d < 6 && a.alert <= 0 && (target.sheltered || s.day < 3 && s.structures.Any(b => b.kind == B.Fire && b.fuel > 0 && D(target.p, b.p) < 3.6f)))
                 {
                     velocity = -1.2f;
                     a.charging = false;
@@ -597,7 +633,7 @@ namespace Ridge
                 }
                 if (b.Blocks(seek+Up*a.Lift, .29f) && a.charging && a.cool <= 0)
                 {
-                    b.hp -= (a.kind == K.HollowKing ? 193 : a.kind == K.Wechuge ? 77 : a.kind == K.Warden ? 112 : a.Monster ? 43 : 22) + (int)Min(35, s.day * 1.4f);
+                    if (!b.Indestructible) b.hp -= (a.kind == K.HollowKing ? 193 : a.kind == K.Wechuge ? 77 : a.kind == K.Warden ? 112 : a.Monster ? 43 : 22) + (int)Min(35, s.day * 1.4f);
                     a.cool = 1.52f;
                     LocalCue(b.hp <= 0 ? Sfx.fracture : Sfx.impact, b.p + Up, .2f);
                     if (b.hp <= 0) LocalCue(Sfx.creak, b.p);

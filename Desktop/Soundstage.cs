@@ -25,7 +25,46 @@ namespace Ridge
                 return;
             foreach (string path in Directory.GetFiles(".", "*.wav"))
                 sounds[Path.GetFileNameWithoutExtension(path)] = LoadSound(path);
+            if (sounds.Remove("call",out var oldCall)) UnloadSound(oldCall);
+            sounds["call"] = SilbonWhistle();
             game.speech = Voice;
+        }
+        // A breathy two-part slide with a wavering, falling tail.
+        static Sound SilbonWhistle()
+        {
+            const int rate=24000, samples=rate*2;
+            using var stream=new MemoryStream();
+            using var writer=new BinaryWriter(stream);
+            writer.Write(0x46464952);
+            writer.Write(36+samples*2);
+            writer.Write(0x45564157);
+            writer.Write(0x20746d66);
+            writer.Write(16);
+            writer.Write((short)1);
+            writer.Write((short)1);
+            writer.Write(rate);
+            writer.Write(rate*2);
+            writer.Write((short)2);
+            writer.Write((short)16);
+            writer.Write(0x61746164);
+            writer.Write(samples*2);
+            double phase=0;
+            var air=new Random(73);
+            for(int i=0;i<samples;i++)
+            {
+                float t=i/(float)rate;
+                bool tail=t>.64f;
+                float u=tail ? (t-.64f)/1.36f : t/.53f;
+                float envelope=M.Sat(u*12)*M.Sat((1-u)*5);
+                double hz=(tail ? 1780-830*u*u : 1030+540*M.Ease(M.Sat(u)))+26*Math.Sin(35*t);
+                phase+=2*Math.PI*hz/rate;
+                double tone=Math.Sin(phase)+.13*Math.Sin(2*phase)+.045*(air.NextDouble()-.5);
+                writer.Write((short)(22000*envelope*tone));
+            }
+            var wave=LoadWaveFromMemory(".wav",stream.ToArray());
+            var sound=LoadSoundFromWave(wave);
+            UnloadWave(wave);
+            return sound;
         }
         void Voice(Speech clip)
         {

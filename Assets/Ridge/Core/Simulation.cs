@@ -156,7 +156,7 @@ namespace Ridge
                 if (b.kind == B.Furnace && b.fuel > 0)
                 {
                     b.fuel = Max(0,b.fuel-dt);
-                    if (b.fuel == 0) { b.open = true; s.Sound(Sfx.chime,b.p); }
+                    if (b.fuel == 0) { b.open = true; s.Sound(Sfx.pick,b.p); }
                 }
                 if (Catalog.Bed(b.kind) && b.fuel > 0)
                     b.fuel = Min(180, b.fuel + dt * (s.Wet && !Cover(b.p,.35f) ? 2 : 1));
@@ -200,6 +200,7 @@ namespace Ridge
                     continue;
                 var bag = new Bag();
                 int roll = Hash(site.id, 29, s.seed) % 100;
+                if (site.kind == Node.Camp || site.kind == Node.Stash || roll < 25) bag.Give(I.Trap);
                 bag.Give(I.Scrap, site.kind == Node.Stash ? 1 : 3);
                 bag.Give(roll % 2 == 0 ? I.Wrap : I.Cloth, 1);
                 if (roll < (site.kind == Node.Stash ? 4 : 17))
@@ -664,6 +665,7 @@ namespace Ridge
                         break;
                     if (i.action == Act.Salvage)
                     {
+                        if (piece.Indestructible) { h.Say("Iron wall  /  Unbreakable"); break; }
                         if (!Catalog.Axe(h.held)) { h.Say("Equip an axe to dismantle"); break; }
                         if (h.cool > 0) break;
                         if (piece.kind == B.Furnace && (piece.open || piece.fuel > 0)) { h.Say("Collect the iron first"); break; }
@@ -973,7 +975,7 @@ namespace Ridge
                     h.Say("There are eleven stones. Twelve shadows.",6);
                     break;
                 case Node.Dispatch:
-                    Grant(h,I.Lamp,1); Grant(h,I.Battery,3); s.Sound(Sfx.chime,z.pos);
+                    Grant(h,I.Lamp,1); Grant(h,I.Battery,3); s.Sound(Sfx.pick,z.pos);
                     h.Say("DISPATCH   /   Glider on the southwest mast. Look for G on your map.",7);
                     break;
                 case Node.SearchCamp:
@@ -1023,9 +1025,9 @@ namespace Ridge
                     break;
                 case Node.Shrine:
                     s.silence = 9;
-                    s.Sound(Sfx.call,z.pos);
+                    s.Sound(Sfx.breath,z.pos);
                     Grant(h,I.Scrap,5);
-                    h.Say("OFFERING   /   The whistle\n\nFar away means close. When it sounds beside you,\nlook for the brim of a hat across the creek.",9);
+                    h.Say("OFFERING   /   The whistle\n\nA loud whistle means distance. When it fades,\nlook for the brim of a hat nearby.",9);
                     break;
                 case Node.Cave:
                     Grant(h,I.Rock,8);
@@ -1108,7 +1110,7 @@ namespace Ridge
                     s.Sound(Sfx.fracture,vein.p, actor:h);
                     s.spent[vein.id]=--remaining;
                     if (remaining>0) h.Say(Catalog.Name(vein.item)+" / "+remaining+" more hits");
-                    else { Grant(h,vein.item,vein.amount); s.Sound(Sfx.chime,vein.p); }
+                    else { Grant(h,vein.item,vein.amount); s.Sound(Sfx.pick,vein.p); }
                     return;
                 }
                 var node=i.vr && mine ? BladeContact(s,land,h,i) : s.Look(h,land).s;

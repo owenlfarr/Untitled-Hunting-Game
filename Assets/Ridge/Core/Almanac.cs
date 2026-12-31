@@ -76,7 +76,7 @@ namespace Ridge
             new Entry(3,K.Whistler,1,"A whistle and a raised hand.","Throws a burning projectile.","Break sight behind a solid wall."),
             new Entry(3,K.Mothman,4,"Red eyes above the treeline.","Dives low over fences.","Move across its flight path."),
             new Entry(3,K.Widow,7,"Long limbs and a silk snare.","Webs a marked patch of ground.","Move early. Knife or sickle cuts silk."),
-            new Entry(4,K.Silbon,1,"Whistling on the wrong side.","Circles and attacks from the flank.","Scan opposite the sound."),
+            new Entry(4,K.Silbon,1,"A wavering whistle under a wide hat.","He follows you. Loud means far away.","Run when the whistle goes quiet."),
             new Entry(4,K.Bellwether,5,"A rising warning call.","Drains stamina and alerts the woods.","Get out of sight before it screams."),
             new Entry(4,K.Tempest,12,"Wings above a bright ground mark.","Calls lightning onto the mark.","Leave the circle. A floor buys time.")
         };
@@ -99,7 +99,33 @@ namespace Ridge
 {
     public partial class Game
     {
+        static readonly Almanac.Entry[] journal = new List<Almanac.Entry>(Almanac.Book)
+        {
+            new Almanac.Entry(0,K.HollowKing,10,"A crown of branching antlers.","Hunts during the blood moon.","Break sight and keep moving."),
+            new Almanac.Entry(0,K.Longman,1,"A towering, narrow silhouette.","Lingers among the trunks.","Keep your light ready.")
+        }.ToArray();
         int leaf = -1;
+        float nextObservation;
+        bool Known(K kind) => (settings.seenMonsters & (1 << (int)kind)) != 0;
+        void ObserveMonsters()
+        {
+            if (now<nextObservation) return;
+            nextObservation=now+.15f;
+            var eye=Self.Eye;
+            var forward=Dir(yaw,pitch);
+            foreach (var a in S.animals)
+            {
+                if (!a.Monster || a.hp<=0 || Known(a.kind) || a.kind==K.Hollow && a.raise<.1f) continue;
+                var point=a.p+Up*(a.Lift+a.Height*.7f);
+                if (Vector3.DistanceSquared(eye,point)>80*80 ||
+                    Vector3.Dot(forward,Safe(point-eye)) < (zoom ? .99f : .84f) ||
+                    !session.CanSee(eye,point)) continue;
+                settings.seenMonsters |= 1 << (int)a.kind;
+                Self.Say("Field guide updated  /  "+(a.kind==K.Silbon ? "El Silbon" : a.kind.ToString()));
+                Codec.Save(config,settings);
+                break;
+            }
+        }
         readonly Dictionary<K, int[,]> plates = new Dictionary<K, int[,]>();
 
         // Render a three-quarter view of the actual mesh once per species, using
@@ -142,17 +168,27 @@ namespace Ridge
         void Bestiary()
         {
             Panel("Field guide   /   Night visitors");
-            int total=Almanac.Book.Length;
+            int total=Almanac.Book.Length + (Known(K.Longman) ? 2 : Known(K.HollowKing) ? 1 : 0);
             leaf=(leaf+total+(k.wheel<0?1:k.wheel>0?-1:0))%total;
             for(int i=0;i<5;i++)
-                if(Button(Almanac.Names[i],212+171*i,157,166,38,i==Almanac.Book[leaf].region,18)) leaf=Almanac.First(i);
-            int area=Almanac.Book[leaf].region, start=Almanac.First(area);
+                if(Button(Almanac.Names[i],212+171*i,157,166,38,i==journal[leaf].region,18)) leaf=Almanac.First(i);
+            int area=journal[leaf].region, start=Almanac.First(area);
             for(int i=0;i<Almanac.Count(area);i++)
-                if(Button(Almanac.Book[start+i].Name,212+285*i,202,279,37,leaf==start+i,18)) leaf=start+i;
-            var e=Almanac.Book[leaf];
+                if(Button(Known(Almanac.Book[start+i].kind) ? Almanac.Book[start+i].Name : "Unidentified",212+285*i,202,279,37,leaf==start+i,18)) leaf=start+i;
+            if (Known(K.HollowKing) && Button("Hollow King",660,81,154,39,false,17)) leaf=Almanac.Book.Length;
+            if (Known(K.Longman) && Button("Longman",821,81,115,39,false,17)) leaf=Almanac.Book.Length+1;
+            var e=journal[leaf];
             Rect(212,254,851,314,0x342f26);
             Rect(216,258,285,306,0xc5b38a);
             Rect(504,258,555,306,0x222d27);
+            if (!Known(e.kind))
+            {
+                Text("?",358,352,100,Dark,255,true);
+                Text("NO SIGHTING",529,330,26,Amber);
+                Text("Observe this visitor to fill the page.",529,388,21);
+            }
+            else
+            {
             if (!plates.TryGetValue(e.kind,out var plate)) plates[e.kind]=plate=Portrait(e.kind);
             for(int y=0;y<100;y++)
                 for(int x=0;x<88;)
@@ -169,6 +205,7 @@ namespace Ridge
             Text(e.danger,529,440,21);
             Text("SURVIVAL",529,482,16,Amber);
             Text(e.counter,529,504,21);
+            }
             if(Button("< Previous",212,589,176)) leaf=(leaf+total-1)%total;
             if(Button("Controls",406,589,155)) leaf=-1;
             Text((leaf+1)+" / "+total,680,598,21,Ghost,255,true);
