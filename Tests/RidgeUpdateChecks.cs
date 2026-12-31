@@ -152,7 +152,12 @@ namespace Ridge
                 g.page=Page.Pause;
                 g.Step(new Keys{mx=720,my=503,click=true},.02f);
                 g.Step(new Keys(),.02f);
-                Expect(g.page==Page.Guide && g.ui.Count>300,"open illustrated guide");
+                Expect(g.page==Page.Guide,"open undiscovered guide page");
+                int blank=g.ui.Count;
+                var local=Almanac.Book[Almanac.First(Almanac.Region(g.Self.p,g.S.seed))].kind;
+                g.settings.seenMonsters|=1<<(int)local;
+                g.Step(new Keys(),.02f);
+                Expect(g.page==Page.Guide && g.ui.Count>blank && g.ui.Count>300,"open illustrated guide");
                 g.page=Page.Map;
                 g.Step(new Keys{mx=800,my=105,click=true},.02f);
                 g.Step(new Keys{mx=522,my=382,click=true},.02f);
