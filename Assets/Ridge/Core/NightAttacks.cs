@@ -64,7 +64,7 @@ namespace Ridge
                         if (!h.online || !h.Alive || y < -.08f || y > 1.91f - h.lift || D(h.p, rock.p) > .47f) continue;
                         h.damageYaw = Angle(-rock.velocity);
                         h.Hurt(rock.ice ? 34 : 17, rock.ice ? "Wechuge" : "Whistler");
-                        if (rock.ice) h.warm = Max(0, h.warm - 18);
+                        // The heavy stone deals physical damage only.
                         rock.life = 0;
                         break;
                     }

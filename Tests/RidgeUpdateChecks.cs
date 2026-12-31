@@ -78,7 +78,7 @@ namespace Ridge
             var upgraded=Codec.Decode<Bag>(Codec.Encode(old));
             Expect(upgraded.qty.Length==(int)I.Count && upgraded.Slots==1 && upgraded[I.Scrap]==9,"retired tools in 4.0 save");
             Expect(Catalog.Recipes.All(r=>r.item!=I.Maul && r.item!=I.Saber && r.item!=I.Hammer),"retired recipes");
-            Expect(Almanac.Book.Select(e=>e.kind).Distinct().Count()==14 && !Almanac.Book.Any(e=>e.kind==K.Longman),"complete bestiary");
+            Expect(Almanac.Book.Select(e=>e.kind).Distinct().Count()==15 && !Almanac.Book.Any(e=>e.kind==K.Longman),"complete bestiary");
             foreach(var e in Almanac.Book)
                 Expect(Game.Portrait(e.kind).Cast<int>().Count(p=>p!=0)>80,"illustrated "+e.kind);
             for(int r=0;r<5;r++)

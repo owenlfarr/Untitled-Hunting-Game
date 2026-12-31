@@ -42,7 +42,7 @@ namespace Ridge
     }
     public enum K
     {
-        Buck, Elk, BlackBear, Coyote, Turkey, Rabbit, Squirrel, Wolf, Fox, Boar, BrownBear, Moose, MountainLion, Badger, Hollow, Whistler, Watcher, Mimic, Burrower, Longman, Silbon, Mothman, Wendigo, Wechuge, Raker, Bellwether, Widow, Warden, Tempest, HollowKing
+        Buck, Elk, BlackBear, Coyote, Turkey, Rabbit, Squirrel, Wolf, Fox, Boar, BrownBear, Moose, MountainLion, Badger, Hollow, Whistler, Watcher, Mimic, Burrower, Longman, Silbon, Mothman, Wendigo, Wechuge, Raker, Bellwether, Widow, Warden, Tempest, HollowKing, Hidebehind
     }
     public enum Node
     {
@@ -144,8 +144,8 @@ namespace Ridge
         "FIELD TAPE    /    SIDE B\n\nThe animal made no tracks until it stood up. After that\nit wore the same boots as my father.",
         "PENCIL ON A BEAM\n\nKeep the fire fed. When the birds go quiet, count the legs."
     };
-        static readonly int[] Health = { 44, 76, 105, 39, 19, 12, 9, 55, 22, 92, 210, 154, 89, 36, 305, 220, 275, 320, 245, 350, 260, 310, 385, 495, 295, 355, 325, 590, 520, 1160 };
-        static readonly float[] Sizes = { 1, 1.33f, .92f, .68f, .66f, .34f, .22f, .88f, .51f, .77f, 1.39f, 1.53f, .83f, .39f, 1, 1, 1, 1, 1, 1, 1.14f, 1.09f, 1.34f, 1.5f, .93f, 1.27f, .86f, 1.54f, 1.42f, 2.08f };
+        static readonly int[] Health = { 44, 76, 105, 39, 19, 12, 9, 55, 22, 92, 210, 154, 89, 36, 305, 220, 275, 320, 245, 350, 260, 310, 385, 495, 295, 355, 325, 590, 520, 1160, 285 };
+        static readonly float[] Sizes = { 1, 1.33f, .92f, .68f, .66f, .34f, .22f, .88f, .51f, .77f, 1.39f, 1.53f, .83f, .39f, 1, 1, 1, 1, 1, 1, 1.14f, 1.09f, 1.34f, 1.5f, .93f, 1.27f, .86f, 1.54f, 1.42f, 2.08f, 1.12f };
         public static int HP(K k) => Health[(int)k];
         public static float Size(K k) => Sizes[(int)k];
         public static bool Axe(I i) => i == I.Axe || i == I.IronAxe || i == I.SteelAxe;

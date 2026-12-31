@@ -197,12 +197,12 @@ namespace Ridge
             }
             if (run.traveller != null && (!run.traveller.Valid || !Position(run.traveller.p))) return false;
             return run.animals != null && run.animals.Count <= 1024 &&
-                run.animals.All(a => a != null && a.kind >= K.Buck && a.kind <= K.HollowKing && Position(a.p)) &&
+                run.animals.All(a => a != null && a.kind >= K.Buck && a.kind <= K.Hidebehind && Position(a.p)) &&
                 run.structures != null && run.structures.Count <= 16384 &&
                 run.structures.All(b => b != null && (uint)b.kind < Catalog.Plans.Length && (uint)b.level <= 4 && Position(b.p) &&
                     (b.kind != B.Chest || Inventory(b.box))) &&
                 run.drops != null && run.drops.All(d => d != null && d.item >= I.None && d.item < I.Count &&
-                    d.species >= K.Buck && d.species <= K.HollowKing && Position(d.p)) &&
+                    d.species >= K.Buck && d.species <= K.Hidebehind && Position(d.p)) &&
                 run.sounds != null && run.sounds.Count <= 4096 && run.sounds.All(ValidCue) &&
                 run.tracks != null && run.tracks.All(t => t != null && Position(t.p)) &&
                 run.arrows != null && run.arrows.All(a => a != null && Position(a.tip)) &&

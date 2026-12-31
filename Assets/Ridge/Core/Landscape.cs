@@ -473,8 +473,8 @@ namespace Ridge
             foreach (var shard in state.shards)
             {
                 var trail=Safe(shard.velocity);
-                Blob(shard.p,shard.ice ? 0x81baca : Art.Bone,.16f,.19f,.16f,5);
-                Rod(shard.p,shard.p-trail*.74f,.059f,shard.ice ? 0x427282 : Art.Cloth);
+                Blob(shard.p,shard.ice ? 0x766454 : Art.Bone,.16f,.19f,.16f,5);
+                Rod(shard.p,shard.p-trail*.74f,.059f,shard.ice ? 0x514236 : Art.Cloth);
             }
             foreach (var a in state.arrows)
             {
@@ -754,7 +754,7 @@ namespace Ridge
             {
                 bool ice=a.kind==K.Wechuge;
                 var raised=a.p+Up*(a.Height*.86f)+Dir(a.yaw+1)*.49f;
-                Blob(raised,ice ? 0xacebff : 0xff9b56,.18f,.23f,.18f,5);
+                Blob(raised,ice ? 0x88725d : 0xff9b56,.18f,.23f,.18f,5);
                 for (int n=0;n<7;n++)
                     Blob(raised+Dir(time*6+n*Turn/7)*(.15f+.35f*a.windup),Art.Bone,.026f,.037f,.026f,5);
             }

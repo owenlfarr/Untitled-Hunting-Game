@@ -13,6 +13,7 @@ namespace Ridge
         readonly Vector3[] soles = new Vector3[12], velocities = new Vector3[12];
         float frameDt, focus, sight=18, precipitation, cloud, mist, muffling;
         bool snowing;
+        public float HearthVolume { get; private set; }
         public float RainVolume => snowing ? 0 : .16f * precipitation * (1-.84f*muffling);
         public Vector4 caveVolume;
         public Vector3 nearPeak,secondPeak;
@@ -206,6 +207,7 @@ namespace Ridge
                     fire = b.p + Up * .72f;
                     firePower = .42f + .026f * Sin(now * 13);
                 }
+            HearthVolume = firePower>0 ? Sat(1-Vector3.Distance(fire,eye)/9) : 0;
             if (run.traveller != null && run.traveller.change < .65f &&
                 Vector3.Distance(run.traveller.p,eye) < Vector3.Distance(lantern,eye))
                 lantern = run.traveller.p + Up*1.02f + Dir(run.traveller.yaw+.74f)*.55f;

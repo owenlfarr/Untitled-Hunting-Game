@@ -60,7 +60,7 @@ namespace Ridge
             K.Mothman or K.Tempest => Sfx.wings,
             K.Mimic or K.Wendigo => Sfx.mimic,
             K.Wechuge => Sfx.fracture,
-            K.Whistler => Sfx.whistle,
+            K.Whistler => Sfx.breath,
             K.Watcher => Sfx.breath,
             K.Raker => Sfx.rasp,
             K.Bellwether or K.Warden => Sfx.creak,
@@ -124,7 +124,7 @@ namespace Ridge
             {
                 int beat = (int)s.elapsed;
                 float soundRoll = Rand(s.seed, beat, 739);
-                nextForestSound = s.elapsed + 7 + 8 * Rand(s.seed, beat, 740);
+                nextForestSound = s.elapsed + 15 + 16 * Rand(s.seed, beat, 740);
                 bool windy = s.Wet || s.Weather == Sky.Wind;
                 var sound = windy ? soundRoll < .5f ? Sfx.creak : Sfx.rustle :
                     soundRoll < .5f ? Sfx.chirp : soundRoll < .8f ? Sfx.rustle : Sfx.twig;
@@ -132,16 +132,9 @@ namespace Ridge
             }
             if (s.Night && (s.omen -= dt) <= 0)
             {
-                s.omen = s.BloodMoon ? 5 + R()*9 : 12 + R() * 21;
-                var listener = s.players.Find(a => a.online && a.Alive);
-                if (listener != null)
-                {
-                    var cue = R();
-                    ForestSound(cue < .22f ? Sfx.rustle : cue < .41f ? Sfx.whistle : cue < .58f ? Sfx.rasp :
-                        cue < .72f ? Sfx.twig : cue < .88f ? Sfx.howl : Sfx.breath, 2 + R() * 2, 3 + 12 * R());
-                    if (cue < .18f)
-                        s.silence = 4;
-                }
+                s.omen = 27 + R()*34;
+                if (s.silence <= 0)
+                    ForestSound(R()<.44f ? Sfx.whistle : Sfx.rustle, Turn*R(), 14+R()*13);
             }
             if (s.clock >= 360 && s.clock < 361 && s.nextEvent > 11)
                 s.nextEvent = 9;
@@ -190,7 +183,7 @@ namespace Ridge
                 var a = AddAnimal(k, p, Angle(h.p - p) + (k == K.Hollow ? 1.28f : 0));
                 a.territory = region + 1;
                 s.encounters++;
-                if (k != K.Silbon) LocalCue(CreatureCall(a), VoiceAt(a));
+                a.think = 8 + R()*7;
                 s.visitors++;
                 if (first)
                 {
@@ -229,6 +222,9 @@ namespace Ridge
         // Commit to one trunk for a few seconds instead of scanning the forest every tick.
         void Stalk(Beast a, Hunter prey, float d, bool seen, ref float goal, ref float speed)
         {
+            bool hide = a.kind == K.Hidebehind;
+            if (hide && a.coverTree.id!=0 && !s.Gone(a.coverTree.id) && D(a.p,a.coverTree.pos)<2 && seen)
+                a.seekCoverAt=Max(a.seekCoverAt,a.age+3);
             if (a.age >= a.seekCoverAt)
             {
                 a.seekCoverAt = a.age + 4 + Rand(a.id,(int)a.age,s.seed)*2;
@@ -238,8 +234,9 @@ namespace Ridge
                 {
                     if (!tree.Tree || s.Gone(tree.id) || tree.scale < .85f) continue;
                     float distance = D(tree.pos,prey.p);
-                    if (distance < 6 || distance > d-1 || Abs(tree.pos.Y-a.p.Y)>3) continue;
-                    float score = D(a.p,tree.pos)+.48f*(distance-d);
+                    if (distance < 6 || distance > (hide ? d+2 : d-1) || Abs(tree.pos.Y-a.p.Y)>3) continue;
+                    if (hide && (tree.scale<1.12f)) continue;
+                    float score = D(a.p,tree.pos)+(hide ? .76f : .48f)*(distance-d);
                     if (score >= best) continue;
                     a.coverTree = tree;
                     best = score;
@@ -249,6 +246,18 @@ namespace Ridge
             if (trunk.id == 0 || s.Gone(trunk.id)) return;
             var away = Safe(V(trunk.pos.X-prey.p.X,0,trunk.pos.Z-prey.p.Z));
             var behind = trunk.pos + away*(trunk.Radius+.56f);
+            if (hide)
+            {
+                // A glance interrupts the peek, even midway through the slide.
+                if (seen) a.peekUntil=a.age+1.45f;
+                var lateral=Vector3.Cross(Up,away)*((a.id&1)==0 ? 1 : -1);
+                bool show=!seen && a.age>=a.peekUntil && D(a.p,behind)<trunk.Radius+1;
+                var aim=behind+(show ? lateral*(trunk.Radius+.22f) : Vector3.Zero);
+                float remaining=D(aim,a.p);
+                goal=remaining<.045f ? Angle(prey.p-a.p) : Angle(aim-a.p);
+                speed=remaining<.045f ? 0 : Min(remaining*16,seen ? 7 : remaining<1 ? 1.2f : 4);
+                return;
+            }
             bool peek = a.age < a.peekUntil;
             if (!peek && D(a.p,behind)<.23f && a.seekCoverAt-a.age>1.3f)
                 a.peekUntil = a.age + 1.2f;
@@ -285,6 +294,9 @@ namespace Ridge
                         if (Vector3.Dot(Dir(h.yaw,h.pitch), Safe(chest-h.Eye)) > .70f &&
                             (Visible(h.Eye,chest) || Visible(h.Eye,chest+Up*.56f))) seen=true;
                     }
+                    if(a.kind==K.Hidebehind && !h.menu && D(a.p,h.p)<80 &&
+                        Vector3.Dot(Dir(h.yaw,h.pitch),Safe(a.p+Up*1.95f-h.Eye))>.979f)
+                        focused=true;
                     if (a.territory > 0 && Almanac.Region(h.p,s.seed) != a.territory-1) continue;
                     float r = D(a.p, h.p);
                     if (r < d)
@@ -401,9 +413,9 @@ namespace Ridge
                 float pace = Min(5.62f, 3.56f + s.day * .065f);
                 if (a.think <= 0 && a.kind!=K.HollowKing)
                 {
-                    a.think = d < 18 ? 4 + R() * 6 : 8 + R() * 14;
+                    a.think = 14 + R() * 15;
                     // Silbon has a dedicated whistle timer.
-                    if (d < 40 && a.kind != K.Silbon && a.windup <= 0 && a.leap <= 0 && (s.silence <= 0 || s.BloodMoon))
+                    if (d < 29 && a.kind != K.Hidebehind && a.kind != K.Silbon && a.windup <= 0 && a.leap <= 0 && (s.silence <= 0 || s.BloodMoon))
                         LocalCue(CreatureCall(a), VoiceAt(a));
                 }
                 switch (a.kind)
@@ -519,6 +531,11 @@ namespace Ridge
                             velocity = rage ? 4.5f : 0;
                         }
                         break;
+                    case K.Hidebehind:
+                        rage=d<3.6f || a.alert>0;
+                        velocity=rage ? 7 : focused ? 0 : 2.75f;
+                        if (!rage) Stalk(a,target,d,focused,ref goal,ref velocity);
+                        break;
                     case K.Silbon:
                         // The sound originates at the hat. Each listener hears inverse distance.
                         if (a.recovery <= 0)
@@ -580,7 +597,8 @@ namespace Ridge
                 (a.kind == K.Hollow || a.kind == K.Wendigo || a.kind == K.Watcher ||
                  a.kind == K.Burrower || a.kind == K.Mimic || a.kind == K.Warden))
                 LocalCue(BattleCry(a.kind), VoiceAt(a));
-            a.yaw += Delta(a.yaw, goal) * Min(1, dt * 6.8f);
+            bool sidestep=a.kind==K.Hidebehind && !a.charging;
+            a.yaw += Delta(a.yaw, sidestep ? face : goal) * Min(1, dt * 6.8f);
             if (d < 1.72f && Abs(diff.Y-a.Lift) < 2.25f && a.charging && a.cool <= 0 && !s.structures.Any(b => b.Blocks((a.p + target.p) * .5f, d * .5f) && b.kind == B.Window) && Visible(a.p + Up * (.95f+a.Lift), target.p + Up * .97f))
             {
                 a.cool = 2.2f;
@@ -606,7 +624,7 @@ namespace Ridge
                 velocity = 0;
             Vector3 Advance()
             {
-                var p = a.p + Dir(a.yaw) * dt * velocity;
+                var p = a.p + Dir(sidestep ? goal : a.yaw) * dt * velocity;
                 p.Y = a.kind==K.Mothman || a.kind==K.Tempest ? land.Y(p.X,p.Z) : Ground(p);
                 return p;
             }
@@ -645,7 +663,8 @@ namespace Ridge
                 return;
             if (Blocked(seek))
             {
-                a.yaw += 1.56f;
+                if (sidestep) goal+=1.56f;
+                else a.yaw += 1.56f;
                 seek = Advance();
                 if (Blocked(seek))
                     return;

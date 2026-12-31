@@ -154,9 +154,14 @@ namespace Ridge
         public int id, listener, actor; public I tool; public Sfx sound; public Vector3 p; public float at;
         // Use the same attenuation on both platforms. A gunshot carries much
         // farther than a tool hit or footstep. Leave room for concurrent cues.
+        public static float WhistleGain(float distance)
+        {
+            float far=Sat(distance/54);
+            return .004f + .76f * far * far;
+        }
         public float Volume(Vector3 ear)
         {
-            if (sound == Sfx.call) return .065f + .9f * Sat(Vector3.Distance(ear,p)/54);
+            if (sound == Sfx.call) return WhistleGain(Vector3.Distance(ear,p));
             bool player = actor != 0;
             float range = sound == Sfx.gun ? 150 : sound == Sfx.step ? (player ? 38 : 26) :
                 player && (sound == Sfx.axe || sound == Sfx.fracture) ? 90 :

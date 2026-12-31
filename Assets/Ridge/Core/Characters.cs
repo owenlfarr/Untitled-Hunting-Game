@@ -9,14 +9,14 @@ namespace Ridge
         static Rig Horror(K k, Rig r)
         {
             bool longman = k == K.Longman, mimic = k == K.Mimic, watch = k == K.Watcher, burrow = k == K.Burrower;
-            int c = k == K.Mothman ? 0x1a171e : k == K.Wendigo ? 0x524941 : k == K.Wechuge ? 0x354654 : k == K.Silbon ? 0x553930 : longman ? 0x272324 : watch ? 0x393e32 : mimic ? 0x784432 : burrow ? 0x533832 : 0xb5a78d;
+            int c = k == K.Mothman ? 0x1a171e : k == K.Wendigo ? 0x524941 : k == K.Wechuge ? 0x382921 : k == K.Silbon ? 0x553930 : longman ? 0x272324 : watch ? 0x393e32 : mimic ? 0x784432 : burrow ? 0x533832 : 0xb5a78d;
             int pale = watch ? 0x76745c : 0xcabc99;
             r.neck = V(0, 1.83f, .09f);
             r.shoulder = V(.249f, 1.63f, .03f);
             r.hip = V(.116f, .99f, 0);
             var g = r.core;
             var h = r.head;
-            if (k>=K.Raker)
+            if (k>=K.Raker && k!=K.Hidebehind)
             {
                 c=k==K.Warden?0x554637:k==K.Raker?0x682e21:k==K.Widow?0x281c30:k==K.Tempest?0x263257:0x46382e;
                 pale=k==K.Tempest?0x99c9dd:k==K.Widow?0xd1c2ad:0xba966c;
@@ -101,23 +101,43 @@ namespace Ridge
                     h.Ball(V(.078f*j,.105f,.155f),.079f,.091f,.055f,0xa4120c);
                 }
             }
-            if (k == K.Wendigo || k == K.Wechuge)
+            if (k == K.Wendigo)
             {
-                bool ice = k == K.Wechuge;
-                if (ice) StagSkull(h);
-                pale = ice ? 0x8facb5 : 0x928471;
-                if (ice) g.Ball(V(0,1.54f,-.12f),.47f,.49f,.29f,c,8,5,.3f);
-                for (int j=-1;j<=1;j+=2)
+                StagSkull(h);
+                pale=0x998269;
+                for(int j=-1;j<=1;j+=2)
                 {
-                    h.Tube(V(j*.082f,.03f,.12f),V(j*.053f,-.28f,.18f),.044f,.019f,pale);
-                    for (int n=0;n<6;n++)
-                    {
-                        var basePt = ice ? V(.073f*j*n,1.69f,-.13f) : V(.08f*j,.19f,0);
-                        var tip = ice ? basePt + V(.21f*j,.66f-.067f*n,-.13f) : V(j*(.24f+.056f*n),.51f-.05f*n,-.13f);
-                        var geo = ice ? g : h;
-                        geo.Tube(basePt,tip,ice ? .12f : .048f,.012f,pale,5);
-                        if (!ice) h.Tube(tip,tip+V(j*.09f,.22f,.053f),.022f,0,Bone);
-                    }
+                    var fork=V(.33f*j,.46f,-.1f);
+                    h.Tube(V(.09f*j,.17f,0),fork,.06f,.036f,0x624638);
+                    h.Tube(fork,fork+V(.21f*j,.29f,-.11f),.04f,0,Bone);
+                    h.Tube(fork,fork+V(-.03f*j,.25f,.06f),.033f,0,Bone);
+                }
+            }
+            if (k == K.Wechuge)
+            {
+                pale=0x674837;
+                r.neck=V(0,1.69f,.31f);
+                r.shoulder=V(.38f,1.58f,.06f);
+                g.Ball(V(0,1.51f,-.12f),.5f,.52f,.39f,c,9,6,.3f);
+                h.Ball(V(0,-.035f,.17f),.192f,.122f,.135f,0x241916);
+                for(int j=-1;j<=1;j+=2)
+                {
+                    h.Tube(V(.13f*j,-.1f,.2f),V(.17f*j,.09f,.32f),.046f,0,Bone);
+                    for(int i=0;i<6;i++)
+                        g.Tube(V(j*(.12f+i*.056f),1.89f-i*.039f,.04f),
+                            V(j*(.18f+i*.061f),1.42f-i*.048f,.25f),.11f,0,i%2==0?0x211913:0x493324,5);
+                }
+            }
+            if (k==K.Hidebehind)
+            {
+                c=0x211a17;
+                pale=0x30241d;
+                r.shoulder=V(.132f,1.65f,.02f);
+                for(int i=0;i<13;i++)
+                {
+                    float x=(i-6)*.025f;
+                    h.Tube(V(x,.22f,.052f),V(x*1.24f,-.31f-.15f*Sin(i*4),.147f),
+                        .036f,0,i%2==0?c:Ink,4);
                 }
             }
             if (burrow)
@@ -152,7 +172,7 @@ namespace Ridge
                 for (int j = -1; j <= 1; j += 2)
                 {
                     float y = 1.27f + i * .051f;
-                    g.Tube(V(j * (.13f + i * .018f), y + .052f, .043f), V(j * .028f, y, .09f + i * .017f), .021f, .012f, watch || longman ? 0x484138 : 0x88644d, 5);
+                    g.Tube(V(j * (.13f + i * .018f), y + .052f, .043f), V(j * .028f, y, .09f + i * .017f), .021f, .012f, k==K.Hidebehind ? Ink : watch || longman ? 0x484138 : 0x88644d, 5);
                 }
             h.Ball(V(0, .076f, .028f), .14f, .198f, .152f, mimic ? Ink : pale, 8, 5, .15f);
             h.Ball(V(0, -.011f, .154f), .052f, k == K.Whistler ? .097f : .044f, .032f, Ink);
@@ -193,7 +213,7 @@ namespace Ridge
             {
                 float d = j;
                 h.Ball(V(d * .065f, .117f, .151f), .052f, .044f, .034f, Ink);
-                h.Ball(V(d * .065f, .112f, .18f), .012f, .009f, .008f, watch ? 0xfff8cf : 0xfb8042);
+                h.Ball(V(d * .065f, .112f, .18f), .012f, .009f, .008f, k==K.Hidebehind ? 0xffbf52 : watch ? 0xfff8cf : 0xfb8042);
                 if (watch || longman)
                     for (int i = 0; i < 4; i++)
                     {
@@ -204,6 +224,7 @@ namespace Ridge
                 var leg = d < 0 ? r.hindL : r.hindR;
                 var elbow = V(.089f * d, -.53f, -.122f);
                 var wrist = V(.15f * d, -1.08f, .24f);
+                if(k==K.Hidebehind) { elbow=V(.03f*d,-.65f,0); wrist=V(0,-1.28f,.08f); }
                 if (k==K.HollowKing) { elbow*=1.42f; wrist=V(.23f*d,-1.35f+.08f*d,.29f); }
                 arm.Tube(Vector3.Zero, elbow, .086f, .041f, c);
                 arm.Tube(elbow, wrist, .055f, .027f, c);

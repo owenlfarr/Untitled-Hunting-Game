@@ -69,7 +69,7 @@ namespace Ridge
             new Entry(0,K.Hollow,1,"A buck that never flees.","It unfolds under a steady gaze.","Break eye contact or brace for a sprint."),
             new Entry(0,K.Mimic,2,"A familiar voice among the trunks.","Singles out isolated hunters.","Stay within nine metres of a friend."),
             new Entry(1,K.Wendigo,6,"A pale rack. A voice behind you.","Runs at noise or turns of your back.","Face it. Stay quiet. Back away."),
-            new Entry(1,K.Wechuge,10,"Bone muzzle and a crown of ice.","Ice shards drain warmth on impact.","Sidestep when it raises its hand."),
+            new Entry(1,K.Wechuge,10,"Dark mane and hooked tusks.","Hurls heavy stones at your last position.","Sidestep when it raises its hand."),
             new Entry(2,K.Burrower,1,"Low body tucked against stone.","Ambushes close to its nest.","Stay clear of the den. Watch cave bends."),
             new Entry(2,K.Raker,3,"Crouching shape. A short hiss.","Leaps for your last position.","Sidestep just after the hiss."),
             new Entry(2,K.Warden,9,"Heavy shoulders at the palisade.","Crushes buildings and barricades.","Reinforce walls. Place stakes outside."),
@@ -77,6 +77,7 @@ namespace Ridge
             new Entry(3,K.Mothman,4,"Red eyes above the treeline.","Dives low over fences.","Move across its flight path."),
             new Entry(3,K.Widow,7,"Long limbs and a silk snare.","Webs a marked patch of ground.","Move early. Knife or sickle cuts silk."),
             new Entry(4,K.Silbon,1,"A wavering whistle under a wide hat.","He follows you. Loud means far away.","Run when the whistle goes quiet."),
+            new Entry(4,K.Hidebehind,2,"Two amber eyes beside a trunk.","Slips behind bark when you look.","Keep it in sight. Give the tree space."),
             new Entry(4,K.Bellwether,5,"A rising warning call.","Drains stamina and alerts the woods.","Get out of sight before it screams."),
             new Entry(4,K.Tempest,12,"Wings above a bright ground mark.","Calls lightning onto the mark.","Leave the circle. A floor buys time.")
         };
@@ -174,7 +175,7 @@ namespace Ridge
                 if(Button(Almanac.Names[i],212+171*i,157,166,38,i==journal[leaf].region,18)) leaf=Almanac.First(i);
             int area=journal[leaf].region, start=Almanac.First(area);
             for(int i=0;i<Almanac.Count(area);i++)
-                if(Button(Known(Almanac.Book[start+i].kind) ? Almanac.Book[start+i].Name : "Unidentified",212+285*i,202,279,37,leaf==start+i,18)) leaf=start+i;
+                if(Button(Known(Almanac.Book[start+i].kind) ? Almanac.Book[start+i].Name : "Unidentified",212+855/Almanac.Count(area)*i,202,855/Almanac.Count(area)-6,37,leaf==start+i,18)) leaf=start+i;
             if (Known(K.HollowKing) && Button("Hollow King",660,81,154,39,false,17)) leaf=Almanac.Book.Length;
             if (Known(K.Longman) && Button("Longman",821,81,115,39,false,17)) leaf=Almanac.Book.Length+1;
             var e=journal[leaf];
