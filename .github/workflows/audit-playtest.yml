@@ -1,0 +1,35 @@
+name: Scan playtest downloads
+on:
+  push:
+    branches: [audit/playtest-03f04ec]
+permissions:
+  actions: read
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Fetch original archives and check CI digests
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir archives
+          cd archives
+          for id in 18359804051 18361915583 18361736164; do
+            gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > "$id.zip"
+          done
+          sha256sum -c - <<'HASHES'
+          25b3f000aafc7221c611f3c8739fadd1986a447094a46c377cc0024e300e0f0a  18359804051.zip
+          c9613ccb35933555b8eab89ee636e15ea723e7387c1277ecfecb32308816423b  18361915583.zip
+          8844e314f918a988e9a60cb96567d38307c71c736b237a404cdcd258804641f1  18361736164.zip
+          HASHES
+      - name: Scan without executing packaged content
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq clamav
+          sudo systemctl stop clamav-freshclam || true
+          sudo freshclam
+          clamscan --version
+          clamscan --recursive --infected --alert-exceeds-max --max-filesize=400M --max-scansize=1800M archives
