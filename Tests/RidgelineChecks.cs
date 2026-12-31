@@ -37,6 +37,24 @@ namespace Ridge
                 h.bag[I.Iron]==96 && h.bag[I.Scrap]==94 && h.bag[I.Fiber]==99,"first post costs only the blueprint");
             var b=new Piece{ kind=B.ZipPost,p=w.Point(0,43),postId=s.serial++,hp=260 };
             s.structures.Add(b);
+            var fence=new Piece { kind=B.Wall, p=a.p+V(0,0,1.5f), hp=100 };
+            s.structures.Add(fence);
+            Expect(sim.CheckLine(a,b,out _)=="","nearby wall outside lift does not block a zipline");
+            s.structures.Remove(fence);
+            bool cleared=false;
+            for(int x=-300;x<=300 && !cleared;x+=30)
+            {
+                var low=new Piece {kind=B.ZipPost,p=w.Point(x,-175)};
+                var far=new Piece {kind=B.ZipPost,p=w.Point(x,175)};
+                if(sim.CheckLine(low,far,out float rise)!="" || rise<1) continue;
+                cleared=true;
+                for(int j=0;j<=350;j++)
+                {
+                    var q=Zipline.Cable(low.p,far.p,j/350f,rise);
+                    if(q.Y-Zipline.Harness<w.Y(q.X,q.Z)+.59f) throw new Exception("ridge clearance");
+                }
+            }
+            Expect(cleared,"raised zipline route clears a real ridge");
             var ask=new Controls{ action=Act.ZipBuy,post=a.postId,destination=b.postId };
             var price=Zipline.Price(Vector3.Distance(a.p,b.p));
             Expect(s.BuildCost(B.ZipPost,a.p).SequenceEqual(s.BuildCost(B.ZipPost,b.p)) &&

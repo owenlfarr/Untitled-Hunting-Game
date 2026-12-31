@@ -32,6 +32,30 @@ namespace Ridge
             game.Start(false,false,3031);
             var h = game.Self;
             var state = game.S;
+            var rod = new RodMotion();
+            Expect(!rod.Sample(false,false,true,false,.76f,default) &&
+                rod.Sample(false,false,true,false,.19f,default) &&
+                !rod.Sample(false,false,true,false,.02f,default),"one forward VR flick casts once");
+            int catches=0;
+            for(int i=0;i<40;i++)
+            {
+                float a=i*.32f;
+                if(rod.Sample(true,true,false,true,0,V(.11f,.1f*MathF.Sin(a),.1f*MathF.Cos(a)))) catches++;
+            }
+            Expect(catches==1,"offhand circles reel once per bite");
+            var downed = new Hunter();
+            downed.Hurt(200);
+            Expect(downed.down==80,"80 seconds for a revive");
+            var equipped = h.held;
+            game.Step(new Keys { vr=true, tab=true }, .03f);
+            game.Step(new Keys { vr=true, click=true, mx=515, my=98 }, .03f);
+            Expect(game.settings.left && Codec.Decode<Prefs>(File.ReadAllText(game.config)).left &&
+                h.held==equipped, "pack transfers equipped tool to left hand and saves preference");
+            game.Step(new Keys { vr=true, back=true },.03f);
+            game.Step(new Keys { vr=true, back=true },.03f);
+            game.Step(new Keys { vr=true, click=true, mx=745,my=444 },.03f);
+            Expect(!game.settings.left && h.held==equipped, "pause transfers tool back to right hand");
+            game.Step(new Keys { vr=true, back=true },.03f);
             game.Step(k,.03f);
             Frame();
             Expect(game.watchDrawn && game.ui.Count>25 && !game.view.mobile && !game.view.blur &&

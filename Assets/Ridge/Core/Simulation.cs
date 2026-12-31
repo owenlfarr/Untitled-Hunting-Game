@@ -355,7 +355,7 @@ namespace Ridge
                 s.Sound(Sfx.pulse, h.Eye,h.id);
             if (h.bite > 0)
             {
-                if (h.held != I.Rod || !h.Alive || D(h.p,h.bobber) > 10 || s.elapsed > h.bite + 2.8f)
+                if (h.held != I.Rod || !h.Alive || D(h.p,h.bobber) > 10 || s.elapsed > h.bite + (h.vr ? 5f : 2.8f))
                 { h.bite = 0; h.Say("Line went slack"); }
                 else if (s.elapsed >= h.bite && s.elapsed - dt < h.bite) s.Sound(Sfx.splash,h.bobber);
             }
@@ -410,7 +410,7 @@ namespace Ridge
             h.walk += stride;
             if (!h.climbing && !h.freeFlight && h.fall == 0 &&
                 (falling || h.moving && !c.crouch && prev != (int)(h.walk / 1.82f)))
-                s.Sound(h.p.Y <= 0 && !land.Below(h.p) ? Sfx.splash : falling ? Sfx.thud : Sfx.step, h.p);
+                s.Sound(h.p.Y <= 0 && !land.Below(h.p) ? Sfx.splash : falling ? Sfx.thud : Sfx.step, h.p, actor:falling ? null : h);
             if (s.creative)
             {
                 h.hp = h.energy = h.water = h.food = 100;
@@ -528,13 +528,13 @@ namespace Ridge
                             h.shells++;
                         }
                         h.cool = .12f;
-                        s.Sound(Sfx.load, h.p);
+                        s.Sound(Sfx.load, h.p, actor:h);
                         break;
                     }
                     if (h.held == I.Rifle && h.rounds < 5 && b[I.Round] > 0 || h.held == I.Shotgun && h.shells < 2 && b[I.Shell] > 0)
                     {
                         h.reload = 1.5f;
-                        s.Sound(Sfx.load, h.p);
+                        s.Sound(Sfx.load, h.p, actor:h);
                     }
                     else
                         h.Say("No reload available");
@@ -668,7 +668,8 @@ namespace Ridge
                         if (h.cool > 0) break;
                         if (piece.kind == B.Furnace && (piece.open || piece.fuel > 0)) { h.Say("Collect the iron first"); break; }
                         if (piece.box?.Slots > 0) { h.Say("Empty the cache first"); break; }
-                        s.Sound(Sfx.fracture, piece.p);
+                        h.strike = piece.p;
+                        s.Sound(Sfx.fracture, piece.p, actor:h);
                         h.actionTime = .4f;
                         h.cool = .45f;
                         if(piece.kind==B.ZipPost) s.Unlink(piece.postId);
@@ -722,7 +723,7 @@ namespace Ridge
             float travel=offset.Length(), limit=dt*5.6f;
             float oldY=h.p.Y;
             h.p=travel>limit ? h.p+offset*(limit/travel) : target;
-            if(authority && (int)(h.p.Y*3)!=(int)(oldY*3)) s.Sound(Sfx.step,h.p);
+            if(authority && (int)(h.p.Y*3)!=(int)(oldY*3)) s.Sound(Sfx.step,h.p, actor:h);
             h.fall=0;
             if(travel<=limit && (speed>0 && y>=h.landing.Y || speed<0 && y<=h.climbBase))
                 h.climbing=false;
@@ -1050,7 +1051,7 @@ namespace Ridge
             h.cool = h.vr ? .27f : .53f - .04f * power;
             h.actionTime = .43f;
             h.noise = 2;
-            s.Sound(Sfx.axe, h.strike);
+            s.Sound(Sfx.axe, h.strike, actor:h);
             s.spent[z.id] = left = System.Math.Max(0, left - power);
             if (left == 0)
             {
@@ -1094,9 +1095,9 @@ namespace Ridge
                 return;
             I item = h.held;
             if(h.web>0 && (item==I.Knife || item==I.Sickle))
-            { h.web=0; h.cool=.36f; h.actionTime=.4f; s.Sound(Sfx.rustle,h.p); h.Say("Cut free");return; }
+            { h.web=0; h.cool=.36f; h.actionTime=.4f; s.Sound(Sfx.rustle,h.p, actor:h); h.Say("Cut free");return; }
             bool melee = Catalog.Melee(item);
-            if (item == I.Rod) { Fish(h); return; }
+            if (item == I.Rod) { Fish(h,i); return; }
             if (item == I.Pickaxe || item == I.Sickle)
             {
                 bool mine=item==I.Pickaxe;
@@ -1104,7 +1105,7 @@ namespace Ridge
                 {
                     int remaining=s.spent.TryGetValue(vein.id,out int hp) ? hp : vein.Hits;
                     h.strike=vein.p; h.cool=h.vr ? .3f : .55f; h.actionTime=.42f;
-                    s.Sound(Sfx.fracture,vein.p);
+                    s.Sound(Sfx.fracture,vein.p, actor:h);
                     s.spent[vein.id]=--remaining;
                     if (remaining>0) h.Say(Catalog.Name(vein.item)+" / "+remaining+" more hits");
                     else { Grant(h,vein.item,vein.amount); s.Sound(Sfx.chime,vein.p); }
@@ -1116,7 +1117,7 @@ namespace Ridge
                     int left=s.spent.TryGetValue(node.id,out int hits)?hits:mine?3:1;
                     if(left<=0) return;
                     h.strike=node.pos+Up*.35f; h.cool=i.vr ? .27f : .55f; h.actionTime=.42f;
-                    s.Sound(mine?Sfx.fracture:Sfx.rustle,node.pos);
+                    s.Sound(mine?Sfx.fracture:Sfx.rustle,node.pos, actor:h);
                     s.spent[node.id]=--left;
                     if (left>0) h.Say("Ore vein / "+left+" more hits");
                     else if (mine) { Grant(h,I.Ore,3);Grant(h,I.Sulfur,1+(node.id&1));Grant(h,I.Rock,2); }
@@ -1150,7 +1151,7 @@ namespace Ridge
                 h.actionTime = .4f;
                 s.arrows.Add(new Shaft { owner = h.id, tip = eye, velocity = dir * (31 + 59 * i.draw) + Up * (3.05f * i.draw),
                     remaining = 44 + 102 * i.draw, damage = 26 + 49 * i.draw });
-                s.Sound(Sfx.bow, eye);
+                s.Sound(Sfx.bow, eye, actor:h);
                 return;
             }
             Beast hit = null;
@@ -1205,7 +1206,7 @@ namespace Ridge
             h.cool = melee ? Catalog.Axe(item) || item == I.Spear ? .58f : .35f : .8f;
             h.flash = melee ? 0 : .12f;
             h.noise = h.flash > 0 ? 8 : 1.2f;
-            s.Sound(melee ? Sfx.thud : Sfx.gun, eye);
+            s.Sound(melee ? Sfx.thud : Sfx.gun, eye, actor:h);
             if (hit == null)
                 return;
             if (!melee)

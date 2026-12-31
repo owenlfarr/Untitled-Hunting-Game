@@ -170,6 +170,7 @@ namespace Ridge
                 deer.yaw = PI/2; deer.gait = now*4;
             }
             a.raise = Ease(Sat((Sin(now * .203f) - .74f) * 4.3f));
+            view.party = menu ? null : session;
             view.xr = vr;
             renderBase = null;
             view.Begin(menu ? backdrop.s : S, menu ? backdrop.land : session.Land, menu ? backdrop.s.players[0] : POV, now, menu, settings.low, zoom);

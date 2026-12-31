@@ -105,7 +105,7 @@ function stage(project, work, tools) {
 }
 function checkPackage(badging, names, xml) {
   const line = badging.split(/\r?\n/).find(x=>x.startsWith("package: ")) || ''
-  ensure(line.includes("name='com.northfork.hushridge'") && line.includes("versionCode='14'") &&
+  ensure(line.includes("name='com.northfork.hushridge'") && line.includes("versionCode='15'") &&
     line.includes("versionName='"+version+"'"),'Unexpected application ID or version: '+line)
   ensure(badging.includes("android.permission.INTERNET"), 'Missing Internet permission')
   ensure(/^targetSdkVersion:'34'$/m.test(badging), 'Quest must target SDK 34')

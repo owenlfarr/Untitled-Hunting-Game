@@ -540,7 +540,7 @@ namespace Ridge
                 foreach(var post in state.structures)
                     if(post.kind==B.ZipPost && post.hp>0) cablePosts[post.postId]=post;
                 foreach(var line in state.cables)
-                    if(cablePosts.TryGetValue(line.a,out var a) && cablePosts.TryGetValue(line.b,out var b)) DrawLine(a,b);
+                    if(cablePosts.TryGetValue(line.a,out var a) && cablePosts.TryGetValue(line.b,out var b)) DrawLine(a,b,line.rise);
             }
             foreach (var b in state.structures)
             {

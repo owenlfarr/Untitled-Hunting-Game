@@ -126,7 +126,7 @@ namespace Ridge
             float distance=Vector3.Distance(post.p,target.p);
             Text(Almanac.Names[Almanac.Region(target.p,S.seed)],799,219,24);
             Text("E "+(int)target.p.X+"  /  N "+(int)target.p.Z,799,251,17,Ghost);
-            Text((int)Ceiling(distance)+" m   /   "+(int)Ceiling(Zipline.Duration(post.p,target.p))+" s",799,284,22,Sea);
+            Text((int)Ceiling(distance)+" m   /   "+(int)Ceiling(Zipline.Duration(post.p,target.p,S.CableRise(post.postId,target.postId)))+" s",799,284,22,Sea);
             Rect(799,327,253,2,0x556057);
             void Command(Act action)
             {

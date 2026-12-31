@@ -112,7 +112,12 @@ namespace Ridge
         new Recipe(I.Pickaxe,1,true,w,3,r,6,f,3),new Recipe(I.Sickle,1,true,(int)I.Iron,1,t,3,f,2),
         new Recipe(I.Stew,2,true,(int)I.Haunch,1,(int)I.Water,1,(int)I.Berry,3),
         new Recipe(I.Glider,1,true,t,24,c,14,f,12,m,8,(int)I.Iron,4),
-        new Recipe(I.ScaleArmor,1,true,(int)I.Scales,12,c,2,f,4)
+        new Recipe(I.ScaleArmor,1,true,(int)I.Scales,12,c,2,f,4),
+        new Recipe(I.Battery,1,true,m,3,(int)I.Sulfur,2,(int)I.Iron,1),
+        new Recipe(I.Water,1,true,(int)I.Dirty,1,c,1,r,2),
+        new Recipe(I.Scrap,3,true,(int)I.Iron,1),
+        new Recipe(I.Fiber,2,true,c,1),
+        new Recipe(I.Stew,2,true,(int)I.Fillet,1,(int)I.Corn,1,(int)I.Bean,1,(int)I.Water,1)
     };
         public static Blueprint[] Plans ={
         new Blueprint("Campfire",70,w,3,r,2),new Blueprint("Floor",180,w,10),new Blueprint("Wall",160,w,9),

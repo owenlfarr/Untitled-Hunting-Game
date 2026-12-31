@@ -17,7 +17,7 @@ namespace Ridge
             return gap >= 0 && gap <= (kind == B.Footing ? .56f : .21f);
         }
 
-        Vector3 Half
+        internal Vector3 Half
         {
             get
             {

@@ -61,7 +61,7 @@ namespace Ridge
             hit = directional ? .46f : 0;
             if (hp <= 0)
             {
-                down = 55;
+                down = 80;
                 light = false;
                 Say("Downed   /   A teammate can revive you", 5);
             }
@@ -148,17 +148,20 @@ namespace Ridge
     }
     public class Cue
     {
-        public int id, listener; public Sfx sound; public Vector3 p; public float at;
+        public int id, listener, actor; public I tool; public Sfx sound; public Vector3 p; public float at;
         // Use the same attenuation on both platforms. A gunshot carries much
         // farther than a tool hit or footstep. Leave room for concurrent cues.
         public float Volume(Vector3 ear)
         {
-            float range = sound == Sfx.gun ? 140 : sound == Sfx.step ? 26 :
+            bool player = actor != 0;
+            float range = sound == Sfx.gun ? 150 : sound == Sfx.step ? (player ? 38 : 26) :
+                player && (sound == Sfx.axe || sound == Sfx.fracture) ? 90 :
                 sound == Sfx.timber || sound == Sfx.thunder ? 100 : 64;
             float gain = sound == Sfx.step ? .43f : sound == Sfx.gun || sound == Sfx.impact ||
                 sound == Sfx.thunder || sound == Sfx.fracture ? .56f : .71f;
             float d = Max(0,Vector3.Distance(ear,p)-2) / range;
-            return gain * Sat(1-d) / (1+2.6f*d);
+            if (player) gain = sound == Sfx.step ? .68f : sound == Sfx.gun ? .94f : .84f;
+            return gain * Sat(1-d) / (1+(player ? 1.55f : 2.6f)*d);
         }
         public float Pitch => .935f + Rand(id,1,3)*.129f;
     }
@@ -190,7 +193,7 @@ namespace Ridge
         public bool Night => clock >= 360;
         public float Light => Min(Ease(Sat((clock + 22) / 51)) + Ease(Sat((clock - (NightEnd - 25)) / 47)), 1 - Ease(Sat((clock - 305) / 77)) + Ease(Sat((clock - (NightEnd - 25)) / 47)));
         public bool Wet => Weather == Sky.Storm || Weather == Sky.Rain || Weather == Sky.Hurricane || Weather == Sky.Hail;
-        public void Sound(Sfx s, Vector3 p, int listener = 0)
+        public void Sound(Sfx s, Vector3 p, int listener = 0, Hunter actor = null)
         {
             // One harvest can grant several materials in a single tick.
             if (s == Sfx.pick && sounds.Count > 0)
@@ -198,7 +201,7 @@ namespace Ridge
                 var prev = sounds[sounds.Count-1];
                 if (prev.sound==s && prev.at==elapsed && prev.p==p) return;
             }
-            sounds.Add(new Cue { id = serial++, sound = s, p = p, at = elapsed, listener = listener });
+            sounds.Add(new Cue { id = serial++, sound = s, p = p, at = elapsed, listener = listener, actor = actor?.id ?? 0, tool = actor?.held ?? I.None });
         }
         public Hunter Find(int id)
         {
@@ -241,7 +244,8 @@ namespace Ridge
                 return h.flying ? "Bank to steer   /   Pull back to slow" : "Step off a ledge   /   A D steer   W dive   S flare";
             }
             if (h.held == I.Rod)
-                return h.bite == 0 ? "Cast into water" : elapsed < h.bite ? "Wait for a bite" : "BITE! Reel in";
+                return h.bite == 0 ? (h.vr ? "Hold trigger and flick rod forward" : "Cast into water") :
+                    elapsed < h.bite ? "Wait for a bite" : h.vr ? "BITE! Grip and turn the reel" : "BITE! Reel in";
             var focus = Look(h, w);
             if (h.vr)
             {

@@ -42,7 +42,7 @@ namespace Ridge
             }
             void Open(Game g)
             {
-                g.Step(new Keys { mx = 152, my = 402, click = true }, .01f);
+                g.Step(new Keys { mx = 152, my = 454, click = true }, .01f);
                 Expect(g.page == Page.Join && g.lobby != null, "open browser from title");
             }
             void Click(Game g, int x, int y) => g.Step(new Keys { mx = x, my = y, click = true }, .01f);

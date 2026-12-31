@@ -5,6 +5,36 @@ using static Ridge.M;
 
 namespace Ridge
 {
+    // Sample in rod space so locomotion and snap turns cannot wind the reel.
+    internal sealed class RodMotion
+    {
+        float wind, angle, peak;
+        bool winding, casting, sent;
+        public void Reset() { winding=casting=sent=false; wind=0; }
+        public bool Sample(bool line, bool bite, bool trigger, bool grip, float pitch, Vector3 reel)
+        {
+            if (!line)
+            {
+                wind=0; winding=false;
+                if (!trigger) { casting=sent=false; return false; }
+                if (!casting) { casting=true; peak=pitch; }
+                peak=Max(peak,pitch);
+                if (sent || peak-pitch<.38f || pitch>.46f) return false;
+                return sent=true;
+            }
+            if (casting) Reset();
+            if (!bite || sent || !grip || reel.LengthSquared()>.31f*.31f ||
+                reel.Y*reel.Y+reel.Z*reel.Z<.0016f)
+            { winding=false; return false; }
+            float next=Atan2(reel.Y,reel.Z);
+            float delta=Delta(angle,next);
+            if (winding && Abs(delta)<1.35f) wind+=delta;
+            winding=true;
+            angle=next;
+            if (Abs(wind)<Turn*.8f) return false;
+            return sent=true;
+        }
+    }
     public class Shaft
     {
         internal Shaft Copy() => (Shaft)MemberwiseClone();
@@ -76,13 +106,13 @@ namespace Ridge
                     return true;
             return false;
         }
-        void Fish(Hunter h)
+        void Fish(Hunter h, Controls input)
         {
             h.cool = .35f;
             if (h.bite > 0)
             {
                 if (s.elapsed < h.bite) h.Say("Too soon / Cast again");
-                else if (D(h.p, h.bobber) <= 10 && s.elapsed < h.bite + 2.8f)
+                else if (D(h.p, h.bobber) <= 10 && s.elapsed < h.bite + (input.vr ? 5f : 2.8f))
                 {
                     Grant(h, I.Fish, 2);
                     Grant(h, I.Scales, 3);
@@ -94,7 +124,7 @@ namespace Ridge
             }
             for (float d = 1; d <= 8; d += .25f)
             {
-                var p = h.p + Dir(h.yaw) * d;
+                var p = h.p + Dir(input.vr ? input.aimY : h.yaw) * d;
                 if (land.Shore(p.X, p.Z) > -.45f) continue;
                 p.Y = .04f;
                 if (!Visible(h.Eye, p)) break;

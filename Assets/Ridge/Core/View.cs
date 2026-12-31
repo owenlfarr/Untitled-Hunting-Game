@@ -229,6 +229,7 @@ namespace Ridge
                 firePower = 1.32f * Sat(h.flash / .11f);
             }
         }
+        internal Session party;
         public void Render(Hunter h, int plan, int rot, float drawStrength, bool zoom, bool pack, Vector3? wrist = null, Matrix4x4? aimPose = null)
         {
             World();
@@ -237,7 +238,7 @@ namespace Ridge
                 if(rider.online && rider.Riding && rider.Alive && D(eye,rider.p)<85) Trolley(rider);
             foreach (var m in state.players)
                 if (m.online && m.id != h.id && !m.dead)
-                    Body(m);
+                    Body(m, false, party?.PresentedPlayer(m));
             worldComplete?.Invoke();
             if (title)
                 return;
@@ -466,8 +467,18 @@ namespace Ridge
             }
         }
         readonly Geo[] rangerHeads=new Geo[4], rangerJackets=new Geo[3];
-        void Body(Hunter m, bool self = false)
+        void Body(Hunter m, bool self = false, Hunter presented = null)
         {
+            bool timed = presented != null && !ReferenceEquals(m,presented);
+            if (timed) m = presented;
+            if (!self && m.strike != Vector3.Zero && m.actionTime > .05f && m.actionTime < .24f &&
+                (Catalog.Axe(m.held) || m.held == I.Pickaxe) && D(eye,m.strike) < 32)
+            {
+                float age = .24f - m.actionTime;
+                for (int i=0; i<6; i++)
+                    Blob(m.strike + (Dir(i*2.4f)*1.7f + Up*(.5f+i*.46f))*age - Up*(8*age*age),
+                        m.held == I.Pickaxe ? Art.Iron : Art.Honey, .018f,.036f,.014f);
+            }
             if (!self && m.held==I.Glider && !m.climbing && !m.Riding) Wing(m);
             int jacket = Sleeve(m);
             var origin = m.p + (m.vr ? V(m.eye.X, 0, m.eye.Z) : Vector3.Zero);
@@ -516,7 +527,7 @@ namespace Ridge
             bool pc = !m.vr && !self && m.Alive && !m.climbing && !m.Riding && m.held != I.Glider;
             bool left = m.left ^ (pc && m.held == I.Bow);
             Vector3 support = default;
-            var desktop = pc ? PcPose(m, Max(0, animationTime-state.elapsed), out support) : default;
+            var desktop = pc ? PcPose(m, timed ? 0 : Max(0, animationTime-state.elapsed), out support) : default;
             for (int j = -1; j <= 1; j += 2)
             {
                 float swing = m.vr ? 0 : Sin(m.walk * 2.78f) * j * (m.moving ? .99f : .1f);

@@ -421,7 +421,7 @@ namespace Ridge
                 string hint = zoom ? null : S.Hint(h, session.Land);
                 if (hint != null)
                 {
-                    var t = (h.held == I.Rod && !S.FacingTrader(h) ? (vr ? "TRIGGER   " : "[LMB]   ") : h.climbing || hint.StartsWith("Swing") ? "" : vr ? "GRIP   " : "[E]   ") + hint;
+                    var t = (h.held == I.Rod && !S.FacingTrader(h) ? (vr ? "" : "[LMB]   ") : h.climbing || hint.StartsWith("Swing") ? "" : vr ? "GRIP   " : "[E]   ") + hint;
                     float w = t.Length * 10.9f + 40;
                     Rect(640 - w * .5f, 492, w, 44, Dark, 215);
                     Text(t, 640, 503, 22, Paper, 255, true);
@@ -465,6 +465,17 @@ namespace Ridge
                 Text(s, 640, 122, 20, Amber, 255, true);
             }
         }
+        public void SwapToolHand()
+        {
+            settings.left = !settings.left;
+            pull = 0;
+            Codec.Save(config, settings);
+        }
+        void HandButton(float x, float y, float width)
+        {
+            if (Button(settings.left ? "Switch to right hand" : "Switch to left hand", x, y, width, 40, false, 20))
+                SwapToolHand();
+        }
         void Pause()
         {
             Panel(session.Serving || session.Remote ? "Party  /  Time continues" : "Paused");
@@ -489,6 +500,7 @@ namespace Ridge
                 Text(session.code == Lobby.Public ? "Public lobby" : "Invite   " + RoomLabel, 679, 303, 24, Sea);
             if (session.Serving && lobby != null)
                 Text(lobby.status,679,340,20,lobby.failed ? Red : lobby.listed ? Sea : Amber);
+            if (vr) HandButton(679, 425, 330);
             if (Button("Monster book", 679, 485, 330))
             {
                 leaf = Almanac.First(Almanac.Region(Self.p,S.seed));
@@ -580,7 +592,8 @@ namespace Ridge
             if (!allow && p.allowEcho)
                 session.ForgetVoice();
             p.allowEcho = allow;
-            p.left = Toggle("Left hand", p.left, 652, 168);
+            if (vr) HandButton(652, 168, 404);
+            else p.left = Toggle("Left hand", p.left, 652, 168);
             p.seated = Toggle("Seated VR", p.seated, 652, 219);
             p.smooth = Toggle("Smooth turn", p.smooth, 652, 270);
             p.comfort = Toggle("Comfort edges", p.comfort, 652, 321);
@@ -601,10 +614,10 @@ namespace Ridge
             if (Button("Open illustrated bestiary", 211, 599, 370))
                 leaf = Live ? Almanac.First(Almanac.Region(Self.p,S.seed)) : 0;
             string[] pc = { "WASD  Move    Shift  Run    Ctrl  Crouch    Space  Jump", "E  Interact / revive    LMB  Attack    RMB  Aim    R  Reload", "1-6  Use slot / assign in pack    Wheel  Tools    F  Light    V  Talk    Esc  Pause", "Tab  Pack    C  Craft    B  Build    R  Rotate    LMB  Place", "H  Heal   G  Eat   T  Drink   J  Repair   U  Upgrade   Axe  Dismantle   M  Map" };
-            string[] xr = { "Left stick moves. Right turns. Menu opens map and saves.", "Grip and pull to grab. Swing to chop. Hold trigger to dismantle.", "B pack   X build   Y craft   A light / rotate   Main trigger places", "Raise your off wrist and look at it. Press A to cycle the watch.", "Draw with off grip. Grip belt ammo and insert into gun." };
+            string[] xr = { "Left stick moves. Right turns. Menu opens map and saves.", "Grip and pull to grab. Swing to chop. Hold trigger to dismantle.", "B pack   X build   Y craft   A light / rotate   Main trigger places", "Raise your off wrist and look at it. Press A to cycle the watch.", "Draw with off grip. Grip belt ammo and insert into gun.", "Release grips and triggers. Hands close + Y swaps hands." };
             int i = 0;
             foreach (var line in vr ? xr : pc)
-                Text(line, 212, 165 + 34 * i++, 21);
+                Text(line, 212, 165 + (vr ? 30 : 34) * i++, 21);
             Text("BEFORE DARK", 212, 361, 20, Amber);
             Text("Build a fire for 3 timber and 2 stone. Cook or boil with it.\nPlace a workbench for 5 timber and 2 stone. Stand by it to craft.\nRecipes > More has picks and sickles. Mine rocks. Smelt ore in a furnace.", 212, 404, 21, Paper);
             Text("AT NIGHT", 212, 503, 20, Amber);

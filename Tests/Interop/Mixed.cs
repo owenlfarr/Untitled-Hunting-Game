@@ -91,7 +91,7 @@ class Mixed {
         }
         try{
             using(var host=new PC.Game(Path.Combine(path,"host"))){
-                TapPc(host,152,402);TapPc(host,960,424);TapPc(host,801,516);
+                TapPc(host,152,454);TapPc(host,960,424);TapPc(host,801,516);
                 if(!host.Live || host.session.code!="PUBLIC")throw new Exception("public host");
                 Tap(716,352);
                 Wait(host,()=>headset.lobby?.rooms.Count==1,"PC public lobby on VR server list");
@@ -99,12 +99,32 @@ class Mixed {
                 Wait(host,()=>headset.Live && host.S.players.Count==2 && host.S.players[1].vr && host.S.players[1].hand==hand && host.S.players[1].fingers==13,"Quest join and hand pose on PC host");
                 using (var extra=new PC.Game(Path.Combine(path,"extra"))) {
                     companion=extra;
-                    TapPc(extra,152,402);
+                    TapPc(extra,152,454);
                     Wait(host,()=>PC.Checks.HasOneRoom(extra),"public listing for late PC");
                     TapPc(extra,600,303);
                     Wait(host,()=>extra.Live && headset.S.players.Count==3 &&
                         extra.session.id!=headset.session.id && extra.session.id!=host.session.id &&
                         extra.S.players[1].vr,"three mixed seats and ownership");
+                    headset.SwapToolHand();
+                    (k.hand,k.other)=(k.other,k.hand);
+                    Wait(host,()=>host.S.players[1].left && extra.S.players[1].left &&
+                        extra.S.players[1].hand==k.hand,"hand swap reaches both PCs");
+                    headset.SwapToolHand();
+                    (k.hand,k.other)=(k.other,k.hand);
+                    Wait(host,()=>!host.S.players[1].left && !extra.S.players[1].left,"right hand restored");
+                    host.Self.held=PC.I.Rifle;
+                    host.Self.rounds=2;
+                    Wait(host,()=>headset.S.players[0].held==I.Rifle && extra.S.players[0].held==PC.I.Rifle,"rifle equipped");
+                    host.Step(new PC.Keys{click=true},.03f);
+                    bool seenVR=false,seenPC=false;
+                    Wait(host,()=>{
+                        while(headset.session.TakeSound(out var vrCue))
+                            if(vrCue.actor==host.Self.id && vrCue.sound==Sfx.gun)
+                                seenVR=headset.session.PresentedPlayer(headset.S.players[0]).flash>0;
+                        while(extra.session.TakeSound(out var pcCue))
+                            if(pcCue.actor==host.Self.id && pcCue.sound==PC.Sfx.gun) seenPC=true;
+                        return seenVR && seenPC;
+                    },"PC shot reaches both listeners with VR muzzle flash");
                     host.S.day=10;
                     host.S.clock=359.92f;
                     Wait(host,()=>headset.S.BloodMoon && extra.S.BloodMoon && extra.S.NightEnd==840,"Blood Moon on all three");
@@ -124,7 +144,7 @@ class Mixed {
                 Wait(guest,()=>headset.Live && (args[0]=="lan" || headset.lobby.listed),"Quest private host");
                 string code=headset.session.code;
                 if(code.Length!=12)throw new Exception("wrong code length");
-                TapPc(guest,152,402);
+                TapPc(guest,152,454);
                 guest.Step(new PC.Keys{typed=PC.Lobby.Format(code).ToLowerInvariant()},.014f);
                 TapPc(guest,998,302);
                 Wait(guest,()=>guest.Live && guest.S.players.Count==2 && guest.session.id!=headset.session.id && guest.S.seed==headset.S.seed && guest.S.players[0].vr,"PC joins private VR host with formatted code, two seats and same world");

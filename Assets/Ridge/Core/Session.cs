@@ -169,6 +169,7 @@ namespace Ridge
         // simulation, HUD, audio and renderer consume indices or allocations.
         static bool Position(Vector3 p) => p.LengthSquared() < 100000000;
         static bool ValidCue(Cue c) => c != null && c.id > 0 && (uint)c.listener <= 4 &&
+            (uint)c.actor <= 4 && c.tool >= I.None && c.tool < I.Count &&
             c.sound >= Sfx.step && c.sound <= Sfx.call && Position(c.p);
         static bool Inventory(Bag bag) => bag?.qty?.Length == (int)I.Count;
         public bool Valid()
@@ -183,7 +184,7 @@ namespace Ridge
             if (run == null) return true;
             if (run.players == null || run.players.Count < 1 || run.players.Count > 4 ||
                 run.day < 1 || run.weather < 0 || run.weather > (int)Sky.Quake ||
-                !(run.clock >= 0 && run.clock <= 841) || run.spent == null || run.cables==null || run.cables.Count>16384 || run.ambushes==null || run.ambushes.Count>64 ||
+                !(run.clock >= 0 && run.clock <= 841) || run.spent == null || run.cables==null || run.cables.Count>16384 || run.cables.Any(c=>!(c.rise>=0 && c.rise<=120)) || run.ambushes==null || run.ambushes.Count>64 ||
                 run.ambushes.Any(a=>!Position(a.landing) || !run.spent.ContainsKey(a.id)) || run.originalCamps?.Length > 16384) return false;
             for (int i = 0; i < run.players.Count; i++)
             {
@@ -261,6 +262,31 @@ namespace Ridge
             }
         }
         bool recorded;
+        // Start remote gestures on receipt of the same reliable packet as their sound.
+        // A busy connection can coalesce every snapshot of a short muzzle flash.
+        readonly Cue[] gestures = new Cue[5];
+        readonly float[] gestureAge = new float[5];
+        internal Hunter PresentedPlayer(Hunter h)
+        {
+            if (h.id < 1 || h.id >= gestures.Length || !h.Alive || h.id == id) return h;
+            var cue = gestures[h.id];
+            if (cue == null) return h;
+            // Equipment snapshots can trail the action on the ordered stream.
+            if (cue.tool != h.held && State.elapsed >= cue.at) return h;
+            float age = gestureAge[h.id];
+            var pose = h.PresentationCopy();
+            pose.held = cue.tool;
+            if (cue.sound == Sfx.load)
+            {
+                if (!h.vr) pose.reload = Math.Max(0, 1.5f-age);
+                return pose;
+            }
+            bool chop = cue.sound == Sfx.axe || cue.sound == Sfx.fracture;
+            pose.strike = chop ? cue.p : Vector3.Zero;
+            pose.actionTime = Math.Max(0, (chop ? .43f : .4f) - age);
+            pose.flash = cue.sound == Sfx.gun ? Math.Max(0, .12f-age) : 0;
+            return pose;
+        }
         int lastCue;
         bool orderedAudio;
         readonly Queue<Cue> playback = new Queue<Cue>();
@@ -277,6 +303,13 @@ namespace Ridge
             {
                 if (playback.Count >= 128) playback.Dequeue();
                 playback.Enqueue(cue);
+                if (cue.actor > 0 && cue.actor != id && cue.actor < gestures.Length &&
+                    (cue.sound == Sfx.axe || cue.sound == Sfx.fracture || cue.sound == Sfx.thud ||
+                     cue.sound == Sfx.gun || cue.sound == Sfx.bow || cue.sound == Sfx.load || cue.sound == Sfx.rustle))
+                {
+                    gestures[cue.actor] = cue;
+                    gestureAge[cue.actor] = 0;
+                }
             }
             return true;
         }
@@ -325,6 +358,7 @@ namespace Ridge
             // Saved cues are visual history, not sounds from this session.
             lastCue = State.serial - 1;
             playback.Clear();
+            Array.Clear(gestures,0,gestures.Length);
             if (!ranked)
             {
                 save.keys.TryGetValue(Identity, out id);
@@ -843,6 +877,9 @@ namespace Ridge
         }
         public void Update(float dt, Controls c, bool pause = false)
         {
+            for (int i=1; i<gestures.Length; i++)
+                if (gestures[i] != null && (gestureAge[i] += dt) > (gestures[i].sound == Sfx.load ? 1.55f : .52f))
+                    gestures[i] = null;
             if (!pause) cameraOffset *= MathF.Exp(-dt * 14);
             if (Remote)
             {

@@ -217,8 +217,10 @@ namespace Ridge.UnityClient
         Vector3 last, headPos, mainPosition, lastOther, swingStart, priorBlade;
         I priorTool;
         Quaternion stable = Quaternion.identity, otherRotation = Quaternion.identity, drawPose;
+        readonly RodMotion rodMotion = new RodMotion();
+        float signalledBite;
         readonly Belt ammoBelt = new Belt();
-        bool tracked, armed, nocked, holding, grippingBar;
+        bool tracked, armed, nocked, holding, grippingBar, lastLeft;
         Vector3 grabAt; float grippedAt;
         int heldAlly, heldNode; Vector3 grabTarget; B grabType;
         float lastHit, previousAction;
@@ -267,8 +269,31 @@ namespace Ridge.UnityClient
             var l = InputDevices.GetDeviceAtXRNode(XRNode.LeftHand);
             var r = InputDevices.GetDeviceAtXRNode(XRNode.RightHand);
             var prefs = g.settings;
+            bool craft = Edge(Get(l, CommonUsages.secondaryButton), ref y);
+            if (craft && g.Captured && g.plan < 0 && g.Self?.Alive == true &&
+                !g.Self.climbing && !g.Self.Riding && !nocked && Tracked(l) && Tracked(r) &&
+                !Get(l, CommonUsages.gripButton) && !Get(r, CommonUsages.gripButton) &&
+                !Get(l, CommonUsages.triggerButton) && !Get(r, CommonUsages.triggerButton) &&
+                (PositionOf(l)-PositionOf(r)).sqrMagnitude < .22f*.22f)
+            {
+                g.SwapToolHand();
+                craft = false;
+            }
             var main = prefs.left ? l : r;
             var off = prefs.left ? r : l;
+            if (lastLeft != prefs.left)
+            {
+                lastLeft = prefs.left;
+                // A change of controller is not a swing, grip, or trigger edge.
+                tracked = holding = armed = nocked = removing = grippingBar = false;
+                (last, lastOther) = (lastOther, last);
+                ammoBelt.Reset();
+                lastSwing = Time.unscaledTime;
+                trigger = Get(main, CommonUsages.triggerButton);
+                grip = Get(main, CommonUsages.gripButton);
+                aux = Get(off, CommonUsages.gripButton);
+                main.SendHapticImpulse(0, .36f, .065f);
+            }
             var ls = Axis(l);
             var rs = Axis(r);
             if (ls.sqrMagnitude < .0225f) ls = Vector2.zero;
@@ -365,7 +390,7 @@ namespace Ridge.UnityClient
             }
             k.tab = Edge(Get(r, CommonUsages.secondaryButton), ref b);
             k.build = Edge(Get(l, CommonUsages.primaryButton), ref x);
-            k.craft = Edge(Get(l, CommonUsages.secondaryButton), ref y);
+            k.craft = craft;
             k.back = Edge(Get(l, CommonUsages.menuButton), ref cancel);
             if (!g.Captured)
             {
@@ -373,6 +398,8 @@ namespace Ridge.UnityClient
             }
             if (!g.Captured || g.plan >= 0 || g.Self == null || g.Self.climbing || !Catalog.Gun(g.Self.held))
                 ammoBelt.Reset();
+            if (!g.Captured || g.plan>=0 || g.Self?.held != I.Rod || g.Self.climbing || !tracked || !hands || Mathf.Abs(turn)>9)
+                rodMotion.Reset();
             if (g.plan >= 0 && g.Captured)
             {
                 // Keep the main trigger's rising edge. Selecting a blueprint
@@ -571,6 +598,21 @@ namespace Ridge.UnityClient
                         priorTool=I.None;
                         armed = false;
                     }
+                    if (tool == I.Rod)
+                    {
+                        float biteAt = g.Self.bite;
+                        bool bite = biteAt > 0 && g.S.elapsed >= biteAt;
+                        if (bite && signalledBite != biteAt)
+                        {
+                            signalledBite = biteAt;
+                            main.SendHapticImpulse(0,.8f,.24f);
+                        }
+                        var reel = Quaternion.Inverse(handPose) * (other-mainPosition) - new Vector3(0,-.03f,.09f);
+                        float tilt = Mathf.Asin(Mathf.Clamp((handPose*Vector3.forward).y,-1,1));
+                        k.click = valid && rodMotion.Sample(biteAt>0,bite,on,two,tilt,N(reel));
+                        if (k.click) main.SendHapticImpulse(0,.38f,.076f);
+                        if (two && biteAt>0) k.openPack=false;
+                    }
                     if (tool == I.Bow)
                     {
                         float gap = Vector3.Distance(other, mainPosition);
@@ -613,7 +655,7 @@ namespace Ridge.UnityClient
                     if (holding || k.interact)
                         k.click = false;
                     k.right = (Catalog.Gun(tool) || tool == I.Glass) && Vector3.Dot(forward, handPose * Vector3.forward) > .956f && face.z > .05f && face.z < .57f && Mathf.Abs(face.x) < .25f;
-                    if (Vector3.Distance(other, headPos) < .217f && auxDown && !nocked)
+                    if (Vector3.Distance(other, headPos) < .217f && auxDown && !nocked && tool!=I.Rod)
                     {
                         k.openPack = false;
                         if (Get(off, CommonUsages.triggerButton))

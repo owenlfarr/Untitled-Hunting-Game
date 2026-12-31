@@ -217,7 +217,7 @@ namespace Ridge
                 case I.Corn: return "Restores 20 hunger.";
                 case I.Bean: return "Restores hunger and energy.";
                 case I.Squash: return "Restores hunger and thirst.";
-                case I.Rod: return "Click to cast by water.\nClick on a bite to reel in.";
+                case I.Rod: return vr ? "Hold trigger, flick forward.\nOn bite, grip and circle reel." : "Click to cast by water.\nClick on a bite to reel in.";
                 case I.Knife:
                     return "Quick close-range strikes.";
                 case I.Spear:
@@ -394,7 +394,9 @@ namespace Ridge
             Panel("Field pack");
             if (page != old)
                 return;
-            Text("IN HAND", 510, 95, 17, Ghost);
+            if (vr) {
+                if (Button(settings.left ? "L > R" : "R > L", 472, 80, 105, 42, false, 21)) SwapToolHand();
+            } else Text("IN HAND", 510, 95, 17, Ghost);
             Icon((int)h.held, 590, 76, 48);
             Text(Catalog.Name(h.held), 650, 89, 24, Amber);
             Page[] pages = { Page.Pack, Page.Craft, Page.Build, Page.Cache };
