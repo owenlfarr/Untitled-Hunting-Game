@@ -23,115 +23,10 @@ namespace Ridge
             active = IsAudioDeviceReady();
             if (!active)
                 return;
+            // The bank is mastered offline. Load the actual takes, including both whistles.
             foreach (string path in Directory.GetFiles(".", "*.wav"))
-            {
-                string name=Path.GetFileNameWithoutExtension(path);
-                if(name!="call" && name!="whistle") sounds[name]=Master(path,name);
-            }
-            sounds["call"]=Whistle(true,73);
-            sounds["whistle"]=Whistle(false,17);
-            sounds["whistle1"]=Whistle(false,33);
-            sounds["whistle2"]=Whistle(false,51);
+                sounds[Path.GetFileNameWithoutExtension(path)] = LoadSound(path);
             game.speech = Voice;
-        }
-        // Work on the bundled mono PCM clips once at load time. Leave other
-        // formats to Raylib and never process microphone packets here.
-        static Sound Master(string path,string name)
-        {
-            var bytes=File.ReadAllBytes(path);
-            if(bytes.Length<46 || BitConverter.ToInt32(bytes,16)!=16 ||
-               BitConverter.ToInt16(bytes,20)!=1 || BitConverter.ToInt16(bytes,22)!=1 ||
-               BitConverter.ToInt16(bytes,34)!=16 || BitConverter.ToInt32(bytes,36)!=0x61746164)
-                return LoadSound(path);
-            int rate=BitConverter.ToInt32(bytes,24);
-            int count=BitConverter.ToInt32(bytes,40)/2;
-            if(rate<8000 || count<rate/100 || count>(bytes.Length-44)/2) return LoadSound(path);
-            bool bed=name is "grove" or "hollow" or "fire" or "rain" or "water";
-            bool heavy=name is "gun" or "thunder" or "timber" or "impact" or "roar";
-            float Pole(float hz)=>1-MathF.Exp(-6.283185f*hz/rate);
-            float low=Pole(heavy ? 36 : bed ? 78 : 64), body=Pole(650), clarity=Pole(3850);
-            float top=Pole(bed ? 5300 : 8100);
-            float dc=0, chest=0, mid=0, smooth=0, peak=0;
-            double power=0;
-            var data=new float[count];
-            for(int i=0;i<count;i++)
-            {
-                float x=BitConverter.ToInt16(bytes,44+i*2)/32768f;
-                dc+=low*(x-dc);
-                x-=dc;
-                chest+=body*(x-chest);
-                mid+=clarity*(x-mid);
-                // Bring forward contact detail without adding high-end hiss.
-                smooth+=top*(x+(bed ? .04f : .29f)*(mid-chest)-smooth);
-                float y=smooth;
-                if(!bed) y*=Math.Min(1,Math.Min(i*900f/rate,(count-1-i)*63f/rate));
-                data[i]=y;
-                power+=y*y;
-                peak=Math.Max(peak,Math.Abs(y));
-            }
-            float target=name switch {
-                "scream" or "howl" or "chime" or "pulse" => .042f,
-                "thunder" or "rasp" or "hiss" or "fracture" => .064f,
-                "gun" => .128f, _ => .09f
-            };
-            float gain=Math.Min(.89f/(peak+.00001f),Math.Min(1.45f,target/(float)Math.Sqrt(power/count+1e-10)));
-            // Overlap the ambient tail and head so there is no hard splice.
-            int overlap=bed ? Math.Min(count/5,rate/4) : 0;
-            for(int i=0;i<overlap;i++)
-            {
-                float t=M.Ease(i/(float)overlap);
-                data[i]=data[count-overlap+i]*MathF.Sqrt(1-t)+data[i]*MathF.Sqrt(t);
-            }
-            return Clip(data,count-overlap,rate,gain);
-        }
-        static Sound Clip(float[] data,int count,int rate,float gain)
-        {
-            using var stream=new MemoryStream(44+count*2);
-            using var writer=new BinaryWriter(stream);
-            writer.Write(0x46464952); writer.Write(36+count*2); writer.Write(0x45564157);
-            writer.Write(0x20746d66); writer.Write(16); writer.Write((short)1); writer.Write((short)1);
-            writer.Write(rate); writer.Write(rate*2); writer.Write((short)2); writer.Write((short)16);
-            writer.Write(0x61746164); writer.Write(count*2);
-            for(int i=0;i<count;i++)
-                writer.Write((short)(32767*Math.Clamp(data[i]*gain,-1f,1f)));
-            var wave=LoadWaveFromMemory(".wav",stream.ToArray());
-            var sound=LoadSoundFromWave(wave);
-            UnloadWave(wave);
-            return sound;
-        }
-        static Sound Whistle(bool silbon,int seed)
-        {
-            const int rate=24000;
-            float length=silbon ? 1.96f : seed==17 ? .88f : seed==33 ? 1.24f : 1.06f;
-            var data=new float[(int)((length+.33f)*rate)];
-            var rng=new Random(seed);
-            double phase=0,air=0,slow=0,drift=0;
-            for(int i=0;i<length*rate;i++)
-            {
-                float time=i/(float)rate;
-                bool tail=silbon && time>.66f;
-                float duration=tail ? length-.66f : silbon ? .52f : length;
-                float t=tail ? time-.66f : time;
-                float u=M.Sat(t/duration);
-                float pressure=M.Ease(M.Sat(t/.085f))*M.Ease(M.Sat((duration-t)/.22f));
-                float bend=M.Ease(u);
-                double hz=silbon ? tail ? 1620-735*bend : 1020+435*bend :
-                    seed==17 ? 1330-325*bend : seed==33 ? 977+290*bend : 1180+155*Math.Sin(4*u);
-                double noise=rng.NextDouble()*2-1;
-                air+=.54*(noise-air);
-                slow+=.16*(air-slow);
-                drift+=.003*(noise-drift);
-                hz+=drift*105+u*9*Math.Sin(31*t+.9*Math.Sin(8*t))-58*(1-pressure);
-                phase+=Math.Tau*hz/rate;
-                double lip=Math.Sin(phase)+.041*pressure*Math.Sin(2*phase+.4);
-                data[i]=(float)(pressure*(lip*(.83+.09*Math.Sin(12*t)+drift)+
-                    (air-slow)*(.085+.25*(1-pressure))));
-            }
-            // Short, diffuse returns from the trees.
-            for(int i=data.Length-1;i>=1231;i--)
-                data[i]+=.082f*data[i-1231]+(i>=2759 ? .046f*data[i-2759] : 0)
-                    +(i>=5023 ? .024f*data[i-5023] : 0);
-            return Clip(data,data.Length,rate,silbon ? .36f : .18f);
         }
         void Voice(Speech clip)
         {
@@ -173,7 +68,7 @@ namespace Ridge
         }
         readonly Dictionary<Sfx,double> ready=new();
         readonly Dictionary<string,float> beds=new();
-        int whistleIndex;
+        int footIndex;
         readonly List<(Sound sound,int id)> calls=new();
         void StartCue(Sound channel,Cue cue,float pitch,float volume)
         {
@@ -213,8 +108,11 @@ namespace Ridge
             double now=GetTime();
             if(ready.TryGetValue(cue.sound,out double nextTime) && now<nextTime) return;
             string key=cue.sound.ToString();
-            if(cue.sound==Sfx.whistle)
-                key=(whistleIndex++%3) switch { 1=>"whistle1", 2=>"whistle2", _=>"whistle" };
+            if(cue.sound==Sfx.step)
+            {
+                string take=(footIndex++ & 3) switch { 1=>"step2", 2=>"step3", 3=>"step4", _=>"step" };
+                if(sounds.ContainsKey(take)) key=take;
+            }
             if(!sounds.TryGetValue(key,out var sample)) return;
             double spacing=cue.sound switch {
                 Sfx.thunder=>2.4, Sfx.scream=>1.8, Sfx.howl=>1.5, Sfx.call=>.65,
@@ -228,7 +126,7 @@ namespace Ridge
                 Sfx.rustle or Sfx.chirp or Sfx.creak or Sfx.breath=>.52f,
                 Sfx.whistle=>.81f, _=>.82f
             };
-            float pitch=cue.sound==Sfx.step ? .97f+(cue.Pitch-1)*1.45f : cue.Pitch;
+            float pitch=cue.sound==Sfx.step ? 1+(cue.Pitch-1)*.65f : cue.Pitch;
             // Raylib restarts a playing Sound. Aliases share sample memory
             // while giving simultaneous shots or footsteps their own pan.
             if (!layers.TryGetValue(key,out var pool))
