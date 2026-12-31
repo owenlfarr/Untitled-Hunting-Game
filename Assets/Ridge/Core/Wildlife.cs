@@ -37,15 +37,15 @@ namespace Ridge
         }
         // Leave the attack wind-ups audible. Nearby members of a pack share
         // one howl and their strides blend instead of stacking per frame.
-        void LocalCue(Sfx sound, Vector3 source, float gap = 1.3f, float radius = 12)
+        void LocalCue(Sfx sound, Vector3 source, float gap = 1.3f, float radius = 12, K voiceKind=K.Buck)
         {
             for (int i = s.sounds.Count - 1; i >= 0; --i)
             {
                 var recent = s.sounds[i];
                 if (s.elapsed - recent.at >= gap) break;
-                if (recent.sound == sound && Vector3.DistanceSquared(recent.p, source) < radius * radius) return;
+                if (recent.sound == sound && recent.voiceKind==voiceKind && Vector3.DistanceSquared(recent.p, source) < radius * radius) return;
             }
-            s.Sound(sound, source);
+            s.Sound(sound, source,voiceKind:voiceKind);
         }
 
         static Vector3 VoiceAt(Beast a) => a.p + Up * (a.Lift + a.Height * .72f);
@@ -249,6 +249,8 @@ namespace Ridge
             if (hide)
             {
                 // A glance interrupts the peek, even midway through the slide.
+                if(seen && a.age>=a.peekUntil && D(a.p,behind)>.16f && D(a.p,behind)<1.4f)
+                    LocalCue(Sfx.rustle,VoiceAt(a),5,voiceKind:a.kind);
                 if (seen) a.peekUntil=a.age+1.45f;
                 var lateral=Vector3.Cross(Up,away)*((a.id&1)==0 ? 1 : -1);
                 bool show=!seen && a.age>=a.peekUntil && D(a.p,behind)<trunk.Radius+1;
@@ -366,7 +368,7 @@ namespace Ridge
                 {
                     goal = face;
                     if (!wasCharging)
-                        LocalCue(BattleCry(a.kind), VoiceAt(a));
+                        LocalCue(BattleCry(a.kind), VoiceAt(a),voiceKind:a.kind);
                     if (pack && d > 4)
                         goal += (a.id % 2 == 0 ? 1 : -1) * .44f;
                     velocity = pack ? (d < 7 ? 7.35f : 5.51f) : a.kind == K.Boar ? 6.48f : 4.18f;
@@ -399,7 +401,7 @@ namespace Ridge
                         if (land.Shore(a.p.X, a.p.Z) < 12 && R() < .44f)
                             a.yaw = Angle(V(land.Creek(a.p.Z) - a.p.X, 0, 0));
                         if (R() < .34f && d < 32 && s.silence <= 0 && !s.BloodMoon)
-                            LocalCue(CreatureCall(a), VoiceAt(a));
+                            LocalCue(CreatureCall(a), VoiceAt(a),voiceKind:a.kind);
                     }
                     goal = a.yaw;
                     velocity = a.speed;
@@ -415,8 +417,8 @@ namespace Ridge
                 {
                     a.think = 14 + R() * 15;
                     // Silbon has a dedicated whistle timer.
-                    if (d < 29 && a.kind != K.Hidebehind && a.kind != K.Silbon && a.windup <= 0 && a.leap <= 0 && (s.silence <= 0 || s.BloodMoon))
-                        LocalCue(CreatureCall(a), VoiceAt(a));
+                    if (d < 29 && (a.kind!=K.Hollow || a.raise>=1) && a.kind != K.Hidebehind && a.kind != K.Silbon && a.windup <= 0 && a.leap <= 0 && (s.silence <= 0 || s.BloodMoon))
+                        LocalCue(CreatureCall(a), VoiceAt(a),voiceKind:a.kind);
                 }
                 switch (a.kind)
                 {
@@ -453,7 +455,7 @@ namespace Ridge
                             float prior = a.reveal;
                             a.reveal += dt;
                             if (prior < .4f && a.reveal >= .4f)
-                                s.Sound(Sfx.scream, a.p);
+                                s.Sound(Sfx.scream, a.p,voiceKind:a.kind);
                             a.raise = Max(a.raise, Sat((a.reveal - .4f) / .44f));
                             rage = a.raise >= 1 && a.reveal > .86f;
                             if (rage)
@@ -503,7 +505,7 @@ namespace Ridge
                                 if (gap < .35f && seen && Abs(a.p.Y - window.p.Y) < 1.1f)
                                 {
                                     a.startled = true;
-                                    s.Sound(Sfx.scream, window.p);
+                                    s.Sound(Sfx.scream, window.p,voiceKind:a.kind);
                                     s.Sound(Sfx.impact, window.p);
                                     s.silence = 5;
                                 }
@@ -556,7 +558,7 @@ namespace Ridge
                         if (d < 12 && !a.startled)
                         {
                             a.startled = true;
-                            s.Sound(Sfx.mimic,target.p - Dir(target.yaw) * 2);
+                            s.Sound(Sfx.mimic,target.p - Dir(target.yaw) * 2,voiceKind:a.kind);
                         }
                         break;
                     case K.Wechuge:
@@ -586,7 +588,15 @@ namespace Ridge
                     a.charging = false;
                 }
             }
-            if (a.kind == K.Watcher && seen)
+            // At arm's reach eye contact no longer pins it. Preserve the window scare.
+            if (a.kind==K.Watcher && d<3 && Abs(diff.Y)<2.25f &&
+                !s.structures.Any(b=>b.kind==B.Window && b.Blocks((a.p+target.p)*.5f,d*.5f)))
+            {
+                a.charging=true;
+                goal=face;
+                velocity=5.8f;
+            }
+            else if (a.kind == K.Watcher && seen)
             {
                 a.charging = false;
                 return;
@@ -596,7 +606,7 @@ namespace Ridge
             if (a.Monster && !wasCharging && a.charging && d < 24 && d >= 1.72f &&
                 (a.kind == K.Hollow || a.kind == K.Wendigo || a.kind == K.Watcher ||
                  a.kind == K.Burrower || a.kind == K.Mimic || a.kind == K.Warden))
-                LocalCue(BattleCry(a.kind), VoiceAt(a));
+                LocalCue(BattleCry(a.kind), VoiceAt(a),voiceKind:a.kind);
             bool sidestep=a.kind==K.Hidebehind && !a.charging;
             a.yaw += Delta(a.yaw, sidestep ? face : goal) * Min(1, dt * 6.8f);
             if (d < 1.72f && Abs(diff.Y-a.Lift) < 2.25f && a.charging && a.cool <= 0 && !s.structures.Any(b => b.Blocks((a.p + target.p) * .5f, d * .5f) && b.kind == B.Window) && Visible(a.p + Up * (.95f+a.Lift), target.p + Up * .97f))
@@ -618,7 +628,7 @@ namespace Ridge
                     K.Wechuge => Sfx.fracture,
                     _ => a.Monster ? Sfx.rasp : Sfx.grunt
                 };
-                LocalCue(hitSound, VoiceAt(a));
+                LocalCue(hitSound, VoiceAt(a),voiceKind:a.kind);
             }
             if (d < 1.12f && a.charging)
                 velocity = 0;

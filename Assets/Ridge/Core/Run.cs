@@ -151,6 +151,7 @@ namespace Ridge
     }
     public class Cue
     {
+        public K voiceKind; public bool falseSeam;
         public int id, listener, actor; public I tool; public Sfx sound; public Vector3 p; public float at;
         // Use the same attenuation on both platforms. A gunshot carries much
         // farther than a tool hit or footstep. Leave room for concurrent cues.
@@ -202,7 +203,7 @@ namespace Ridge
         public bool Night => clock >= 360;
         public float Light => Min(Ease(Sat((clock + 22) / 51)) + Ease(Sat((clock - (NightEnd - 25)) / 47)), 1 - Ease(Sat((clock - 305) / 77)) + Ease(Sat((clock - (NightEnd - 25)) / 47)));
         public bool Wet => Weather == Sky.Storm || Weather == Sky.Rain || Weather == Sky.Hurricane || Weather == Sky.Hail;
-        public void Sound(Sfx s, Vector3 p, int listener = 0, Hunter actor = null)
+        public void Sound(Sfx s, Vector3 p, int listener = 0, Hunter actor = null, K voiceKind=K.Buck, bool falseSeam=false)
         {
             // One harvest can grant several materials in a single tick.
             if (s == Sfx.pick && sounds.Count > 0)
@@ -210,7 +211,7 @@ namespace Ridge
                 var prev = sounds[sounds.Count-1];
                 if (prev.sound==s && prev.at==elapsed && prev.p==p) return;
             }
-            sounds.Add(new Cue { id = serial++, sound = s, p = p, at = elapsed, listener = listener, actor = actor?.id ?? 0, tool = actor?.held ?? I.None });
+            sounds.Add(new Cue { voiceKind=voiceKind, falseSeam=falseSeam, id = serial++, sound = s, p = p, at = elapsed, listener = listener, actor = actor?.id ?? 0, tool = actor?.held ?? I.None });
         }
         public Hunter Find(int id)
         {

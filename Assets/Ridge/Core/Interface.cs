@@ -63,6 +63,7 @@ namespace Ridge
             Rect(212, 138, 854, 2, 0x556057);
             if (Button("BACK", 947, 80, 118, 42, false, 21))
             {
+                if(page==Page.Confirm && replaceAsHost) { page=Page.Join; return; }
                 if(page==Page.Guide) leaf=-1;
                 if (page == Page.Guide || page == Page.Options || page == Page.Records)
                 {
@@ -142,12 +143,7 @@ namespace Ridge
                     MapScreen();
                     break;
                 case Page.Confirm:
-                    Panel("Start a new run?");
-                    Text("This will replace the expedition saved on this device.", 214, 210, 23);
-                    if (Button("KEEP SAVE", 212, 359, 288, 54, true))
-                        page = Page.Title;
-                    if (Button("REPLACE AND START", 537, 359, 342, 54))
-                        Start(replaceAsHost);
+                    SavedWorlds();
                     break;
                 case Page.Play:
                     if (Live && vr) FieldWatch();
@@ -187,6 +183,35 @@ namespace Ridge
                 Rect(k.mx - 2, k.my - 2, 4, 4, Paper);
             }
         }
+        string[] worldFiles=Array.Empty<string>();
+        int worldPage;
+        void BrowseWorlds(bool host)
+        {
+            replaceAsHost=host;
+            worldFiles=session.Worlds();
+            worldPage=0;
+            page=Page.Confirm;
+        }
+        void SavedWorlds()
+        {
+            Panel(replaceAsHost ? "Host a saved world" : "Saved worlds");
+            for(int i=0;i<6 && worldPage*6+i<worldFiles.Length;i++)
+            {
+                string file=worldFiles[worldPage*6+i];
+                var parts=System.IO.Path.GetFileNameWithoutExtension(file).Split('-');
+                string label=parts.Length>=5 ? parts[2]+"   /   Seed "+parts[3] : "Original expedition";
+                string date=System.IO.File.GetLastWriteTime(file).ToString("MMM d, yyyy  HH:mm");
+                if(Button(label+"      "+date,212,168+i*60,850,50,false,21))
+                {
+                    session.SelectWorld(file);
+                    Start(replaceAsHost,true);
+                    return;
+                }
+            }
+            if(worldPage>0 && Button("Previous",212,550,190,45)) worldPage--;
+            if((worldPage+1)*6<worldFiles.Length && Button("Next",420,550,190,45)) worldPage++;
+            if(vr && !replaceAsHost && Button("New solo",856,550,206,45)) Start(false);
+        }
         void Title()
         {
             if (vr) { CampBoard(); return; }
@@ -195,8 +220,8 @@ namespace Ridge
             Text("APPALACHIAN  /  SURVIVAL HORROR", 129, 59, 19, Paper);
             Quad(65, 141, 535, 134, 0, 320, 600, 150, 0xffffff);
             Rect(67, 295, 528, 2, Amber, 172);
-            string[] list = session.CanResume ? new[] { "Continue", "New solo run", "Creative mode", "Multiplayer", "Records", "Options", "Field guide" } : new[] { "New solo run", "Creative mode", "Multiplayer", "Records", "Options", "Field guide" };
-            float y = 350;
+            string[] list = session.CanResume ? new[] { "Continue", "Saved worlds", "New solo run", "Creative mode", "Multiplayer", "Records", "Options", "Field guide" } : new[] { "New solo run", "Multiplayer", "Creative mode", "Records", "Options", "Field guide" };
+            float y = list.Length==8 ? 323 : 350;
             for (int i = 0; i < list.Length; i++, y += 42)
             {
                 bool over = Hover(62, y, 350, 41);
@@ -215,12 +240,11 @@ namespace Ridge
                         case "Continue":
                             Start(false, true);
                             break;
+                        case "Saved worlds":
+                            BrowseWorlds(false);
+                            break;
                         case "New solo run":
-                            replaceAsHost = false;
-                            if (session.CanResume)
-                                page = Page.Confirm;
-                            else
-                                Start(false);
+                            Start(false);
                             break;
                         case "Creative mode":
                             Start(false, false, 0, true);

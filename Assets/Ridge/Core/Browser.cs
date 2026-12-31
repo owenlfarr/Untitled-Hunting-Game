@@ -171,12 +171,10 @@ namespace Ridge
             Text(publicHost ? "Anyone can find and join you." : "Only players with your code.", 765, 461, 18, publicHost ? Amber : Ghost);
             if (Button("HOST NEW", 764, 492, 301, 43, false, 20))
             {
-                replaceAsHost = true;
-                if (session.CanResume) page = Page.Confirm;
-                else Start(true);
+                Start(true);
                 return;
             }
-            if (session.CanResume && Button("RESUME AS HOST", 764, 543, 301, 43, false, 20)) { Start(true, true); return; }
+            if (session.CanResume && Button("HOST SAVED WORLD", 764, 543, 301, 43, false, 20)) { BrowseWorlds(true); return; }
             Rect(212, 605, 853, 1, 0x556057);
             Text(status == "" ? "Peer-to-peer   /   Peers can see your network address. Voice is optional." : status,
                 212, 622, 18, status == "" ? Ghost : Amber);

@@ -149,6 +149,7 @@ namespace Ridge
     }
     public class Archive
     {
+        public I[] hotbar;
         public Run state; public Dictionary<string, int> keys = new Dictionary<string, int>(); public string code, lobbySeed;
     }
     public class Speech
@@ -232,7 +233,15 @@ namespace Ridge
         public List<Record> scores = new List<Record>();
         public Action<Speech> audio;
         public readonly string root;
-        public string path => Path.Combine(root, ranked ? "ranked-v3.json" : "expedition-v3.json");
+        string selectedWorld;
+        public string path => ranked ? Path.Combine(root,"ranked-v3.json") :
+            selectedWorld ?? Path.Combine(root,"expedition-v3.json");
+        public string[] Worlds() => Directory.GetFiles(root,"expedition-v3*.json")
+            .OrderByDescending(File.GetLastWriteTimeUtc).ToArray();
+        public void SelectWorld(string file)
+        {
+            if(!ranked && sim==null && Worlds().Contains(file)) selectedWorld=file;
+        }
         public string boardPath => Path.Combine(root, ranked ? "standings-v3.json" : "records-v3.json");
         public string Identity
         {
@@ -325,6 +334,7 @@ namespace Ridge
             root = directory;
             ranked = dedicated;
             Directory.CreateDirectory(root);
+            if(!ranked) selectedWorld=Worlds().FirstOrDefault();
             string file = Path.Combine(root, "ranger.id");
             if (!File.Exists(file))
                 File.WriteAllText(file, Guid.NewGuid().ToString("N"));
@@ -349,6 +359,11 @@ namespace Ridge
             {
                 sim = new Simulation(seed != 0 ? seed : new Random().Next(1, 9999999));
                 sim.s.creative = creative;
+                if(!ranked)
+                {
+                    string mode=creative ? "Creative" : "Survival";
+                    selectedWorld=Path.Combine(root,$"expedition-v3-{mode}-{sim.s.seed}-{Guid.NewGuid():N}.json");
+                }
                 save = new Archive { state = sim.s, code = room ?? new Random().Next(100000, 999999).ToString() };
             }
             if (browser) save.code = room ?? Lobby.Invite();

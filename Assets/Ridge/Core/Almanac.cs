@@ -65,7 +65,7 @@ namespace Ridge
         }
 
         public static readonly Entry[] Book = {
-            new Entry(0,K.Watcher,1,"The head tilts. The feet go still.","Closes in when you look away.","Take turns keeping it in sight."),
+            new Entry(0,K.Watcher,1,"The head tilts. The feet go still.","Charges within three metres.","Watch it and keep your distance."),
             new Entry(0,K.Hollow,1,"A buck that never flees.","It unfolds under a steady gaze.","Break eye contact or brace for a sprint."),
             new Entry(0,K.Mimic,2,"A familiar voice among the trunks.","Singles out isolated hunters.","Stay within nine metres of a friend."),
             new Entry(1,K.Wendigo,6,"A pale rack. A voice behind you.","Runs at noise or turns of your back.","Face it. Stay quiet. Back away."),

@@ -60,7 +60,7 @@ namespace Ridge
                     else if (a.recovery<=0 && d>3 && d<8 && Visible(a.p+Up,target.Eye))
                     {
                         a.aim=target.p+Safe(target.p-a.p)*1.4f;
-                        a.windup=.51f; s.Sound(Sfx.hiss,a.p);
+                        a.windup=.51f; s.Sound(Sfx.hiss,a.p,voiceKind:a.kind);
                     }
                     else { velocity=6.7f; if(d>4)goal+=Sin(a.age*2.4f)*.9f; }
                     break;
@@ -73,7 +73,7 @@ namespace Ridge
                         velocity=0;
                         if ((a.windup-=dt)<=0)
                         {
-                            a.recovery=7.4f; s.Sound(Sfx.scream,a.p);
+                            a.recovery=7.4f; s.Sound(Sfx.scream,a.p,voiceKind:a.kind);
                             foreach(var h in s.players)
                                 if(h.online && h.Alive && (a.territory==0 || Almanac.Region(h.p,s.seed)==a.territory-1) && D(a.p,h.p)<17 && Visible(a.p+Up*1.5f,h.Eye))
                                 {
@@ -102,7 +102,7 @@ namespace Ridge
                     }
                     else if (a.recovery<=0 && d<12 && Visible(a.p+Up,target.Eye))
                     {
-                        a.aim=target.p; a.windup=.94f;s.Sound(Sfx.hiss,a.p);
+                        a.aim=target.p; a.windup=.94f;s.Sound(Sfx.hiss,a.p,voiceKind:a.kind);
                     }
                     break;
                 case K.Warden:
@@ -154,7 +154,7 @@ namespace Ridge
                     else if(a.recovery<=0 && d<23)
                     {
                         a.aim=target.p; a.windup=1.58f;
-                        s.Sound(Sfx.wings,a.p);target.Say("Lightning / Move or take cover",1.5f);
+                        s.Sound(Sfx.wings,a.p,voiceKind:a.kind);target.Say("Lightning / Move or take cover",1.5f);
                     }
                     break;
             }

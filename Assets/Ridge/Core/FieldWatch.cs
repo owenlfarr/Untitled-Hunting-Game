@@ -25,10 +25,9 @@ namespace Ridge
             if (Button("FIELD GUIDE",244,418,378,65,false,31)) Open(Page.Guide);
             if (Button("OPTIONS",649,418,378,65,false,31)) Open(Page.Options);
             if (Button("RECORDS",244,498,244,62,false,29)) Open(Page.Records);
-            if (saved && Button("NEW SOLO",506,498,259,62,false,29))
+            if (saved && Button("WORLDS",506,498,259,62,false,29))
             {
-                replaceAsHost = false;
-                page = Page.Confirm;
+                BrowseWorlds(false);
             }
             if (Button("QUIT",783,498,244,62,false,29)) exit = true;
             FitLine(status.Length > 0 ? status : "POINT TO SELECT    /    PRESS TRIGGER",599,24,status.Length > 0 ? Red : Amber,780);

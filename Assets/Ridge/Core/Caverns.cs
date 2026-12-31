@@ -312,7 +312,7 @@ namespace Ridge
                 if(s.spent[a.id]<0)
                 {
                     s.spent[a.id]=0;
-                    s.Sound(Sfx.scream,a.landing+Up);
+                    s.Sound(Sfx.scream,a.landing+Up,falseSeam:true);
                     s.Sound(Sfx.impact,a.landing);
                     foreach(var victim in s.players)
                         if(victim.online && victim.Alive && D(victim.p,a.landing)<1.04f &&

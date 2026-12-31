@@ -109,7 +109,7 @@ namespace Ridge
                 if(old<1.15f && t.change>=1.15f) s.Sound(Sfx.fracture,t.p+Up*2);
                 if(t.change>=2.25f)
                 {
-                    s.Sound(Sfx.roar,t.p+Up*2);
+                    s.Sound(Sfx.roar,t.p+Up*2,voiceKind:K.Wechuge);
                     var beast=AddAnimal(K.Wechuge,t.p,t.yaw);
                     beast.alert=12;
                     beast.cool=1.15f;

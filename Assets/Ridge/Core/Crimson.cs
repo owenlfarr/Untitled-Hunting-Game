@@ -36,7 +36,7 @@ namespace Ridge
                 king.aim=hunter.p;
                 king.think=6;
                 king.alert=9;
-                s.Sound(Sfx.roar,p);
+                s.Sound(Sfx.roar,p,voiceKind:K.HollowKing);
                 s.Sound(Sfx.fracture,p);
                 break;
             }
@@ -57,7 +57,7 @@ namespace Ridge
             goal=Angle(a.aim-a.p);
             if (a.think<=0)
             {
-                s.Sound(Sfx.roar,a.p);
+                s.Sound(Sfx.roar,a.p,voiceKind:a.kind);
                 s.Sound(a.alert>0 ? Sfx.scream : Sfx.breath,a.p);
                 a.think=7+R()*10;
             }
@@ -67,7 +67,7 @@ namespace Ridge
             {
                 a.leap=.64f;
                 a.urge=a.age+5;
-                s.Sound(Sfx.scream,a.p);
+                s.Sound(Sfx.scream,a.p,voiceKind:a.kind);
             }
             if (!rage && gap>8) goal+=.66f*Sin(a.age*.8f);
             velocity=watch ? 0 : rage ? a.leap>0 ? 13 : 9.6f : a.alert>0 ? 3.6f : 1.65f;

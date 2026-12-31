@@ -28,7 +28,7 @@ namespace Ridge
                 if (a.recovery > 0 || d < 4 || d > (ice ? 22 : 16) || !Visible(from, target.Eye)) return false;
                 a.aim = target.p + Up * (.98f - target.lift * .5f);
                 a.windup = ice ? 1.06f : .78f;
-                s.Sound(ice ? Sfx.fracture : Sfx.whistle, a.p);
+                s.Sound(ice ? Sfx.fracture : Sfx.whistle, a.p,voiceKind:a.kind);
             }
             a.windup -= dt;
             if (a.windup <= 0)
@@ -82,7 +82,7 @@ namespace Ridge
             float phase = a.age % 9;
             bool diving = phase >= 4 && phase < 7;
             float desired = diving ? .22f : 4.55f + Sin(a.age * 1.8f) * .67f;
-            if (diving && !a.startled && d < 36) LocalCue(Sfx.wings, VoiceAt(a));
+            if (diving && !a.startled && d < 36) LocalCue(Sfx.wings, VoiceAt(a),voiceKind:a.kind);
             a.startled = diving;
             if (phase >= 7) goal += PI;
             else if (!diving && d < 17) goal += a.id % 2 == 0 ? 1.35f : -1.35f;

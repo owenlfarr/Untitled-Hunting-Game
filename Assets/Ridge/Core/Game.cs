@@ -125,8 +125,18 @@ namespace Ridge
             // seed is also a fresh world. Keep depleted shortcuts during normal play.
             CancelHotbarEdit();
             var row=settings.hotbar;
+            if(!session.Remote && session.save!=null)
+            {
+                var saved=session.save.hotbar;
+                if(resume && saved!=null && saved.Length==row.Length)
+                {
+                    Array.Copy(saved,row,row.Length);
+                    settings.hotbarSeed=S.seed;
+                }
+                session.save.hotbar=row;
+            }
             for(int j=0;j<row.Length;j++)
-                if(!resume || settings.hotbarSeed!=S.seed || row[j]!=I.None && Self.bag[row[j]]<=0)
+                if(row[j]<I.None || row[j]>=I.Count || !resume || settings.hotbarSeed!=S.seed || row[j]!=I.None && Self.bag[row[j]]<=0)
                     row[j]=I.None;
             settings.hotbarSeed=S.seed;
             Codec.Save(config,settings);
@@ -277,7 +287,7 @@ namespace Ridge
                 if (page == Page.Wait) ReturnToBrowser("");
                 else if (page == Page.Join || page == Page.Confirm)
                 {
-                    page = Page.Title;
+                    page = page==Page.Confirm && replaceAsHost ? Page.Join : Page.Title;
                     status = "";
                 }
                 else if (page == Page.End)

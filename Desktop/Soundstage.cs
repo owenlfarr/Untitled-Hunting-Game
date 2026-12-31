@@ -66,9 +66,21 @@ namespace Ridge
             SetSoundPitch(s, speed);
             PlaySound(s);
         }
-        readonly Dictionary<Sfx,double> ready=new();
+        readonly Dictionary<string,double> ready=new();
         readonly Dictionary<string,float> beds=new();
-        int footIndex;
+        readonly Dictionary<string,int> strides=new();
+        string Footstep(Vector3 p)
+        {
+            var land=game.session.Land;
+            foreach(var piece in game.S.structures)
+                if(Math.Abs(piece.Support(p,p.Y,-10000)-p.Y)<.23f) return "wood";
+            if(land.Below(p)) return "stone";
+            if(land.HutPad(p.X,p.Z,out var hut,out float edge) && edge<=0) return "wood";
+            if(p.Y>=98 || game.S.Weather==Sky.Snow) return "snow";
+            if(land.Slope(p.X,p.Z)>.49f) return "stone";
+            if(game.S.Wet || land.Shore(p.X,p.Z)<3) return "mud";
+            return "step";
+        }
         readonly List<(Sound sound,int id)> calls=new();
         void StartCue(Sound channel,Cue cue,float pitch,float volume)
         {
@@ -106,11 +118,19 @@ namespace Ridge
             float volume = cue.Volume(game.view.eye);
             if (volume<=0) return;
             double now=GetTime();
-            if(ready.TryGetValue(cue.sound,out double nextTime) && now<nextTime) return;
             string key=cue.sound.ToString();
+            if(cue.falseSeam) key="voiceFalseSeam";
+            else if(cue.voiceKind>=K.Hollow && cue.voiceKind<=K.Hidebehind && cue.voiceKind!=K.Silbon)
+                key="voice"+cue.voiceKind;
+            if(!sounds.ContainsKey(key)) key=cue.sound.ToString();
+            if(ready.TryGetValue(key,out double nextTime) && now<nextTime) return;
+            string group=key;
             if(cue.sound==Sfx.step)
             {
-                string take=(footIndex++ & 3) switch { 1=>"step2", 2=>"step3", 3=>"step4", _=>"step" };
+                string surface=Footstep(cue.p);
+                strides.TryGetValue(surface,out int index);
+                string take=index==0 ? surface : surface+(index+1);
+                strides[surface]=(index+1)%4;
                 if(sounds.ContainsKey(take)) key=take;
             }
             if(!sounds.TryGetValue(key,out var sample)) return;
@@ -119,7 +139,7 @@ namespace Ridge
                 Sfx.pulse or Sfx.rasp or Sfx.chime=>.85, Sfx.fracture or Sfx.splash=>.16,
                 Sfx.gun or Sfx.step or Sfx.impact=>.018, _=>.065
             };
-            ready[cue.sound]=now+spacing;
+            ready[group]=now+spacing;
             volume*=cue.sound switch {
                 Sfx.call or Sfx.gun=>1f, Sfx.step=>.72f,
                 Sfx.thunder or Sfx.pulse or Sfx.chime=>.46f,
