@@ -9,6 +9,13 @@ namespace Ridge
     // each end lets the same line serve level ground and uphill journeys.
     public static class Zipline
     {
+        public static bool GrabBar(Piece p,Vector3 a,Vector3 b)
+        {
+            var center=p.p+Up*1.42f;
+            var side=Dir(p.rot*PI/2+PI/2)*.35f;
+            bool Near(Vector3 x,Vector3 y)=>Vector3.Distance(x,y)<.37f;
+            return Near(a,center-side)&&Near(b,center+side) || Near(b,center-side)&&Near(a,center+side);
+        }
         public const float Height=11.5f, Harness=2.1f, Lift=1.65f, Speed=23;
         public static string Limits(Vector3 a,Vector3 b) =>
             D(a,b)<12 ? "Posts need 12 m of separation" :
@@ -142,7 +149,8 @@ namespace Ridge
         {
             var here=s.Post(c.post);
             if(here==null || h.climbing || h.flying || h.fall!=0 || Vector3.Distance(h.p,here.p)>3.6f ||
-               s.Look(h,land).piece!=here) { h.Say("Stand beside the post"); return; }
+               (!h.vr && s.Look(h,land).piece!=here || h.vr && c.action==Act.ZipRide &&
+                !Zipline.GrabBar(here,h.p+c.hand,h.p+c.off))) { h.Say("Stand beside the post"); return; }
             var other=s.Post(c.destination);
             if(other==null || other==here) { h.Say("Select another post"); return; }
             bool linked=s.Linked(here.postId,other.postId);

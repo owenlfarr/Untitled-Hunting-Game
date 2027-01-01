@@ -99,6 +99,7 @@ namespace Ridge
         }
         void Fresh()
         {
+            vrRideFrom=vrRideTo=0;
             CloseLobby();
             session?.Dispose();
             session = new Session(root);
@@ -160,6 +161,7 @@ namespace Ridge
         }
         void Leave()
         {
+            vrRideFrom=vrRideTo=0;
             Fresh();
             page = Page.Title;
             status = "";
@@ -383,6 +385,21 @@ namespace Ridge
         {
             var h = Self;
             heldRepeat = k.held ? Max(0,heldRepeat-dt) : 0;
+            if(vr && vrRideFrom!=0 && !h.Riding)
+            {
+                var from=S.Post(vrRideFrom);
+                if(from==null || !S.Linked(vrRideFrom,vrRideTo) || Vector3.Distance(from.p,h.p)>3.6f)
+                    vrRideFrom=vrRideTo=0;
+                else if(k.squeeze>.3f && k.auxSqueeze>.3f &&
+                        Zipline.GrabBar(from,h.p+k.hand,h.p+k.other))
+                {
+                    Send(Act.ZipRide);
+                    cmd.post=vrRideFrom;cmd.destination=vrRideTo;
+                    vrRideFrom=vrRideTo=0;
+                    return;
+                }
+                else if(k.interact) k.interact=false;
+            }
             yaw += k.dx * .00255f * settings.sensitivity;
             pitch = Clip(pitch - k.dy * .00255f * settings.sensitivity, -1.49f, 1.49f);
             if(h.Riding)

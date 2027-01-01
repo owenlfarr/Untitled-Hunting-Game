@@ -248,6 +248,7 @@ namespace Ridge
                     Box(0,top-.12f,.24f*i,1.42f,.19f,.12f,Honey);
                     g.Tube(V(i*.16f,top,0),V(i*.25f,top,0),.31f,.31f,Brass,8);
                 }
+                g.Tube(V(-.52f,1.42f,0),V(.52f,1.42f,0),.055f,.055f,Brass,8);
                 for(int n=0;n<4;n++)
                     g.Tube(V(n%2==0?-.46f:.46f,2.7f+n*1.66f,.1f),V(n%2==0?.46f:-.46f,4.36f+n*1.66f,.1f),.07f,.07f,Honey,5);
                 g.Tube(V(-.72f,top,0),V(.72f,top,0),.12f,.12f,Iron,8);

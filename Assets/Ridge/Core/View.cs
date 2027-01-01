@@ -235,10 +235,10 @@ namespace Ridge
         public void Render(Hunter h, int plan, int rot, float drawStrength, bool zoom, bool pack, Vector3? wrist = null, Matrix4x4? aimPose = null)
         {
             World();
-            if(!title && h.vr && state.FieldGripPoint(h,land,out var gripPoint) &&
-               Vector3.Distance(gripPoint,h.Eye)<5)
+            if(!title && h.vr && state.FieldGripPoint(h,land,out var fieldHandle) &&
+               Vector3.Distance(fieldHandle,h.Eye)<5)
             {
-                Blob(gripPoint,0xe4ba67,.085f,.085f,.085f,6);
+                Blob(fieldHandle,0xe4ba67,.085f,.085f,.085f,6);
             }
             if (title && xr) Campsite();
             foreach(var rider in state.players)

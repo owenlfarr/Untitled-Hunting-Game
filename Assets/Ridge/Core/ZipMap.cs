@@ -7,7 +7,7 @@ namespace Ridge
 {
     public partial class Game
     {
-        int zipMenu,zipTarget;
+        int zipMenu,zipTarget,vrRideFrom,vrRideTo;
         readonly List<Print> zipChart=new List<Print>();
         readonly List<Piece> stations=new List<Piece>();
         readonly Dictionary<int,Vector2> chartPins=new Dictionary<int,Vector2>();
@@ -138,8 +138,12 @@ namespace Ridge
             if(linked)
             {
                 Text("CONNECTED",799,355,19,Sea);
-                Text("Ride either way.\nUse interact during\nthe ride to reverse.",799,409,20);
-                if(Button("RIDE LINE",799,545,253,57,true)) Command(Act.ZipRide);
+                Text(vr?"Select, then grab the\npost bar with both hands.":"Ride either way.\nUse interact during\nthe ride to reverse.",799,409,20);
+                if(Button(vr?"SELECT HARNESS":"RIDE LINE",799,545,253,57,true))
+                {
+                    if(vr){vrRideFrom=zipMenu;vrRideTo=zipTarget;page=Page.Play;}
+                    else Command(Act.ZipRide);
+                }
                 return;
             }
             string error=Zipline.Limits(post.p,target.p);
