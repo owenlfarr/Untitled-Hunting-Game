@@ -452,10 +452,10 @@ namespace Ridge
             for(int i=0;i<5;i++)
             {
                 var center=Almanac.Anchor(i,seed);
-                for(int j=0;j<180;j++)
+                for(int j=0;j<460;j++)
                 {
                     var q=center+Dir(i*1.8f+j*2.4f)*(92+j*.9f);
-                    if(Shore(q.X,q.Z)<12 || Slope(q.X,q.Z)>.16f ||
+                    if(Shore(q.X,q.Z)<12 || Slope(q.X,q.Z)>(j<180?.16f:.24f) ||
                         Sites.Exists(a=>D(a.pos,q)<35))continue;
                     Site(i==2?Node.CellTower:Node.Firewatch,q.X,q.Z);break;
                 }

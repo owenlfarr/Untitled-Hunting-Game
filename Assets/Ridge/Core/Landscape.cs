@@ -620,6 +620,8 @@ namespace Ridge
                     }
                 if (b.kind == B.Fire && b.fuel > 0)
                     Flames(b.p);
+                if(b.kind==B.Furnace && b.fuel>0)
+                    Blob(b.p+Dir(yaw)*.623f+Up*.45f,0xff933f,.19f,.12f,.025f,5);
                 if(b.kind==B.Wall && b.level>=3)
                     Put(Get("masonry",()=>{
                         var g=new Geo();

@@ -446,7 +446,7 @@ namespace Ridge
         public static Geo Site(Node k)
         {
             var g = new Geo();
-            if (k >= Node.Mill) return Landmark(k);
+            if (k >= Node.Mill && k!=Node.Firewatch && k!=Node.CellTower) return Landmark(k);
             if (k == Node.Camp)
             {
                 for (int j = -1; j <= 1; j += 2)

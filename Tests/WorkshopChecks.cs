@@ -1,0 +1,55 @@
+using System;
+using System.IO;
+using System.Linq;
+using System.Numerics;
+using static Ridge.M;
+namespace Ridge
+{
+    public static partial class Checks
+    {
+        static void WorkshopChecks(string root)
+        {
+            using var game=new Game(Path.Combine(root,"workshop"));
+            game.Start(false,false,7524);
+            var sim=game.session.sim;var s=sim.s;var w=sim.land;var h=game.Self;
+            s.animals.Clear();s.spawn=s.nextEvent=9000;
+            var origin=w.Point(0,0);
+            var wall=origin+V(0,0,1.5f);
+            h.bag[I.Stick]=20;h.bag[I.Fiber]=20;
+            s.structures.Add(new Piece{kind=B.Wall,p=wall,hp=160});
+            s.structures.Add(new Piece{kind=B.Wall,p=wall+Up*2.4f,hp=160});
+            var ladder=s.Preview(h,w,B.Ladder,0,out string error);
+            Expect(error=="" && ladder.mounted && ladder.rot==2,"ladder snaps to wall facing hunter");
+            sim.Do(h,new Controls{action=Act.Place,arg=(int)B.Ladder});
+            var bottom=s.structures.First(x=>x.kind==B.Ladder);
+            s.structures.Add(new Piece{kind=B.Ladder,p=bottom.p+Up*2.4f,rot=bottom.rot,hp=110});
+            h.p=bottom.p+Dir(bottom.rot*MathF.PI/2)*.47f;h.yaw=0;
+            var c=new Controls{forward=1,yaw=0};
+            for(int i=0;i<48;i++)sim.Locomotion(h,c,.025f,true,out _);
+            Expect(h.climbing && h.freeLadder && h.p.Y>bottom.p.Y+2.4f,"walk up two contiguous ladder sections");
+            h.p.Y=bottom.p.Y+2.59f;
+            s.structures.Add(new Piece{kind=B.HalfFloor,p=bottom.p+V(1.4f,2.4f,-.34f),hp=120});
+            c.forward=0;c.side=1;
+            for(int i=0;i<40 && h.climbing;i++)sim.Locomotion(h,c,.025f,true,out _);
+            Expect(!h.climbing && h.p.X>.65f && MathF.Abs(h.p.Y-bottom.p.Y-2.59f)<.1f,"sideways exit at intermediate floor");
+            s.structures.Clear();
+            var tower=w.Sites.First(x=>x.kind==Node.CellTower);
+            Expect(w.Sites.Any(x=>x.kind==Node.Firewatch) && tower.Platform==84 && tower.Floors==3,"firewatch and 84 metre three-deck tower");
+            var mesh=Art.Site(Node.CellTower);
+            Expect(mesh.pos.Max(v=>v.Y)>95,"tower mesh reaches 96 metres");
+            h.p=tower.pos-Vector3.UnitZ*2.72f;h.climbing=h.freeLadder=false;h.remount=0;
+            c.side=0;c.forward=1;c.yaw=0;
+            sim.Locomotion(h,c,.025f,true,out _);
+            Expect(h.climbing,"walk into cell tower ladder");
+            sim.Tick(.025f);
+            Expect(s.structures.Count(x=>x.site==tower.id && x.kind==B.Chest)==3,"each tower deck has a separate loot cache");
+            for(int i=0;i<tower.Floors;i++)
+            {
+                var p=tower.pos+V(1.5f,tower.DeckHeight(i),.8f);
+                Expect(MathF.Abs(sim.Ground(p)-p.Y)<.01f,"tower deck supports players "+i);
+            }
+            var recipe=Catalog.Recipes.First(x=>x.item==I.Scrap);
+            Expect(recipe.cost.Contains((int)I.Sulfur) && recipe.cost.Contains((int)I.Iron),"scrap uses iron and sulfur");
+        }
+    }
+}

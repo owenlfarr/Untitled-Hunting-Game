@@ -285,7 +285,7 @@ namespace Ridge
         public Focus Look(Hunter h, Wilderness w)
         {
             if (h.climbing)
-                return new Focus { label = h.vr ? "Pull rungs  /  Grip" : "W S  /  climb     Space  /  release", ladder = true };
+                return new Focus { label = h.freeLadder ? "Move into ladder to climb / Strafe off at floors" : h.vr ? "Pull rungs  /  Grip" : "W S  /  climb     Space  /  release", ladder = true };
             var f = new Focus();
             float best = 3.82f;
             Vector3 dir = Dir(h.yaw);

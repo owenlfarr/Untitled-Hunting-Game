@@ -104,7 +104,7 @@ namespace Ridge
                 if(tower.HighTower)
                 {
                     var line=tower.pos-Vector3.UnitZ*2.72f;
-                    if(D(h.p,line)<.88f && h.p.Y>=tower.pos.Y-.65f && h.p.Y<=tower.pos.Y+tower.Platform+.25f)
+                    if(D(h.p,line)<.88f && Vector3.Dot(move,Safe(line-h.p))>-.1f && h.p.Y>=tower.pos.Y-.65f && h.p.Y<=tower.pos.Y+tower.Platform+.25f)
                     {MountFree(h,line,-Vector3.UnitZ,tower.pos.Y,tower.pos.Y+tower.Platform);return true;}
                 }
             return false;
