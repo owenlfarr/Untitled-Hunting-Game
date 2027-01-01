@@ -864,8 +864,6 @@ namespace Ridge
                     else if (o.fuel > 0 && b[I.Dirty] > 0) { b[I.Dirty]--; o.fuel = Min(180,o.fuel+60); s.Sound(Sfx.splash,o.p); }
                     else h.Say("Bring creek water or wait");
                 }
-                if (o.kind == B.Stand)
-                    Climb(h, o.p, 2.59f, o.rot);
                 if (o.kind == B.Chest)
                 {
                     o.open = true;
@@ -932,11 +930,7 @@ namespace Ridge
                     Explore(h,z);
                     return;
                 }
-                if (t.ladder)
-                {
-                    Climb(h, z.pos, z.Platform, 0);
-                    return;
-                }
+                if (t.ladder) return; // All ladders are entered by movement or a VR rung grip.
                 if (!s.Gone(z.id))
                 {
                     Grant(h, I.Scrap, 1 + (int)(R() * 3));

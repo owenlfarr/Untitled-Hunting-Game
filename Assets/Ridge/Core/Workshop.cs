@@ -97,14 +97,15 @@ namespace Ridge
             foreach(var slab in structures)
             {
                 if(!slab.Slab || Abs(ray.Y)<.025f)continue;
-                float t=(slab.Datum+.19f-eye.Y)/ray.Y;
+                float surface=slab.Datum+.19f;
+                float t=(surface-(ray.Y>0?(slab.kind==B.Footing?.56f:.21f):0)-eye.Y)/ray.Y;
                 if(t<.15f || t>=best)continue;
                 var hit=eye+ray*t;
                 if(!slab.Covers(hit,.12f))continue;
                 var local=hit-slab.p;
                 bool sideX=slab.XExtent-Abs(local.X)<slab.ZExtent-Abs(local.Z);
                 var n=sideX?V(local.X>=0?1:-1,0,0):V(0,0,local.Z>=0?1:-1);
-                var top=hit;
+                var top=hit;top.Y=surface;
                 if(sideX)top.X=slab.p.X+n.X*(slab.XExtent+.16f);
                 else top.Z=slab.p.Z+n.Z*(slab.ZExtent+.16f);
                 float bottom=w.Surface(top);

@@ -358,7 +358,7 @@ namespace Ridge
                   part == B.Wicket || part == B.Gate ? b.open ? "Close gate" : "Open gate" :
                   b.Door ? b.open ? "Close door" : "Open door" :
                   part == B.Fire ? Catalog.Raw(h.bag) != I.None && b.fuel > 0 ? "Roast meat" : h.bag[I.Dirty] > 0 && b.fuel > 0 ? "Boil water" : "Feed fire  /  " + (int)b.fuel + "s" :
-                  part == B.Catcher ? (b.fuel >= 4 ? "FULL  4/4  /  Draw water" : b.fuel < 1 ? "Filling  0/4" : "Draw water  " + (int)b.fuel + "/4") : part == B.Stand ? "Climb stand" : part == B.Chest ? "Open cache" : part == B.Bench ? "Use workbench" : b.Grade + " " + Catalog.Plans[(int)part].name + "  " + b.hp + "/" + b.MaxHP + " HP";
+                  part == B.Catcher ? (b.fuel >= 4 ? "FULL  4/4  /  Draw water" : b.fuel < 1 ? "Filling  0/4" : "Draw water  " + (int)b.fuel + "/4") : part == B.Stand ? "Walk into ladder" : part == B.Chest ? "Open cache" : part == B.Bench ? "Use workbench" : b.Grade + " " + Catalog.Plans[(int)part].name + "  " + b.hp + "/" + b.MaxHP + " HP";
                     f = new Focus { piece = b, label = t };
                 }
             }
@@ -378,7 +378,7 @@ namespace Ridge
                 if ((s.kind == Node.Tower || s.Summit) && D(org, s.pos - V(0, 0, 1.79f)) < 2.04f && (org.Y < s.pos.Y+1.4f || Abs(org.Y-s.pos.Y-s.Platform)<1) && best >= 0)
                 {
                     best = -.5f;
-                    f = new Focus { s = s, ladder = true, label = org.Y > s.pos.Y + 4 ? "Climb down" : "Climb ladder" };
+                    f = new Focus { s = s, ladder = true, label = "Walk into ladder / Climb" };
                     continue;
                 }
                 if (s.kind == Node.Cave || s.kind >= Node.Mill && Gone(s.id)) continue;

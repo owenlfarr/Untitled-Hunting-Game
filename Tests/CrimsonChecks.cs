@@ -63,13 +63,13 @@ namespace Ridge
             c.forward=0;
             Expect(!h.climbing && Math.Abs(h.p.Y-peak.pos.Y-36)<.05f,"summit platform supports hunter");
             sim.Do(h,new Controls{action=Act.Use});
-            Expect(h.bag[I.Glider]==0,"old summit no longer contains glider");
+            Expect(h.bag[I.Glider]==0 && !h.climbing,"old summit no longer contains glider or button mounting");
             var cell=w.Sites.Single(z=>z.kind==Node.CellTower);
             for(int i=0;i<2;i++)
             {
                 h.p=cell.GliderPoint(i)-Vector3.UnitZ*.7f;h.yaw=0;c.yaw=0;
                 sim.Do(h,new Controls{action=Act.Use});
-                Expect(h.bag[I.Glider]==i+1 && s.Gone(Spot.TowerGliderId(i)),"one of two cell tower gliders collected");
+                Expect(h.bag[I.Glider]==i+1 && s.Gone(Spot.TowerGliderId(i)),"one of two cell tower gliders collected "+i+" / "+h.message);
             }
             Expect(!Catalog.Recipes.Any(r=>r.item==I.Glider),"gliders are not craftable");
             h.p=cell.pos+V(0,cell.Platform,2.6f);h.fall=0;h.remount=0;h.climbing=false;

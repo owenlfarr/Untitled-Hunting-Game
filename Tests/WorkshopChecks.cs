@@ -51,6 +51,16 @@ namespace Ridge
             for(int i=0;i<50 && h.climbing;i++)sim.Locomotion(h,walk,.025f,true,out _);
             Expect(!h.climbing && h.fall<0,"walk beyond rail and fall with no floor");
             s.structures.Clear();
+            h.p=origin;h.vr=false;h.yaw=0;h.pitch=1.04f;h.bag[I.Stick]=h.bag[I.Fiber]=99;
+            var ceiling=new Piece{kind=B.Floor,hp=180,p=origin+V(0,4.8f,2.6f)};
+            s.structures.Add(ceiling);
+            var suspended=s.Preview(h,w,B.Ladder,0,out var hangingError);
+            Expect(hangingError=="" && suspended.LadderHeight>4 && suspended.mounted &&
+                s.PlacementCost(suspended)[1]>=12,"attach a long ladder to a ceiling without a wall "+hangingError);
+            s.structures.Clear();
+            var rock=w.Near(origin,24).First(x=>x.kind==Node.Rock);
+            Expect(Wilderness.Blocks(rock,rock.pos) && !Wilderness.Blocks(rock,rock.pos+Up*(rock.scale+.2f)),
+                "rock collisions cease above its actual height");
             var tower=w.Sites.First(x=>x.kind==Node.CellTower);
             Expect(w.Sites.Any(x=>x.kind==Node.Firewatch) && tower.Platform==84 && tower.Floors==3,"firewatch and 84 metre three-deck tower");
             var mesh=Art.Site(Node.CellTower);

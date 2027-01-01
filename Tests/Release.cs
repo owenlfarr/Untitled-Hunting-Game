@@ -177,8 +177,6 @@ namespace Ridge
             c.pitch = 0;
             Advance(2);
             Expect(s.Look(h, w).ladder, "ladder selected from approach");
-            c.action = Act.Use;
-            Advance(1);
             float bottom = h.p.Y;
             c.forward = 1;
             Advance(23);
