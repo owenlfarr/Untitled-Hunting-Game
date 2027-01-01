@@ -1,4 +1,4 @@
-HUSH RIDGE   /   RIDGELINE PLAYTEST   /   WINDOWS X64
+HUSH RIDGE   /   DLC PLAYTEST   /   WINDOWS X64
 Windows x64   •   Public and private co-op for up to four players
 
 START
@@ -8,7 +8,30 @@ Keep the WAV files, Print.png and shaders next to the executable.
 This Windows client includes its own .NET runtime. No Unity install is needed.
 F11 toggles borderless fullscreen. Esc goes back. Options includes a shorter view distance.
 
-RIDGELINE
+DLC PLAYTEST   /   THE HUNT
+
+The goal is to mount all 16 monster trophies at the hunting lodge.
+Use M > FIELD LOG to pin the ranger station, then follow the compass
+and press E near the station to take a camera and six frames of film.
+Equip it in Tab. Hold the right mouse button to aim and click to shoot.
+Every shot costs film. The mine and railway have materials for refills.
+
+The research journal records sightings, tracks, photographs, encounters
+survived until dawn, wounds and kills. Walk across fresh tracks to log them.
+Collect the trophy and soul fragment from each kill. Get hardwood from the
+lodge. Stand beside a workbench, open Tab, select the trophy and mount it.
+The party shares the trophy wall. Black market trades consume a trophy.
+
+Return to the field log at night to pin events. Board at the railway
+and wait for the train to move before pressing E to loot and dismount.
+After the church bell, enter the crypt and walk north to the reliquary.
+Dawn returns you to the surface. Look east of landmarks for moonflowers,
+in caves for ghost mushrooms and near monsters for resin on trees.
+Try fishing after dark for nightfish.
+
+Stacks spill into the next open slot after 99. Use the arrows to browse
+recipes or plans. READY ONLY filters the list to what you can make now.
+The recipe screen can take you to the workbench blueprint if needed.
 
 Tab opens your backpack. Drag items to slots 1 through 6. A new expedition
 starts with six empty slots. Press E to close storage, workbenches, your pack
@@ -125,7 +148,7 @@ when all seats have been claimed. Refresh updates the list on demand.
 
 Multiplayer uses Photon Realtime for Internet play and automatic local
 discovery on a shared network. Direct LAN peers see each other's addresses.
-Use the Ridgeline playtest on every device. Keep the new Lobby files together.
+Use this DLC playtest on every device. Keep the new Lobby files together.
 Keep the Lobby folder next to UntitledHuntingGame.exe.
 
 BLOOD MOON AND FLIGHT
@@ -146,11 +169,10 @@ Use the same profile and host to reclaim a seat after a disconnect.
 
 SAVES AND TEST STATUS
 
-Windows data lives under %LOCALAPPDATA%\NorthFork\HushRidge.
-This version uses expedition-v3.json and records-v3.json. The old files stay
-in place. Back up your save before upgrading. Retired tools turn into scrap.
-Starting a new expedition replaces the active save.
+The DLC has its own saves under %LOCALAPPDATA%\NorthFork\HushRidge-DLC.
+Choose Saved worlds to return to a previous expedition. The normal game's
+saves stay in their original folder.
 
-This build is for keyboard and mouse. Use protocol 9 in the whole party.
-Before release, play a full night on separate PCs and check sound, voice,
-performance and reconnects on your target hardware.
+Everyone in a party needs the same DLC build (protocol 10). The regular
+game uses separate lobbies. Please test a night with friends and compare
+performance, voice chat and reconnects on your own hardware.
