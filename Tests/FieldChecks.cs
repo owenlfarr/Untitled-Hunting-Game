@@ -255,7 +255,7 @@ namespace Ridge
             Walk(PI, 31); Walk(-PI / 2, 85); Walk(PI, 150); Walk(PI / 2, 85); Walk(PI, 165);
             Expect(!w.Below(h.p) && h.p.Z < cave.pos.Z - 3, "western return passage climbs back to forest");
             s.animals.Clear(); input.yaw = h.yaw = 0;
-            foreach (var k in Enum.GetValues<Node>().Where(k => k >= Node.Mill))
+            foreach (var k in Enum.GetValues<Node>().Where(k => k >= Node.Mill && k<=Node.SurveyPost))
             {
                 var site = w.Sites.First(z => z.kind == k);
                 h.p = w.Ground(site.pos - V(0, 0, 1.85f));

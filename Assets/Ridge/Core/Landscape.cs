@@ -226,6 +226,24 @@ namespace Ridge
         // at the snowline and no second projected mountain behind the first.
         public const float SummitRange=1500;
         readonly List<Spot> landmarks=new List<Spot>();
+        Geo FarTower(Node kind)=>Get("farTower"+kind,()=>{
+            var g=new Geo();
+            bool cell=kind==Node.CellTower;
+            float height=cell?84:12;
+            for(int i=0;i<4;i++)
+            {
+                var p=V(i%2==0?-2.1f:2.1f,0,i<2?-2.1f:2.1f);
+                g.Tube(p-Up*.4f,p+Up*height,.18f,.14f,cell?Art.Iron:Art.Bark,4);
+                var q=V(-p.X,0,p.Z);
+                for(int j=0;j<height/7;j++)
+                    g.Tube(p+Up*(j*7),q+Up*((j+1)*7),.095f,.095f,Art.Iron,4);
+            }
+            for(int i=1;i<=(cell?3:1);i++)
+                g.Box(Up*(height*i/(cell?3:1)),5.3f,.25f,5.8f,Art.Iron);
+            if(cell)g.Tube(Up*height,Up*96,.28f,.09f,Art.Rust,4);
+            else g.Box(Up*15,5.9f,.3f,6.1f,Art.Rust);
+            return g;
+        });
         static bool TallSite(Node k) => k==Node.Relay || k==Node.Tower ||
             k==Node.Waterworks || k==Node.Dispatch || k==Node.Firewatch || k==Node.CellTower;
         float PatchDistance2(int x,int z,int size)
@@ -350,7 +368,7 @@ namespace Ridge
                 if(d>(site.kind==Node.CellTower ? 1500 : site.kind==Node.Relay ? 960 : 510) || Vector3.Dot(dir,site.pos-eye)<-42-.25f*d) continue;
                 if(d>145)
                     {
-                        Put(site.HighTower?home(site.kind):Outline(site.kind),site.pos);
+                        Put(site.HighTower?FarTower(site.kind):Outline(site.kind),site.pos);
                         if(site.Summit) Put(Get("relayTop",()=>{
                             var g=new Geo();
                             g.Tube(V(0,26,1),V(0,40,1),.39f,.16f,Art.Rust,4,false);

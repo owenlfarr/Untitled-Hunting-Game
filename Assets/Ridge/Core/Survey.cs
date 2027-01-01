@@ -41,9 +41,10 @@ namespace Ridge
                 Text(Field.Places[Field.Host[i]],792,y+34,16,Ghost);
             }
             if(row==0)Text(S.Night?"Quiet for now":"Return after dusk",778,199,19,Ghost);
-            foreach(var tower in w.Sites)
-                if(tower.kind==Node.CellTower)
-                {if(Button("PIN CELL TOWER",778,389,287,34,false,18))Pin(tower.pos);break;}
+            var cellTower=w.Sites.FirstOrDefault(t=>t.kind==Node.CellTower);
+            var firewatch=w.Sites.Where(t=>t.kind==Node.Firewatch).OrderBy(t=>D(t.pos,Self.p)).FirstOrDefault();
+            if(cellTower.id!=0 && Button("CELL TOWER  "+(int)D(cellTower.pos,Self.p)+"m",778,374,287,27,false,16))Pin(cellTower.pos);
+            if(firewatch.id!=0 && Button("FIREWATCH  "+(int)D(firewatch.pos,Self.p)+"m",778,404,287,27,false,16))Pin(firewatch.pos);
             Text("LODGE   /   "+Field.Count(S.mounted)+" OF 16",778,435,20,Amber);
             Text("Hunt each species. Select its\ntrophy beside a workbench\nwith hardwood and a soul\nfragment to mount it.",778,465,18);
             if(Button("RESEARCH JOURNAL",778,555,287,36,false,18)){leaf=0;Open(Page.Guide);}
