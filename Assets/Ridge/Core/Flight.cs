@@ -13,7 +13,7 @@ namespace Ridge
             if (!h.flying)
             {
                 // A missing grip or controller pose must never turn a launch into a free fall.
-                if (h.fall>0 || h.p.Y-Ground(h.p)<.72f) return false;
+                if (h.landingFromFlight || h.fall>0 || h.p.Y-Ground(h.p)<.55f) return false;
                 h.glideYaw=c.yaw;
                 h.glideSpeed=13.5f;
                 h.fall=-1.15f;
@@ -33,12 +33,36 @@ namespace Ridge
             dive=Clip(dive,-1,1);
             // Trim holds a forward course even with no input. Pulling back
             // trades speed for distance without stalling or gaining altitude.
-            float cruise=14.5f+3.5f*dive;
+            float cruise=17.5f+4*dive;
             h.glideSpeed=Mix(h.glideSpeed,cruise,1-Exp(-dt*2.3f));
-            float sink=1.12f+Max(0,dive)*1.18f+Min(0,dive)*.25f+Abs(h.bank)*.38f;
+            float sink=.88f+Max(0,dive)*1.26f+Min(0,dive)*.22f+Abs(h.bank)*.34f;
             h.fall=Mix(h.fall,-sink,1-Exp(-dt*5));
             move=Dir(h.glideYaw)*(h.glideSpeed*dt);
             return true;
+        }
+        void GlideTravel(Hunter h,Vector3 move,float dt,bool authority)
+        {
+            var delta=move+Up*(h.fall*dt);
+            int count=System.Math.Max(1,(int)Ceiling(delta.Length()/.28f));
+            for(int i=0;i<count;i++)
+            {
+                var q=h.p+delta/count;
+                float ground=Ground(q);
+                if(q.Y<=ground && ground<=h.p.Y+.32f)
+                {
+                    q.Y=ground;
+                    if(Clear(q)){h.p=q;h.fall=0;h.flying=h.landingFromFlight=false;return;}
+                }
+                if(q.Y<ground || !Clear(q))
+                {
+                    // Real impact: fold the wing and fall rather than sticking at
+                    // the same obstruction on every flight tick.
+                    h.flying=false;h.landingFromFlight=true;h.fall=Min(-1.3f,h.fall);
+                    if(authority)h.Say("Glider struck an obstacle",2);
+                    return;
+                }
+                h.p=q;
+            }
         }
     }
     public static partial class Art

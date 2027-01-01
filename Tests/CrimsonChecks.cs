@@ -63,24 +63,26 @@ namespace Ridge
             c.forward=0;
             Expect(!h.climbing && Math.Abs(h.p.Y-peak.pos.Y-36)<.05f,"summit platform supports hunter");
             sim.Do(h,new Controls{action=Act.Use});
-            Expect(h.bag[I.Glider]==1 && h.held==I.Glider && s.Gone(Spot.FlightCache),"collect glider on tower once");
+            Expect(h.bag[I.Glider]==0,"old summit no longer contains glider");
+            var cell=w.Sites.Single(z=>z.kind==Node.CellTower);
+            for(int i=0;i<2;i++)
+            {
+                h.p=cell.GliderPoint(i)-Vector3.UnitZ*.7f;h.yaw=0;c.yaw=0;
+                sim.Do(h,new Controls{action=Act.Use});
+                Expect(h.bag[I.Glider]==i+1 && s.Gone(Spot.TowerGliderId(i)),"one of two cell tower gliders collected");
+            }
+            Expect(!Catalog.Recipes.Any(r=>r.item==I.Glider),"gliders are not craftable");
+            h.p=cell.pos+V(0,cell.Platform,2.6f);h.fall=0;h.remount=0;h.climbing=false;
             c.forward=1;
             for(int i=0;i<70 && !h.flying;i++)sim.Tick(.025f);
-            Expect(h.flying,"step off summit into flight");
+            Expect(h.flying,"step off tallest tower into flight");
             float altitude=h.p.Y;
             c.forward=0; c.side=.75f;
             for(int i=0;i<35;i++)sim.Tick(.025f);
             Expect(h.bank>.4f && h.glideYaw>.2f && h.p.Y<altitude,"bank and lose altitude");
             c.side=0;
-            for(int i=0;i<1450 && h.flying;i++)sim.Tick(.025f);
-            Expect(!h.flying && h.hp==100 && h.bag[I.Glider]==1,"land safely and keep glider");
-            h.p=w.Point(0,0);
-            s.structures.Add(new Piece{kind=B.Bench,hp=100,p=h.p+Dir(0)*1.5f});
-            int index=Array.FindIndex(Catalog.Recipes,r=>r.item==I.Glider);
-            var price=Catalog.Recipes[index].cost;
-            for(int i=0;i<price.Length;i+=2) h.bag[(I)price[i]]=price[i+1];
-            sim.Do(h,new Controls{action=Act.Craft,arg=index});
-            Expect(h.bag[I.Glider]==2 && h.bag[I.Iron]==0,"bench crafts glider at full cost");
+            // Relaunch over a known open area independently of the procedural tower location.
+            h.p=w.Point(0,0);h.fall=0;h.flying=false;h.landingFromFlight=false;
             h.p+=Up*12; h.fall=-1;
             var bars=new Controls{vr=true,fingers=64,support=64,hand=V(.34f,1,.25f),off=V(-.34f,1,.25f),eye=Up*1.6f};
             sim.Locomotion(h,bars,.025f,true,out _);

@@ -48,6 +48,7 @@ namespace Ridge
         public Vector3? renderBase;
         public bool exit, zoom, vr, voiceDown, replaceAsHost;
         public int plan = -1, rot, select, field;
+        K trophySpecies;
         public K spawnKind = K.Buck;
         public bool spawnMonsters;
         public float yaw, pitch, now, pull, toastTime;
@@ -231,7 +232,7 @@ namespace Ridge
                 model.aimYaw = k.aimYaw;
                 model.aimPitch = k.aimTilt;
             }
-            view.Render(model, plan, rot, pull, zoom, page == Page.Pack, null, k.pose);
+            view.Render(model, plan, rot, pull, zoom, page == Page.Pack, null, k.pose,trophySpecies);
         }
         void Send(Act a, int arg = 0)
         {
@@ -476,7 +477,7 @@ namespace Ridge
                 if (k.right || k.reload || k.wheel != 0)
                     rot = (rot + 1) % 4;
                 if (k.click)
-                    Send(Act.Place, plan);
+                    Send(plan==(int)B.Trophy?Act.Mount:Act.Place,plan==(int)B.Trophy?(int)trophySpecies:plan);
                 return;
             }
             if (k.wheel != 0 || k.next || k.prev)

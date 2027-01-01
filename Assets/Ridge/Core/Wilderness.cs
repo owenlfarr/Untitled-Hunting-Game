@@ -17,7 +17,9 @@ namespace Ridge
             scale = s;
             yaw = y;
         }
-        public const int FlightCache = -9900000;
+        public const int FlightCache = -9900000; // legacy summit pickup
+        public static int TowerGliderId(int i)=>FlightCache-10-i;
+        public Vector3 GliderPoint(int i)=>pos+V(i==0?-1.25f:1.25f,Platform,.0f);
         public bool Alpine => kind==Node.Cave && scale>1;
         public bool Summit => kind==Node.Relay && pos.X==-104 && pos.Z==-51;
         public bool HighTower => kind==Node.Firewatch || kind==Node.CellTower;
@@ -570,7 +572,7 @@ namespace Ridge
             {
                 if(s.Tree && height>(s.kind==Node.Pine ? 13 : s.kind==Node.Birch ? 9 : 10)*
                     s.scale*(.83f+.31f*Rand(0,s.id&3,45473))) return false;
-                if(s.kind==Node.Rock && height>1.2f*s.scale) return false;
+                if(s.kind==Node.Rock && height>.72f*s.scale) return false;
                 if(s.Hut && height>4.5f) return false;
                 if(s.kind==Node.Cave && height>5) return false;
                 if(s.kind>=Node.Mill && height>(s.Summit ? 40 : 8)) return false;

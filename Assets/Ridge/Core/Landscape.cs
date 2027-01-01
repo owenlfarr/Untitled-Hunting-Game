@@ -365,7 +365,8 @@ namespace Ridge
             foreach(var site in landmarks)
             {
                 float d=D(eye,site.pos);
-                if(d>(site.kind==Node.CellTower ? 1500 : site.kind==Node.Relay ? 960 : 510) || Vector3.Dot(dir,site.pos-eye)<-42-.25f*d) continue;
+                var closest=site.pos+Up*Clip(eye.Y-site.pos.Y,0,site.HighTower?site.Platform+12:site.Summit?40:site.kind==Node.Relay?31:7);
+                if(d>(site.kind==Node.CellTower ? 1500 : site.kind==Node.Relay ? 960 : 510) || d>145 && Vector3.Dot(dir,closest-eye)<-42-.25f*d) continue;
                 if(d>145)
                     {
                         Put(site.HighTower?FarTower(site.kind):Outline(site.kind),site.pos);
@@ -380,12 +381,36 @@ namespace Ridge
                 if(site.Summit && d<=145)
                 {
                     Put(Get("summit",Art.Summit),site.pos);
-                    if(!state.Gone(Spot.FlightCache)) Put(Get("deltaWing",Art.WingFrame),site.pos+Up*36.31f);
+
                 }
+                if(site.kind==Node.CellTower && d<=145)
+                    for(int i=0;i<2;i++)
+                        if(!state.Gone(Spot.TowerGliderId(i)))
+                            Put(Get("deltaWing",Art.WingFrame),site.GliderPoint(i)+Up*.18f,PI,.39f);
                 if(site.HighTower && Sin(time*3)>0)Blob(site.pos+Up*(site.kind==Node.CellTower?96:15.2f),0xff5126,.28f,.3f,.28f,5);
                 if(site.kind==Node.Relay && Sin(time*3)>0)
                     Blob(site.pos+V(0,site.Summit?40:31,1.3f),0xff5126,.21f+d*.00065f,.27f+d*.00065f,.23f,5);
             }
+        }
+        Geo TrophyMesh(Piece b)
+        {
+            K kind=(K)b.postId;
+            if(kind<K.Hollow || kind>K.Hidebehind || kind==K.Longman)return part(B.Trophy,false);
+            return Get("placedTrophy"+kind,()=>{
+                var g=new Geo();g.Join(Art.Building(B.Trophy),Matrix4x4.Identity);
+                g.Join(Art.Animal(kind).head,TR(Up*1.32f,PI,0,0,.64f));return g;
+            });
+        }
+        Geo LadderMesh(Piece b)
+        {
+            if(Abs(b.LadderHeight-2.4f)<.04f)return part(B.Ladder,false);
+            int ticks=(int)Round(b.LadderHeight*100);
+            return Get("hangingLadder"+ticks,()=>{
+                var g=new Geo();float height=ticks*.01f;
+                for(int i=-1;i<=1;i+=2)g.Box(V(i*.52f,height*.5f,0),.11f,height,.13f,Art.Bark);
+                for(float y=.15f;y<height;y+=.3f)g.Box(Up*y,1.08f,.085f,.14f,Art.Honey);
+                return g;
+            });
         }
         void World()
         {
@@ -568,7 +593,7 @@ namespace Ridge
                     continue;
                 bool door = b.kind == B.Door, chest = b.kind == B.Chest;
                 float yaw = b.rot * PI / 2;
-                Put(part(b.kind, b.Door || chest), b.p, yaw);
+                Put(b.kind==B.Ladder?LadderMesh(b):b.kind==B.Trophy?TrophyMesh(b):part(b.kind, b.Door || chest), b.p, yaw);
                 if (b.kind == B.Gate || b.kind == B.Wicket)
                 {
                     var gate = Get("gateLeaf", () => Art.GateLeaf());

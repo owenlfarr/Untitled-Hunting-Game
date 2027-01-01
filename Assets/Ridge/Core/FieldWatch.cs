@@ -60,9 +60,9 @@ namespace Ridge
             }
             if (plan >= 0)
             {
-                var ghost = S.Preview(h,session.Land,(B)plan,rot,out string error);
+                string error;var ghost=plan==(int)B.Trophy?S.TrophyPreview(h,session.Land,trophySpecies,rot,out error):S.Preview(h,session.Land,(B)plan,rot,out error);
                 FitLine(Catalog.Plans[plan].name,171,87,Amber);
-                FitLine(Catalog.Cost(S.BuildCost((B)plan,ghost.p)),283,74,Paper);
+                FitLine(Catalog.Cost(S.PlacementCost(ghost)),283,74,Paper);
                 FitLine(error != "" ? error : "Tap main trigger to place",399,78,error != "" ? Red : Sea);
                 FitLine("A ROTATE     B CANCEL",552,76,Amber);
                 return;

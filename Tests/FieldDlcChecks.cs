@@ -73,11 +73,23 @@ namespace Ridge
             s.animals.Clear();s.day++;s.clock=1;sim.Tick(.02f);
             Expect((h.survived&bit)!=0,"surviving until dawn records encounter");
             h.bag[I.WatcherTrophy]=h.bag[I.Hardwood]=h.bag[I.Soul]=2;
+            s.structures.Clear();
+            bool placed=false;
+            for(int radius=1;radius<=8 && !placed;radius++)
+                for(int i=0;i<16 && !placed;i++)
+                {
+                    h.p=w.Ground(Dir(i*Turn/16)*radius*4);h.yaw=i*Turn/16;h.pitch=0;h.vr=false;
+                    var preview=s.TrophyPreview(h,w,K.Watcher,0,out string problem);
+                    if(problem!="")continue;
+                    sim.Do(h,new Controls{action=Act.Mount,arg=(int)K.Watcher});
+                    placed=s.structures.Any(t=>t.kind==B.Trophy && t.postId==(int)K.Watcher);
+                }
+            Expect(placed,"build trophy in the world without a workbench");
+            s.structures.Clear(); // keep independent crafting check
             s.structures.Add(new Piece{kind=B.Bench,hp=100,p=h.p});
-            for(int i=0;i<2;i++)sim.Do(h,new Controls{action=Act.Mount,arg=(int)K.Watcher});
             var restored=Codec.Decode<Run>(Codec.Encode(s));
             Expect(restored.mounted==bit && restored.players[0].bag[I.Soul]==1 && restored.players[0].photographed==bit,
-                "one mount per species and persistent research");
+                "trophy material cost and persistent research");
             h.bag=new Bag();h.bag[I.Wood]=1;g.page=Page.Craft;g.select=0;
             g.Step(new Keys{click=true,mx=781,my=168},.04f);
             g.Step(new Keys{click=true,mx=834,my=582},.04f);

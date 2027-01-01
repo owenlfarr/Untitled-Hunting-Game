@@ -232,7 +232,7 @@ namespace Ridge
             }
         }
         internal Session party;
-        public void Render(Hunter h, int plan, int rot, float drawStrength, bool zoom, bool pack, Vector3? wrist = null, Matrix4x4? aimPose = null)
+        public void Render(Hunter h, int plan, int rot, float drawStrength, bool zoom, bool pack, Vector3? wrist = null, Matrix4x4? aimPose = null, K trophySpecies=K.Hollow)
         {
             World();
             if(!title && h.vr && state.FieldGripPoint(h,land,out var fieldHandle) &&
@@ -256,8 +256,8 @@ namespace Ridge
             if (h.Riding && !h.vr) return;
             if (plan >= 0 && !h.Riding)
             {
-                var b = state.Preview(h, land, (B)plan, rot, out string error);
-                Put(part(b.kind, false), b.p, b.rot * PI / 2, 1, error == "" ? 6 : 7);
+                string error;var b=plan==(int)B.Trophy?state.TrophyPreview(h,land,trophySpecies,rot,out error):state.Preview(h,land,(B)plan,rot,out error);
+                Put(b.kind==B.Ladder?LadderMesh(b):b.kind==B.Trophy?TrophyMesh(b):part(b.kind, false), b.p, b.rot * PI / 2, 1, error == "" ? 6 : 7);
             }
             float hit = Sat(h.actionTime / .4f), load = Sin(Sat(h.reload / 1.5f) * PI);
             var head = TR(eye, h.yaw, -h.pitch);

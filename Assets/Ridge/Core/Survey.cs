@@ -45,8 +45,8 @@ namespace Ridge
             var firewatch=w.Sites.Where(t=>t.kind==Node.Firewatch).OrderBy(t=>D(t.pos,Self.p)).FirstOrDefault();
             if(cellTower.id!=0 && Button("CELL TOWER  "+(int)D(cellTower.pos,Self.p)+"m",778,374,287,27,false,16))Pin(cellTower.pos);
             if(firewatch.id!=0 && Button("FIREWATCH  "+(int)D(firewatch.pos,Self.p)+"m",778,404,287,27,false,16))Pin(firewatch.pos);
-            Text("LODGE   /   "+Field.Count(S.mounted)+" OF 16",778,435,20,Amber);
-            Text("Hunt each species. Select its\ntrophy beside a workbench\nwith hardwood and a soul\nfragment to mount it.",778,465,18);
+            Text("TROPHIES   /   "+Field.Count(S.mounted)+" OF 16",778,435,20,Amber);
+            Text("Hunt each species. Select its\ntrophy in your pack and build\nit with one hardwood and\none soul fragment.",778,465,18);
             if(Button("RESEARCH JOURNAL",778,555,287,36,false,18)){leaf=0;Open(Page.Guide);}
             Text("Select a location or night event to set pin "+(settings.pinIndex+1)+" and return to play.",212,613,18,Sea);
         }
@@ -137,7 +137,7 @@ namespace Ridge
             }
             foreach (var p in w.Near(origin, 210))
                 if (p.Site && p.kind != Node.Stash)
-                    Marker(p.pos, p.Summit ? "G" : p.kind == Node.Cave ? "?" : (p.kind == Node.Tower || p.HighTower) ? "T" : p.kind == Node.Camp ? "C" : "+", S.Gone(p.id) ? Ghost : Paper);
+                    Marker(p.pos, p.kind==Node.CellTower ? "G" : p.kind == Node.Cave ? "?" : (p.kind == Node.Tower || p.HighTower) ? "T" : p.kind == Node.Camp ? "C" : "+", S.Gone(p.id) ? Ghost : Paper);
             foreach (var b in S.structures)
                 if (b.kind == B.Fire)
                     Marker(b.p, "F", Amber);

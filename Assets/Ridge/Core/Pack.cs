@@ -336,7 +336,7 @@ namespace Ridge
         static int PlanId(int slot) => slot >= (int)B.Stand-1 ? slot+2 : slot >= (int)B.Roof ? slot+1 : slot;
         static string[] plansInfo ={
     "Cook, boil and keep warm.","Aim up to build a ceiling.","U + 12 stone to reinforce.","Shoot through the opening.","Open and close with interact.","Shelter over a fire heals you.",
-    "Aim down indoors. Leave top open.","A low barrier.","Store extra supplies.","Unlocks every recipe nearby.","Collect clean water.","Hurts attackers.","A raised lookout with a ladder.","Triggers once on contact.","Reinforced stone base.","Leave a passage open.","A hinged fence section.","Aim at floor, wall or ceiling.","Equip a sickle to sow corn.","Queue ore and timber. E opens.","3 x 1.5 m / Rotate to turn.","1.5 x 1.5 m balcony tile.","Fits half a floor edge.","1.5 m hinged gate.","Equip a sickle to sow beans.","Equip a sickle to sow squash.","Lights a field up to 68 m away.","Link two posts with interact.","Aim at a wall. Stack to climb."};
+    "Aim down indoors. Leave top open.","A low barrier.","Store extra supplies.","Unlocks every recipe nearby.","Collect clean water.","Hurts attackers.","A raised lookout with a ladder.","Triggers once on contact.","Reinforced stone base.","Leave a passage open.","A hinged fence section.","Aim at floor, wall or ceiling.","Equip a sickle to sow corn.","Queue ore and timber. E opens.","3 x 1.5 m / Rotate to turn.","1.5 x 1.5 m balcony tile.","Fits half a floor edge.","1.5 m hinged gate.","Equip a sickle to sow beans.","Equip a sickle to sow squash.","Lights a field up to 68 m away.","Link two posts with interact.","Aim at wall or ceiling edge."};
 
         I draggedItem, pendingItem;
         int sourceSlot = -1;
@@ -471,7 +471,7 @@ namespace Ridge
             bool craft = page == Page.Craft, build = page == Page.Build, cache = page == Page.Cache;
             Text(bench ? "WORKBENCH IN REACH" : "AWAY FROM BENCH", 857, 165, 17, bench ? Sea : Ghost);
             var src = cache ? box : bag;
-            int total = craft ? Catalog.Recipes.Length : build ? Catalog.Plans.Length - 2 : src.Slots;
+            int total = craft ? Catalog.Recipes.Length : build ? Catalog.Plans.Length - 3 : src.Slots;
             if(filterPage!=page){filterPage=page;filterReady=false;}
             if(build || craft)
             {
@@ -632,9 +632,12 @@ namespace Ridge
                 if (!cache && item>=I.HollowTrophy)
                 {
                     int species=(int)K.Hollow+(int)item-(int)I.HollowTrophy;
-                    bool displayed=(S.mounted&(1<<species))!=0;
-                    if(Button(displayed?"ON DISPLAY":!bench?"GO TO WORKBENCH":"MOUNT AT LODGE",718,430,327,48,bench && !displayed,19) && !displayed && bench)
-                        Send(Act.Mount,species);
+                    bool ready=S.creative || bag[item]>0 && bag[I.Soul]>0 && bag[I.Hardwood]>0;
+                    Text("1 trophy + 1 soul + 1 hardwood",718,405,17,ready?Sea:Red);
+                    if(Button(ready?"PLACE TROPHY":"NEED MATERIALS",718,430,327,48,ready,19) && ready)
+                    {
+                        trophySpecies=(K)species;plan=(int)B.Trophy;page=Page.Play;
+                    }
                 }
                 else if (cache || usable)
                 {

@@ -215,10 +215,12 @@ namespace Ridge
                 if (site.kind == Node.Camp || site.kind == Node.Stash || roll < 25) bag.Give(I.Trap);
                 bag.Give(I.Scrap, site.kind == Node.Stash ? 1 : 3);
                 bag.Give(roll % 2 == 0 ? I.Wrap : I.Cloth, 1);
-                if (roll < (site.kind == Node.Stash ? 4 : 17))
+                bool rare=site.kind==Node.Ranger || site.kind==Node.Chapel || site.kind==Node.Relay || site.kind==Node.Graveyard;
+                if(rare){bag.Give(I.Round,12+roll%13);bag.Give(I.Shell,5+roll%6);}
+                if (roll < (site.kind == Node.Stash ? 4 : rare ? 80 : 17))
                 {
                     bag.Give(roll % 2 == 0 ? I.Rifle : I.Shotgun);
-                    bag.Give(roll % 2 == 0 ? I.Round : I.Shell, 6);
+                    bag.Give(roll % 2 == 0 ? I.Round : I.Shell, rare?12:6);
                 }
                 else
                     bag.Give(roll % 6 == 0 ? I.Glass : roll % 6 == 1 ? I.Round : roll % 6 == 2 ? I.Shell : roll % 6 == 3 ? I.Battery : roll % 6 == 4 ? I.Water : I.Arrow, roll % 6 == 0 ? 1 : 2);
@@ -308,7 +310,7 @@ namespace Ridge
             if (!h.climbing && s.Weather==Sky.Hurricane && !Cover(h.p))
                 v+=Dir(s.wind)*dt*(c.crouch || c.vr && c.eye.Y<1.26f ? .38f : 2.65f+1.45f*Sin(s.elapsed*2.1f));
             bool flight = Glide(h,c,dt,ref v,authority);
-            if (flight) run=false;
+            if (flight){run=false;GlideTravel(h,v,dt,authority);return 0;}
             var start = h.p;
             Slide(h, v);
             float y = h.climbing ? h.p.Y : Ground(h.p);
@@ -498,7 +500,7 @@ namespace Ridge
             if(i.action==Act.Use && FieldUse(h)) return;
             if(i.action==Act.Attack && h.held==I.Camera) { Photograph(h); return; }
             if(i.action>=Act.FurnaceOre && i.action<=Act.FurnaceReturnFuel){FurnaceTransfer(h,i.action,n);return;}
-            if(i.action==Act.Mount) { MakeTrophy(h,(K)n); return; }
+            if(i.action==Act.Mount) { MakeTrophy(h,(K)n,i.rot); return; }
             if(h.onTrain || h.inCrypt) return;
             switch (i.action)
             {
@@ -525,8 +527,8 @@ namespace Ridge
                     if (h.freeFlight) break;
                     if (h.climbing)
                     {
-                        h.climbing = false;
-                        h.remount = .65f;
+                        h.climbing = h.freeLadder = false;
+                        h.fall=-.15f;h.remount = .65f;
                         break;
                     }
                     if (h.fall == 0) h.fall = 5.3f;
@@ -651,7 +653,7 @@ namespace Ridge
                         h.Say("Need " + Catalog.Cost(recipe.cost));
                     break;
                 case Act.Place:
-                    if (n < 0 || n >= Catalog.Plans.Length || (B)n == B.Roof || (B)n==B.Stand)
+                    if (n < 0 || n >= Catalog.Plans.Length || (B)n == B.Roof || (B)n==B.Stand || (B)n==B.Trophy)
                         break;
                     var part = s.Preview(h, land, (B)n, i.rot, out string error);
                     if (error != "")
@@ -659,7 +661,7 @@ namespace Ridge
                         h.Say(error);
                         break;
                     }
-                    if (b.Pay(s.BuildCost((B)n, part.p)))
+                    if (b.Pay(s.PlacementCost(part)))
                     {
                         if(part.kind==B.ZipPost) part.postId=s.serial++;
                         s.structures.Add(part);
@@ -783,37 +785,13 @@ namespace Ridge
         }
         void WalkToLadder(Hunter h, Controls c)
         {
-            bool Mount(Vector3 center, float height, int rotation)
-            {
-                var front = Dir(rotation * PI/2);
-                if (Vector3.Dot(Dir(c.yaw),front) < .55f) return false;
-                if (c.forward > 0)
-                {
-                    var foot = LadderFoot(center,front);
-                    if (D(h.p,foot) > .66f || Abs(h.p.Y-foot.Y) > .74f ||
-                        Vector3.Dot(h.p-foot,front) > .34f) return false;
-                }
-                else if (D(h.p,center-front*.93f) > .58f || Abs(h.p.Y-center.Y-height) > .42f) return false;
-                Climb(h,center,height,rotation);
-                return true;
-            }
-            if(TryFreeLadder(h,c))return;
-            foreach (var stand in s.structures)
-                if (stand.kind == B.Stand && Mount(stand.p,2.59f,stand.rot)) return;
-            foreach (var tower in land.Near(h.p,3))
-                if ((tower.kind == Node.Tower || tower.Summit) && Mount(tower.pos,tower.Platform,0)) return;
+            TryFreeLadder(h,c);
         }
         void Climb(Hunter h, Vector3 center, float height, int rotation)
         {
-            h.freeLadder=false;
-            h.freeFlight = h.landingFromFlight = false;
-            var front = Dir(rotation * PI / 2);
-            h.ladder = LadderFoot(center,front);
-            h.climbBase = h.ladder.Y;
-            h.landing = center - front * .93f + Up * height;
-            h.climbing = true;
-            h.fall = 0;
-            h.Say(h.vr ? "Push stick to climb or pull a rung" : "Hold W to climb   /   S to descend");
+            var n=-Dir(rotation*PI/2);
+            var line=center+n*(height>10?2.08f:height>3?1.96f:1.88f);
+            MountFree(h,line,n,center.Y,center.Y+height);
         }
         void Use(Hunter h)
         {
@@ -827,6 +805,12 @@ namespace Ridge
             Stock(h.p);
             var t = s.Look(h, land);
             var b = h.bag;
+            if(t.glider>0)
+            {
+                if(!b.Give(I.Glider)){h.Say("Make room in your pack");return;}
+                s.spent[Spot.TowerGliderId(t.glider-1)]=0;h.held=I.Glider;h.landingFromFlight=false;
+                h.Say("Glider equipped / Step off the platform",5);s.Sound(Sfx.pick,h.p);return;
+            }
             if (t.mate != null)
             {
                 t.mate.cause = "";
@@ -953,15 +937,6 @@ namespace Ridge
                     Climb(h, z.pos, z.Platform, 0);
                     return;
                 }
-                if (z.Summit && h.p.Y>z.pos.Y+34 && !s.Gone(Spot.FlightCache))
-                {
-                    if (!b.Give(I.Glider)) { h.Say("Make room in your pack"); return; }
-                    s.spent[Spot.FlightCache]=0;
-                    h.held=I.Glider;
-                    h.Say("Glider equipped   /   Step off the platform",5);
-                    s.Sound(Sfx.pick,h.p);
-                    return;
-                }
                 if (!s.Gone(z.id))
                 {
                     Grant(h, I.Scrap, 1 + (int)(R() * 3));
@@ -1021,7 +996,7 @@ namespace Ridge
                     break;
                 case Node.Dispatch:
                     Grant(h,I.Lamp,1); Grant(h,I.Battery,3); s.Sound(Sfx.pick,z.pos);
-                    h.Say("DISPATCH   /   Glider on the southwest mast. Look for G on your map.",7);
+                    h.Say("DISPATCH   /   Two gliders at the top of the cell tower. Pin it in the field log.",7);
                     break;
                 case Node.SearchCamp:
                     Grant(h,I.Splint,1); Grant(h,I.Cloth,4);

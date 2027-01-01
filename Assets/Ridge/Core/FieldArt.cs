@@ -200,19 +200,6 @@ namespace Ridge
                     var end=land.EventPoint(2);
                     Put(Get("rail"+land.seed,()=>Rails(end)),end);
                 }
-                if(i==1 && D(p,eye)<24)
-                {
-                    int index=0;
-                    for(K species=K.Hollow;species<=K.Hidebehind;species++)
-                    {
-                        if(species==K.Longman)continue;
-                        var q=p+V((index%8-3.5f)*.62f,1.46f+.78f*(index/8),1.49f);
-                        index++;
-                        if((state.mounted&(1<<(int)species))==0)continue;
-                        K key=species;
-                        Put(Get("mount"+key,()=>Art.Animal(key).head),q,PI,.59f);
-                    }
-                }
                 if(state.Night && D(p,eye)<40 && !state.players.Exists(h=>D(h.p,eye)<.45f && (h.picked&(1<<k))!=0))
                 {
                     var flower=land.Moon(i);

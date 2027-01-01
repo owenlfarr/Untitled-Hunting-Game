@@ -221,7 +221,7 @@ namespace Ridge
             if(killed)
             {
                 Text(Field.Note(e.kind),525,449,17,Paper);
-                Text((S.mounted&bit)!=0?"ON DISPLAY   /   HUNTING LODGE":"MOUNT   /   SELECT TROPHY AT WORKBENCH",525,492,17,Amber);
+                Text((S.mounted&bit)!=0?"TROPHY BUILT":"BUILD TROPHY FROM YOUR PACK",525,492,17,Amber);
                 Text("1 trophy + 1 hardwood + 1 soul fragment",525,521,18);
             }
             else Text("Kill it for field notes and a trophy recipe.",525,458,18,Ghost);

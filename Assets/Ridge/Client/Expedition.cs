@@ -562,7 +562,7 @@ namespace Ridge.UnityClient
                     {
                         var contact=field?U(fieldPoint-g.Self.p):loot?U(focus.loot.p-g.Self.p)+Vector3.up*.25f:
                             handle?U(focus.piece.p-g.Self.p)+Vector3.up*(focus.piece.Door?1.2f:focus.piece.kind==B.ZipPost?1.35f:.65f):
-                            pickup?U(focus.s.pos-g.Self.p)+Vector3.up*.35f:U(focus.mate.p-g.Self.p)+Vector3.up*.6f;
+                            pickup?U((focus.glider>0?focus.s.GliderPoint(focus.glider-1):focus.s.pos)-g.Self.p)+Vector3.up*.35f:U(focus.mate.p-g.Self.p)+Vector3.up*.6f;
                         holding=Vector3.Distance(mainPosition,contact)<(pickup ? .65f : handle ? .75f : .52f);
                         k.interact=false;
                         heldField=field;heldLoot=loot&&!field;

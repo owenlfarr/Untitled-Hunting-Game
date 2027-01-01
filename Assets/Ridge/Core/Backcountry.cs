@@ -138,6 +138,14 @@ namespace Ridge
             for(I item=I.HollowTrophy;item<I.Count;item++) if(h.bag[item]>0)return item;
             return I.None;
         }
+        public Piece TrophyPreview(Hunter h,Wilderness w,K kind,int rot,out string error)
+        {
+            var p=Preview(h,w,B.Trophy,rot,out error);
+            p.postId=(int)kind;
+            if(kind<K.Hollow || kind>K.Hidebehind || kind==K.Longman){error="Invalid trophy";return p;}
+            if(!creative && !h.bag.Pay(PlacementCost(p),false)) error="Need trophy, soul fragment and hardwood";
+            return p;
+        }
         public bool FieldGripPoint(Hunter h,Wilderness w,out Vector3 point)
         {
             point=Vector3.Zero;
@@ -282,6 +290,12 @@ namespace Ridge
             {
                 h.searched|=1<<i;
                 Grant(h,Field.Finds[i],3);
+                if(i==2 || i==3 || i==4 || i==5 || i>=7)
+                {
+                    bool rifle=Hash(s.seed,i,93)%2==0;
+                    Grant(h,rifle?I.Round:I.Shell,rifle?16:10);
+                    if(Hash(s.seed,i,701)%100<75)Grant(h,rifle?I.Rifle:I.Shotgun,1);
+                }
                 if(i==0){Grant(h,I.Camera,1);Grant(h,I.Film,6);}
                 if(i==6)Grant(h,I.Marshfish,2);
                 if(i==2)Grant(h,I.Froststone,1);
@@ -322,16 +336,17 @@ namespace Ridge
             s.claimed|=1<<i;
             return true;
         }
-        void MakeTrophy(Hunter h,K kind)
+        void MakeTrophy(Hunter h,K kind,int rotation)
         {
-            if(kind<K.Hollow || kind>K.Hidebehind || kind==K.Longman || !s.AtBench(h))return;
-            int bit=1<<(int)kind;
-            if((s.hunted&bit)==0 || (s.mounted&bit)!=0)return;
-            if(!h.bag.Pay(new[]{(int)Field.Trophy(kind),1,(int)I.Soul,1,(int)I.Hardwood,1}))
-            {h.Say("Need trophy, soul fragment and hardwood");return;}
-            s.mounted|=bit; int total=Field.Count(s.mounted);
-            foreach(var hunter in s.players) if(hunter.online)
-                hunter.Say(total==16?"Hunt complete / All 16 trophies on display":"Hunting lodge / "+total+" of 16 trophies",5);
+            if(kind<K.Hollow || kind>K.Hidebehind || kind==K.Longman)return;
+            if(!s.creative && (s.hunted&(1<<(int)kind))==0){h.Say("Hunt this creature first");return;}
+            var p=s.TrophyPreview(h,land,kind,rotation,out var error);
+            if(error!=""){h.Say(error);return;}
+            if(!h.bag.Pay(s.PlacementCost(p)))return;
+            s.structures.Add(p);
+            s.mounted|=1<<(int)kind;
+            s.Sound(Sfx.build,p.p);
+            h.Say("Trophy built / "+Field.Count(s.mounted)+" of 16 species",4);
         }
         void Photograph(Hunter h)
         {

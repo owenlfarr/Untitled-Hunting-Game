@@ -27,7 +27,8 @@ namespace Ridge
                     kind == B.Beacon ? V(.72f,1.69f,.72f) :
                     kind == B.Lantern ? V(.16f, .31f, .16f) :
                     kind == B.Furnace ? V(.65f,.84f,.65f) :
-                    kind == B.Ladder ? V(.64f,1.2f,.10f) :
+                    kind == B.Ladder ? V(.64f,LadderHeight*.5f,.10f) :
+                    kind == B.Trophy ? V(.55f,.9f,.4f) :
                     Catalog.Bed(kind) ? V(.84f, .24f, .57f) :
                     kind == B.Fire ? V(.66f, .4f, .66f) :
                     kind == B.Snare ? V(.32f, .13f, .36f) :

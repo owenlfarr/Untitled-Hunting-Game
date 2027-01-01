@@ -178,7 +178,7 @@ namespace Ridge
     }
     public struct Focus
     {
-        public string label; public Spot s; public Hunter mate; public Piece piece; public Parcel loot; public bool creek, ladder;
+        public string label; public Spot s; public Hunter mate; public Piece piece; public Parcel loot; public bool creek, ladder; public int glider;
     }
     public partial class Run
     {
@@ -286,6 +286,15 @@ namespace Ridge
         {
             if (h.climbing)
                 return new Focus { label = h.freeLadder ? (h.vr?"Grab and pull rungs / Strafe off at floors":"Move into ladder to climb / Strafe off at floors") : h.vr ? "Pull rungs  /  Grip" : "W S  /  climb     Space  /  release", ladder = true };
+            foreach(var tower in w.Near(h.p,5))
+                if(tower.kind==Node.CellTower && Abs(h.p.Y-tower.pos.Y-tower.Platform)<1.5f)
+                    for(int i=0;i<2;i++)
+                    {
+                        var point=tower.GliderPoint(i);
+                        if(!Gone(Spot.TowerGliderId(i)) && (h.vr?Vector3.Distance(h.p+h.hand,point+Up*.3f)<.7f:
+                            D(h.p,point)<1.25f && Vector3.Dot(Dir(h.yaw),Safe(point-h.p))>-.1f))
+                            return new Focus{s=tower,glider=i+1,label="Take hang glider"};
+                    }
             var f = new Focus();
             float best = 3.82f;
             Vector3 dir = Dir(h.yaw);
@@ -365,8 +374,6 @@ namespace Ridge
                     continue;
                 if (s.kind == Node.Stash || s.HighTower)
                     continue;
-                if (s.Summit && !Gone(Spot.FlightCache) && Abs(org.Y-s.pos.Y-s.Platform)<1.4f && D(org,s.pos)<2)
-                    return new Focus { s=s, label="Take the hang glider" };
                 if ((s.kind == Node.Tower || s.Summit) && D(org, s.pos - V(0, 0, 1.79f)) < 2.04f && (org.Y < s.pos.Y+1.4f || Abs(org.Y-s.pos.Y-s.Platform)<1) && best >= 0)
                 {
                     best = -.5f;

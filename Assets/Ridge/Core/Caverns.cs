@@ -177,7 +177,7 @@ namespace Ridge
             var cave = CaveAt(p);
             if (cave.id == 0) return false;
             var d = p - cave.pos;
-            return Mouth(d) || Open(cave,d) && p.Y < Y(p.X, p.Z) - .8f;
+            return (Mouth(d) && p.Y < Y(p.X,p.Z)+.8f) || Open(cave,d) && p.Y < Y(p.X, p.Z) - .8f;
         }
         static float PassageFloor(Spot cave,float y,float z) =>
             (cave.Alpine ? cave.pos.Y-.27f*Max(0,z-12) : y)-Descent(z);
@@ -188,7 +188,7 @@ namespace Ridge
             if (cave.id != 0)
             {
                 var d = p - cave.pos;
-                if (Mouth(d) || Open(cave,d) && p.Y < terrain - .8f)
+                if (Mouth(d) && p.Y<terrain+.8f || Open(cave,d) && p.Y < terrain - .8f)
                     return PassageFloor(cave,terrain,d.Z);
             }
             return Max(-.67f, terrain);
@@ -201,7 +201,7 @@ namespace Ridge
             var d = p - cave.pos;
             if (!Open(cave,d)) return p.Y < y;
             float floor = PassageFloor(cave,y,d.Z);
-            return p.Y < floor || (Mouth(d) || p.Y < y) && p.Y > floor + 3.55f;
+            return p.Y < floor || (Mouth(d) && p.Y<y+.8f || p.Y < y) && p.Y > floor + 3.55f;
         }
         public bool CaveWall(Vector3 p)
         {
@@ -209,7 +209,7 @@ namespace Ridge
             if (cave.id == 0) return false;
             var d = p - cave.pos;
             if (!Open(cave,d) || d.Z < -2.7f) return false;
-            if (!Mouth(d) && p.Y >= Y(p.X, p.Z) - .8f) return false;
+            if (p.Y>=Y(p.X,p.Z)+.8f || !Mouth(d) && p.Y >= Y(p.X, p.Z) - .8f) return false;
             var x = Vector3.UnitX * .24f;
             var z = Vector3.UnitZ * .24f;
             return !Open(cave,d + x) || !Open(cave,d - x) || !Open(cave,d + z) || !Open(cave,d - z);

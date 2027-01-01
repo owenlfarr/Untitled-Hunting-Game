@@ -217,6 +217,13 @@ namespace Ridge
                     for (int j=0;j<2;j++) Box(0,.53f+j*.58f,0,1.4f,.13f,.12f,Honey);
                 else if (!open) g.Join(GateLeaf(),Matrix4x4.CreateScale(.46f,1,1)*TR(V(-.62f,0,0)));
             }
+            else if(b==B.Trophy)
+            {
+                Box(0,.09f,0,1.08f,.18f,.83f,Bark);
+                Box(0,.54f,.02f,.33f,.77f,.35f,Honey);
+                Box(0,1.12f,.10f,.82f,.16f,.46f,Bark);
+                Box(0,.36f,-.24f,.45f,.14f,.035f,Brass);
+            }
             else if(b==B.Ladder)
             {
                 for(int j=-1;j<=1;j+=2)Box(j*.52f,1.2f,0,.11f,2.4f,.13f,Bark);

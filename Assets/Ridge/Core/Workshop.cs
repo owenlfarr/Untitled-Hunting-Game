@@ -8,6 +8,7 @@ namespace Ridge
     public partial class Piece
     {
         public int oreQueued,woodQueued,ironReady;
+        public float LadderHeight => kind==B.Ladder && fuel>.4f?fuel:2.4f;
     }
     public partial class Hunter
     {
@@ -24,16 +25,26 @@ namespace Ridge
                 var n=Dir(p.rot*PI/2);
                 var v=hand-p.p;
                 float y=.15f+.3f*Round((v.Y-.15f)/.3f);
-                if(y>=.14f && y<=2.26f && Abs(v.Y-y)<.16f &&
+                if(y>=.14f && y<=p.LadderHeight-.05f && Abs(v.Y-y)<.16f &&
                     Abs(Vector3.Dot(v,n))<.26f && Abs(Vector3.Dot(v,Vector3.Cross(n,Up)))<.65f)return true;
             }
             foreach(var p in w.Near(h.p,5))
             {
-                if(!p.HighTower)continue;
-                var v=hand-p.pos+Vector3.UnitZ*2.54f;
-                float y=.14f+.35f*Round((v.Y-.14f)/.35f);
+                if(!p.HighTower && p.kind!=Node.Tower && !p.Summit)continue;
+                float z=p.HighTower?2.54f:p.Summit?1.78f:1.65f;
+                float spacing=p.HighTower?.35f:p.Summit?.315f:.33f;
+                var v=hand-p.pos+Vector3.UnitZ*z;
+                float y=.14f+spacing*Round((v.Y-.14f)/spacing);
                 if(y>=0 && y<=p.Platform && Abs(v.Y-y)<.17f && Abs(v.Z)<.26f && Abs(v.X)<.67f)return true;
             }
+            foreach(var p in structures)
+                if(p.kind==B.Stand && p.hp>0)
+                {
+                    var n=-Dir(p.rot*PI/2);var v=hand-(p.p+n*1.54f);
+                    float y=.17f+.32f*Round((v.Y-.17f)/.32f);
+                    if(y>=0 && y<2.59f && Abs(v.Y-y)<.16f && Abs(Vector3.Dot(v,n))<.27f &&
+                       Abs(Vector3.Dot(v,Vector3.Cross(n,Up)))<.55f)return true;
+                }
             return false;
         }
         // Moving a hand across a nearby panel must not change its world target.
@@ -49,12 +60,23 @@ namespace Ridge
             }
             return best;
         }
+        public int[] PlacementCost(Piece p)
+        {
+            if(!creative && p.kind==B.Ladder)
+            {
+                int sections=System.Math.Max(1,(int)Ceiling((p.LadderHeight-.04f)/2.4f));
+                return new[]{(int)I.Stick,sections*6,(int)I.Fiber,sections*2};
+            }
+            if(!creative && p.kind==B.Trophy && p.postId>=(int)K.Hollow && p.postId<=(int)K.Hidebehind)
+                return new[]{(int)Field.Trophy((K)p.postId),1,(int)I.Soul,1,(int)I.Hardwood,1};
+            return BuildCost(p.kind,p.p);
+        }
         Piece LadderPreview(Hunter h,Wilderness w,int rot,out string error)
         {
             var eye=h.vr?h.p+h.hand:h.Eye;var ray=h.vr?Dir(h.aimYaw,h.aimPitch):Dir(h.yaw,h.pitch);
             float best=4.3f;
             var ladder=new Piece{kind=B.Ladder,rot=rot,hp=Catalog.Plans[(int)B.Ladder].life,p=h.p+Dir(h.yaw)*2};
-            error="Aim at a solid wall";
+            error="Aim at a wall or floor edge";
             foreach(var wall in structures)
             {
                 if(wall.kind!=B.Wall && wall.kind!=B.Window && wall.kind!=B.Frame)continue;
@@ -68,15 +90,42 @@ namespace Ridge
                 best=t;
                 ladder.rot=(wall.rot+(dot>0?2:0))%4;
                 ladder.p=wall.p+Dir(ladder.rot*PI/2)*.19f;
-                ladder.mounted=true;
+                ladder.mounted=true;ladder.fuel=0;
                 error="";
+            }
+            // A free-hanging ladder can attach to the rim of a floor/ceiling.
+            foreach(var slab in structures)
+            {
+                if(!slab.Slab || Abs(ray.Y)<.025f)continue;
+                float t=(slab.Datum+.19f-eye.Y)/ray.Y;
+                if(t<.15f || t>=best)continue;
+                var hit=eye+ray*t;
+                if(!slab.Covers(hit,.12f))continue;
+                var local=hit-slab.p;
+                bool sideX=slab.XExtent-Abs(local.X)<slab.ZExtent-Abs(local.Z);
+                var n=sideX?V(local.X>=0?1:-1,0,0):V(0,0,local.Z>=0?1:-1);
+                var top=hit;
+                if(sideX)top.X=slab.p.X+n.X*(slab.XExtent+.16f);
+                else top.Z=slab.p.Z+n.Z*(slab.ZExtent+.16f);
+                float bottom=w.Surface(top);
+                foreach(var lower in structures)
+                {
+                    if(lower==slab)continue;
+                    float y=lower.Top(top-n*.32f);
+                    if(y<top.Y-.45f)bottom=Max(bottom,y);
+                }
+                float height=top.Y-bottom;
+                if(height<.55f || height>24)continue;
+                best=t;ladder.p=V(top.X,bottom,top.Z);
+                ladder.rot=sideX?(n.X>0?1:3):(n.Z>0?0:2);
+                ladder.fuel=height;ladder.mounted=true;error="";
             }
             if(error=="")
             {
                 foreach(var a in structures)
-                    if(a.kind==B.Ladder && D(a.p,ladder.p)<.4f && Abs(a.p.Y-ladder.p.Y)<.2f)
+                    if(a.kind==B.Ladder && D(a.p,ladder.p)<.4f && a.p.Y<ladder.p.Y+ladder.LadderHeight-.08f && ladder.p.Y<a.p.Y+a.LadderHeight-.08f)
                         error="Ladder already installed";
-                if(!h.bag.Pay(BuildCost(B.Ladder,ladder.p),false)) error="Need "+Catalog.Cost(BuildCost(B.Ladder,ladder.p));
+                if(!h.bag.Pay(PlacementCost(ladder),false)) error="Need "+Catalog.Cost(PlacementCost(ladder));
             }
             return ladder;
         }
@@ -127,26 +176,39 @@ namespace Ridge
             bool grip=c.vr && ((c.fingers>>4)>0 && s.RungContact(h,land,h.p+c.hand) ||
                 (c.support>>4)>0 && s.RungContact(h,land,h.p+c.off));
             foreach(var p in s.structures)
-                if(p.kind==B.Ladder && p.hp>0 && h.p.Y>=p.p.Y-.3f && h.p.Y<=p.p.Y+2.72f)
+                if(p.kind==B.Ladder && p.hp>0 && h.p.Y>=p.p.Y-.3f && h.p.Y<=p.p.Y+p.LadderHeight+.32f)
                 {
                     var n=Dir(p.rot*PI/2);
                     var line=p.p+n*.34f;
                     if(Abs(Vector3.Dot(h.p-line,n))<.55f && Abs(Vector3.Dot(h.p-line,Dir(p.rot*PI/2+PI/2)))<.76f &&
-                       (grip || Vector3.Dot(move,n)<-.12f || h.p.Y>p.p.Y+2.12f && Vector3.Dot(move,n)>.12f))
-                    {MountFree(h,line,n,p.p.Y,p.p.Y+2.4f);return true;}
+                       (grip || Vector3.Dot(move,n)<-.12f || h.p.Y>p.p.Y+p.LadderHeight-.28f && Vector3.Dot(move,n)>.12f))
+                    {MountFree(h,line,n,p.p.Y,p.p.Y+p.LadderHeight);return true;}
                 }
             foreach(var tower in land.Near(h.p,5))
-                if(tower.HighTower)
+                if(tower.HighTower || tower.kind==Node.Tower || tower.Summit)
                 {
-                    var line=tower.pos-Vector3.UnitZ*2.72f;
-                    if(D(h.p,line)<.88f && (grip || !c.vr && Vector3.Dot(move,Safe(line-h.p))>-.1f || move.LengthSquared()>.06f && Vector3.Dot(move,Safe(line-h.p))>-.1f) && h.p.Y>=tower.pos.Y-.65f && h.p.Y<=tower.pos.Y+tower.Platform+.25f)
-                    {MountFree(h,line,-Vector3.UnitZ,tower.pos.Y,tower.pos.Y+tower.Platform);return true;}
+                    var n=-Vector3.UnitZ;
+                    var line=TowerLine(tower);
+                    if(D(h.p,line)<.88f && (grip || Vector3.Dot(move,n)<-.12f ||
+                       h.p.Y>tower.pos.Y+tower.Platform-.4f && Vector3.Dot(move,n)>.12f) &&
+                       h.p.Y>=tower.pos.Y-1.2f && h.p.Y<=tower.pos.Y+tower.Platform+.25f)
+                    {MountFree(h,line,n,tower.pos.Y,tower.pos.Y+tower.Platform);return true;}
+                }
+            foreach(var stand in s.structures)
+                if(stand.kind==B.Stand && stand.hp>0)
+                {
+                    var n=-Dir(stand.rot*PI/2);var line=stand.p+n*1.88f;
+                    if(D(h.p,line)<.82f && (grip || Vector3.Dot(move,n)<-.12f ||
+                        h.p.Y>stand.p.Y+2.2f && Vector3.Dot(move,n)>.12f) &&
+                        h.p.Y>=stand.p.Y-.4f && h.p.Y<=stand.p.Y+2.8f)
+                    {MountFree(h,line,n,stand.p.Y,stand.p.Y+2.59f);return true;}
                 }
             return false;
         }
+        static Vector3 TowerLine(Spot tower)=>tower.pos-Vector3.UnitZ*(tower.HighTower?2.72f:tower.Summit?2.08f:1.96f);
         void MountFree(Hunter h,Vector3 line,Vector3 normal,float start,float end)
         {
-            h.climbing=h.freeLadder=true;h.flying=h.freeFlight=false;h.fall=0;
+            h.climbing=h.freeLadder=true;h.flying=h.freeFlight=h.landingFromFlight=false;h.fall=0;
             h.climbNormal=normal;h.ladder=line;h.climbBase=start;h.landing=line+Up*(end-line.Y);
         }
         void FreeClimbStep(Hunter h,Controls c,float dt,bool authority)
@@ -157,8 +219,12 @@ namespace Ridge
             // Resolve contiguous wall sections to permit uninterrupted climbing.
             bool changed=true,found=false;
             foreach(var tower in land.Near(h.p,5))
-                if(tower.HighTower && D(h.ladder,tower.pos-Vector3.UnitZ*2.72f)<.2f)
+                if((tower.HighTower || tower.kind==Node.Tower || tower.Summit) && D(h.ladder,TowerLine(tower))<.2f)
                 {min=tower.pos.Y;max=min+tower.Platform;found=true;break;}
+            if(!found)
+                foreach(var stand in s.structures)
+                    if(stand.kind==B.Stand && stand.hp>0 && D(h.ladder,stand.p-Dir(stand.rot*PI/2)*1.88f)<.2f)
+                    {min=stand.p.Y;max=min+2.59f;found=true;break;}
             if(!found)
             {
                 min=h.p.Y;max=h.p.Y;
@@ -167,11 +233,11 @@ namespace Ridge
                     changed=false;
                     foreach(var p in s.structures)
                         if(p.kind==B.Ladder && D(p.p+n*.34f,h.ladder)<.22f &&
-                            p.p.Y<=max+.28f && p.p.Y+2.4f>=min-.28f)
+                            p.p.Y<=max+.28f && p.p.Y+p.LadderHeight>=min-.28f)
                         {
                             found=true;
                             if(p.p.Y<min){min=p.p.Y;changed=true;}
-                            if(p.p.Y+2.4f>max){max=p.p.Y+2.4f;changed=true;}
+                            if(p.p.Y+p.LadderHeight>max){max=p.p.Y+p.LadderHeight;changed=true;}
                         }
                 }
             }
@@ -184,20 +250,28 @@ namespace Ridge
             float y=Clip(h.p.Y+speed*dt,min,max);
             float x=Clip(Vector3.Dot(h.p-h.ladder,across)+horizontal*dt*1.8f,-.84f,.84f);
             var q=h.ladder+across*x;q.Y=y;
-            // At landings, lateral input or pushing onto the upper deck detaches.
-            bool exit=Abs(x)>.65f && Abs(horizontal)>.15f || speed>0 && y>=max-.02f || speed<0 && y<=min+.02f;
-            if(exit)
+            // Move beyond either rail to detach even when there is no floor.
+            // At a landing, snap only a few centimetres to real support.
+            bool Detach(Vector3 candidate,bool requireFloor)
             {
-                for(int j=0;j<3;j++)
-                {
-                    var candidate=q+(j==0?across*Sign(horizontal)*.38f:j==1?-n*.75f:n*.55f);
-                    float floor=Ground(candidate);
-                    if(Abs(floor-y)>.36f)continue;
-                    candidate.Y=floor;
-                    if(!Clear(candidate))continue;
-                    h.p=candidate;h.climbing=false;h.remount=.55f;h.fall=0;return;
-                }
-                if(y<=min+.02f && speed<0){h.climbing=false;h.remount=.55f;}
+                float floor=Ground(candidate);
+                if(floor>y+.38f || requireFloor && Abs(floor-y)>.38f)return false;
+                bool supported=Abs(floor-y)<=.38f;
+                candidate.Y=supported?floor:y;
+                if(!Clear(candidate))return false;
+                h.p=candidate;h.climbing=h.freeLadder=false;h.remount=supported?.12f:.65f;
+                h.fall=supported?0:-.15f;
+                return true;
+            }
+            if(Abs(x)>.59f && Abs(horizontal)>.15f &&
+                Detach(q+across*Sign(horizontal)*.42f,false))return;
+            if(speed>0 && y>=max-.02f)
+            {
+                if(Detach(q-n*.78f,true) || Detach(q+across*.9f,true) || Detach(q-across*.9f,true))return;
+            }
+            if(speed<0 && y<=min+.02f)
+            {
+                if(Detach(q+n*.54f,false))return;
             }
             if(authority && (int)(y*3)!=(int)(h.p.Y*3))s.Sound(Sfx.step,h.p,actor:h);
             h.p=q;h.fall=0;
