@@ -227,7 +227,7 @@ namespace Ridge
         public const float SummitRange=1500;
         readonly List<Spot> landmarks=new List<Spot>();
         static bool TallSite(Node k) => k==Node.Relay || k==Node.Tower ||
-            k==Node.Waterworks || k==Node.Dispatch;
+            k==Node.Waterworks || k==Node.Dispatch || k==Node.Firewatch || k==Node.CellTower;
         float PatchDistance2(int x,int z,int size)
         {
             float h=size*.5f;
@@ -347,10 +347,10 @@ namespace Ridge
             foreach(var site in landmarks)
             {
                 float d=D(eye,site.pos);
-                if(d>(site.kind==Node.Relay ? 960 : 510) || Vector3.Dot(dir,site.pos-eye)<-42-.25f*d) continue;
+                if(d>(site.kind==Node.CellTower ? 1500 : site.kind==Node.Relay ? 960 : 510) || Vector3.Dot(dir,site.pos-eye)<-42-.25f*d) continue;
                 if(d>145)
                     {
-                        Put(Outline(site.kind),site.pos);
+                        Put(site.HighTower?home(site.kind):Outline(site.kind),site.pos);
                         if(site.Summit) Put(Get("relayTop",()=>{
                             var g=new Geo();
                             g.Tube(V(0,26,1),V(0,40,1),.39f,.16f,Art.Rust,4,false);
@@ -364,6 +364,7 @@ namespace Ridge
                     Put(Get("summit",Art.Summit),site.pos);
                     if(!state.Gone(Spot.FlightCache)) Put(Get("deltaWing",Art.WingFrame),site.pos+Up*36.31f);
                 }
+                if(site.HighTower && Sin(time*3)>0)Blob(site.pos+Up*(site.kind==Node.CellTower?96:15.2f),0xff5126,.28f,.3f,.28f,5);
                 if(site.kind==Node.Relay && Sin(time*3)>0)
                     Blob(site.pos+V(0,site.Summit?40:31,1.3f),0xff5126,.21f+d*.00065f,.27f+d*.00065f,.23f,5);
             }

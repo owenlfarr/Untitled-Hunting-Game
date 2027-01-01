@@ -6,6 +6,13 @@ namespace Ridge
     {
         void Icon(int id, float x, float y, float size, int alpha = 255)
         {
+            if(id==100+(int)B.Ladder)
+            {
+                float u=size/24;
+                for(int j=0;j<2;j++)Rect(x+(5+j*12)*u,y+2*u,2*u,20*u,0xb27b48,alpha);
+                for(int j=0;j<6;j++)Rect(x+6*u,y+(3+j*3)*u,12*u,1.5f*u,0xe2bd7d,alpha);
+                return;
+            }
             if(id>=100) id-=60;
             else if(id>=40)
             {
@@ -326,10 +333,10 @@ namespace Ridge
                     return "Keep in your field pack.";
             }
         }
-        static int PlanId(int slot) => slot >= (int)B.Roof ? slot + 1 : slot;
+        static int PlanId(int slot) => slot >= (int)B.Stand-1 ? slot+2 : slot >= (int)B.Roof ? slot+1 : slot;
         static string[] plansInfo ={
     "Cook, boil and keep warm.","Aim up to build a ceiling.","U + 12 stone to reinforce.","Shoot through the opening.","Open and close with interact.","Shelter over a fire heals you.",
-    "Aim down indoors. Leave top open.","A low barrier.","Store extra supplies.","Unlocks every recipe nearby.","Collect clean water.","Hurts attackers.","A raised lookout with a ladder.","Triggers once on contact.","Reinforced stone base.","Leave a passage open.","A hinged fence section.","Aim at floor, wall or ceiling.","Equip a sickle to sow corn.","Smelt iron ore using timber.","3 x 1.5 m / Rotate to turn.","1.5 x 1.5 m balcony tile.","Fits half a floor edge.","1.5 m hinged gate.","Equip a sickle to sow beans.","Equip a sickle to sow squash.","Lights a field up to 68 m away.","Link two posts with interact."};
+    "Aim down indoors. Leave top open.","A low barrier.","Store extra supplies.","Unlocks every recipe nearby.","Collect clean water.","Hurts attackers.","A raised lookout with a ladder.","Triggers once on contact.","Reinforced stone base.","Leave a passage open.","A hinged fence section.","Aim at floor, wall or ceiling.","Equip a sickle to sow corn.","Queue ore and timber. E opens.","3 x 1.5 m / Rotate to turn.","1.5 x 1.5 m balcony tile.","Fits half a floor edge.","1.5 m hinged gate.","Equip a sickle to sow beans.","Equip a sickle to sow squash.","Lights a field up to 68 m away.","Link two posts with interact.","Aim at a wall. Stack to climb."};
 
         I draggedItem, pendingItem;
         int sourceSlot = -1;
@@ -465,7 +472,7 @@ namespace Ridge
             bool craft = page == Page.Craft, build = page == Page.Build, cache = page == Page.Cache;
             Text(bench ? "WORKBENCH IN REACH" : "AWAY FROM BENCH", 857, 165, 17, bench ? Sea : Ghost);
             var src = cache ? box : bag;
-            int total = craft ? Catalog.Recipes.Length : build ? Catalog.Plans.Length - 1 : src.Slots;
+            int total = craft ? Catalog.Recipes.Length : build ? Catalog.Plans.Length - 2 : src.Slots;
             if(filterPage!=page){filterPage=page;filterReady=false;}
             if(build || craft)
             {

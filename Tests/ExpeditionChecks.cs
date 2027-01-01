@@ -26,14 +26,18 @@ namespace Ridge
                 return b;
             }
             var furnace = Place(B.Furnace,1.45f);
-            h.bag[I.Ore] = 2;
-            Use();
-            Expect(furnace.fuel == 23 && h.bag[I.Ore] == 0 && h.bag[I.Wood] == 0, "furnace consumes one batch");
-            Use();
-            Expect(h.bag[I.Iron] == 0, "cannot take unfinished iron");
-            Step(925);
-            Use(); Use();
-            Expect(h.bag[I.Iron] == 1 && !furnace.open && furnace.fuel == 0, "furnace yields a single bar");
+            h.bag[I.Ore] = 6;h.bag[I.Wood]=6;
+            sim.Do(h,new Controls{action=Act.FurnaceOre});
+            sim.Do(h,new Controls{action=Act.FurnaceFuel});
+            Expect(furnace.oreQueued==6 && furnace.woodQueued==6 && h.bag[I.Ore]==0 && h.bag[I.Wood]==0,"furnace loads multiple batches");
+            Step();
+            Expect(furnace.fuel==23 && furnace.oreQueued==4,"first batch starts automatically");
+            sim.Do(h,new Controls{action=Act.FurnaceTake});
+            Expect(h.bag[I.Iron]==0,"cannot collect unfinished bars");
+            Step(2800);
+            Expect(furnace.ironReady==3 && furnace.fuel==0,"three bars process without manual restarts");
+            sim.Do(h,new Controls{action=Act.FurnaceTake});
+            Expect(h.bag[I.Iron]==3 && furnace.ironReady==0,"collect all completed bars");
             s.structures.Clear();
             var fire = Place(B.Fire,1.45f);
             fire.fuel = 80;

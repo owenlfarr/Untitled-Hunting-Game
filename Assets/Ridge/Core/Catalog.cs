@@ -38,7 +38,7 @@ namespace Ridge
     }
     public enum B
     {
-        Fire, Floor, Wall, Window, Door, Roof, Ramp, Fence, Chest, Bench, Catcher, Spikes, Stand, Snare, Footing, Frame, Gate, Lantern, Garden, Furnace, HalfFloor, QuarterFloor, Rail, Wicket, BeanBed, SquashBed, Beacon, ZipPost
+        Fire, Floor, Wall, Window, Door, Roof, Ramp, Fence, Chest, Bench, Catcher, Spikes, Stand, Snare, Footing, Frame, Gate, Lantern, Garden, Furnace, HalfFloor, QuarterFloor, Rail, Wicket, BeanBed, SquashBed, Beacon, ZipPost, Ladder
     }
     public enum K
     {
@@ -46,11 +46,11 @@ namespace Ridge
     }
     public enum Node
     {
-        Pine, Oak, Birch, Rock, Berry, Sticks, Fiber, Log, Cabin, Tower, Camp, Cave, Marker, Ranger, Shed, Chapel, Relay, Graveyard, Stash, Drop, Carcass, Mill, Spring, Apiary, Kiln, Infirmary, Fishery, Shrine, Waterworks, Wreck, Circle, Dispatch, SearchCamp, Logging, Orchard, SurveyPost
+        Pine, Oak, Birch, Rock, Berry, Sticks, Fiber, Log, Cabin, Tower, Camp, Cave, Marker, Ranger, Shed, Chapel, Relay, Graveyard, Stash, Drop, Carcass, Mill, Spring, Apiary, Kiln, Infirmary, Fishery, Shrine, Waterworks, Wreck, Circle, Dispatch, SearchCamp, Logging, Orchard, SurveyPost, Firewatch, CellTower
     }
     public enum Act
     {
-        None, Use, Attack, Equip, Craft, Place, Repair, Upgrade, Reload, Drop, Deposit, Withdraw, Light, Climb, Jump, Salvage, MarkTrader, ZipBuy, ZipRide, Mount, StoreStack, TakeStack
+        None, Use, Attack, Equip, Craft, Place, Repair, Upgrade, Reload, Drop, Deposit, Withdraw, Light, Climb, Jump, Salvage, MarkTrader, ZipBuy, ZipRide, Mount, StoreStack, TakeStack, FurnaceOre, FurnaceFuel, FurnaceTake, FurnaceReturnOre, FurnaceReturnFuel
     }
     public enum Sky
     {
@@ -115,7 +115,7 @@ namespace Ridge
         new Recipe(I.ScaleArmor,1,true,(int)I.Scales,12,c,2,f,4),
         new Recipe(I.Battery,1,true,m,3,(int)I.Sulfur,2,(int)I.Iron,1),
         new Recipe(I.Water,1,true,(int)I.Dirty,1,c,1,r,2),
-        new Recipe(I.Scrap,3,true,(int)I.Iron,1),
+        new Recipe(I.Scrap,3,true,(int)I.Iron,1,(int)I.Sulfur,1),
         new Recipe(I.Fiber,2,true,c,1),
         new Recipe(I.Camera,1,true,m,4,(int)I.Glass,1,(int)I.Hardwood,2),
         new Recipe(I.Film,6,true,c,1,(int)I.Coal,1,(int)I.Silver,1),
@@ -141,7 +141,8 @@ namespace Ridge
         new Blueprint("Short fence",65,w,2),new Blueprint("Short gate",85,w,3,t,1),
         new Blueprint("Bean bed",80,w,3,f,2),new Blueprint("Squash bed",80,w,4,f,2),
         new Blueprint("Diamond beacon",440,(int)I.Diamond,20),
-        new Blueprint("Zipline post",260,w,18,m,5,(int)I.Iron,3)
+        new Blueprint("Zipline post",260,w,18,m,5,(int)I.Iron,3),
+        new Blueprint("Ladder",110,t,6,f,2)
     };
         public static string[] Notes ={
         "WARDEN LOG    /    06 OCT\n\nThree deer on the salt lick. Four reflections in the creek.\nI broke camp before the sun went down.",

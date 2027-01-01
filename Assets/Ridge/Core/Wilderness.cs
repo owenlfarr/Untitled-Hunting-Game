@@ -20,7 +20,10 @@ namespace Ridge
         public const int FlightCache = -9900000;
         public bool Alpine => kind==Node.Cave && scale>1;
         public bool Summit => kind==Node.Relay && pos.X==-104 && pos.Z==-51;
-        public float Platform => Summit ? 36 : 4.32f;
+        public bool HighTower => kind==Node.Firewatch || kind==Node.CellTower;
+        public int Floors => kind==Node.CellTower?3:1;
+        public float Platform => kind==Node.CellTower?84:kind==Node.Firewatch?12:Summit?36:4.32f;
+        public float DeckHeight(int floor)=>Platform*(floor+1)/Floors;
         public bool Tree => kind <= Node.Birch;
         public bool Site => kind >= Node.Cabin && kind <= Node.Stash || kind >= Node.Mill;
         public bool Hut => kind == Node.Cabin || kind == Node.Shed || kind == Node.Ranger || kind == Node.Chapel;
@@ -445,6 +448,18 @@ namespace Ridge
             }
             sitesReady = true;
             RaisePeaks();
+            // Append tower sites to keep existing site IDs and saves stable.
+            for(int i=0;i<5;i++)
+            {
+                var center=Almanac.Anchor(i,seed);
+                for(int j=0;j<180;j++)
+                {
+                    var q=center+Dir(i*1.8f+j*2.4f)*(92+j*.9f);
+                    if(Shore(q.X,q.Z)<12 || Slope(q.X,q.Z)>.16f ||
+                        Sites.Exists(a=>D(a.pos,q)<35))continue;
+                    Site(i==2?Node.CellTower:Node.Firewatch,q.X,q.Z);break;
+                }
+            }
             Waterways(camps);
         }
         public float Slope(float x, float z) => Max(Abs(Y(x + 2, z) - Y(x - 2, z)), Abs(Y(x, z + 2) - Y(x, z - 2))) * .25f;
@@ -549,6 +564,8 @@ namespace Ridge
         {
             // The horizontal footprint ends at the top of the prop.
             float height=p.Y-s.pos.Y;
+            if(s.HighTower)
+                return height< s.Platform+3 && Abs(Abs(p.X-s.pos.X)-2.1f)<.36f && Abs(Abs(p.Z-s.pos.Z)-2.1f)<.36f;
             if(height>0)
             {
                 if(s.Tree && height>(s.kind==Node.Pine ? 13 : s.kind==Node.Birch ? 9 : 10)*

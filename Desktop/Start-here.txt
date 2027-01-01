@@ -173,6 +173,14 @@ The DLC has its own saves under %LOCALAPPDATA%\NorthFork\HushRidge-DLC.
 Choose Saved worlds to return to a previous expedition. The normal game's
 saves stay in their original folder.
 
-Everyone in a party needs the same DLC build (protocol 10). The regular
+Everyone in a party needs the same DLC build (protocol 11). The regular
 game uses separate lobbies. Please test a night with friends and compare
 performance, voice chat and reconnects on your own hardware.
+
+WORKSHOP UPDATE
+Build ladder sections against walls. Walk into the ladder to climb,
+move sideways at a floor to step off, or move backward to descend.
+Existing hunting stands remain in old saves but cannot be built anymore.
+Field Log can pin the 96-metre cell tower. Three decks each hold a cache.
+Press E at a furnace to open its ore, timber and iron slots. Add several
+batches and leave it running. It consumes 2 ore and 2 timber per iron bar.

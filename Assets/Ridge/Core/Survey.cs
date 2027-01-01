@@ -41,6 +41,9 @@ namespace Ridge
                 Text(Field.Places[Field.Host[i]],792,y+34,16,Ghost);
             }
             if(row==0)Text(S.Night?"Quiet for now":"Return after dusk",778,199,19,Ghost);
+            foreach(var tower in w.Sites)
+                if(tower.kind==Node.CellTower)
+                {if(Button("PIN CELL TOWER",778,389,287,34,false,18))Pin(tower.pos);break;}
             Text("LODGE   /   "+Field.Count(S.mounted)+" OF 16",778,435,20,Amber);
             Text("Hunt each species. Select its\ntrophy beside a workbench\nwith hardwood and a soul\nfragment to mount it.",778,465,18);
             if(Button("RESEARCH JOURNAL",778,555,287,36,false,18)){leaf=0;Open(Page.Guide);}
@@ -133,7 +136,7 @@ namespace Ridge
             }
             foreach (var p in w.Near(origin, 210))
                 if (p.Site && p.kind != Node.Stash)
-                    Marker(p.pos, p.Summit ? "G" : p.kind == Node.Cave ? "?" : p.kind == Node.Tower ? "T" : p.kind == Node.Camp ? "C" : "+", S.Gone(p.id) ? Ghost : Paper);
+                    Marker(p.pos, p.Summit ? "G" : p.kind == Node.Cave ? "?" : (p.kind == Node.Tower || p.HighTower) ? "T" : p.kind == Node.Camp ? "C" : "+", S.Gone(p.id) ? Ghost : Paper);
             foreach (var b in S.structures)
                 if (b.kind == B.Fire)
                     Marker(b.p, "F", Amber);

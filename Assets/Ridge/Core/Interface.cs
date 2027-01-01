@@ -133,6 +133,9 @@ namespace Ridge
                 case Page.Title:
                     Title();
                     break;
+                case Page.Furnace:
+                    FurnaceMenu();
+                    break;
                 case Page.Zip:
                     ZipMenu();
                     break;

@@ -201,7 +201,7 @@ namespace Ridge
                 run.animals.All(a => a != null && a.kind >= K.Buck && a.kind <= K.Hidebehind && Position(a.p)) &&
                 run.structures != null && run.structures.Count <= 16384 &&
                 run.structures.All(b => b != null && (uint)b.kind < Catalog.Plans.Length && (uint)b.level <= 4 && Position(b.p) &&
-                    (b.kind != B.Chest || Inventory(b.box))) &&
+                    (b.kind != B.Chest || Inventory(b.box)) && (uint)b.oreQueued<=99 && (uint)b.woodQueued<=99 && (uint)b.ironReady<=99) &&
                 run.drops != null && run.drops.All(d => d != null && d.item >= I.None && d.item < I.Count &&
                     d.species >= K.Buck && d.species <= K.Hidebehind && Position(d.p)) &&
                 run.sounds != null && run.sounds.Count <= 4096 && run.sounds.All(ValidCue) &&
@@ -442,7 +442,7 @@ namespace Ridge
                     if (hostKey != null)
                         using (var mac = new System.Security.Cryptography.HMACSHA256(Encoding.UTF8.GetBytes(Identity)))
                             token = BitConverter.ToString(mac.ComputeHash(Encoding.ASCII.GetBytes(hostKey)), 0, 16).Replace("-", "");
-                    client.Write(Pack(new Request { protocol = 10, who = Clean(name), key = token, code = pin }));
+                    client.Write(Pack(new Request { protocol = 11, who = Clean(name), key = token, code = pin }));
                 }
                 catch (Exception) { error = "Cannot reach that host"; }
             })
@@ -541,9 +541,9 @@ namespace Ridge
                     continue;
                 if (slot == 0)
                 {
-                    if (req.protocol != 10)
+                    if (req.protocol != 11)
                     {
-                        link.Write(Pack(new Frame { fail = "Update all players to Untitled Hunting Game protocol 10" }));
+                        link.Write(Pack(new Frame { fail = "Update all players to Untitled Hunting Game protocol 11" }));
                         members[link] = -1;
                         continue;
                     }
@@ -736,6 +736,8 @@ namespace Ridge
                     current.ladder=before.ladder;
                     current.landing=before.landing;
                     current.climbBase=before.climbBase;
+                    current.freeLadder=before.freeLadder;
+                    current.climbNormal=before.climbNormal;
                     current.remount=before.remount;
                     if(cable) current.zipTime=before.zipTime;
                 }

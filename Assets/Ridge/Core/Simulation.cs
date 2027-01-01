@@ -157,11 +157,7 @@ namespace Ridge
                     b.hinge = Clip(b.hinge + (b.open ? 1 : -1) * dt * 2.7f, 0, 1);
                 if (b.kind == B.Fire)
                     b.fuel = Max(0, b.fuel - dt * (s.Wet && !Cover(b.p,.6f) ? 1.25f : 1));
-                if (b.kind == B.Furnace && b.fuel > 0)
-                {
-                    b.fuel = Max(0,b.fuel-dt);
-                    if (b.fuel == 0) { b.open = true; s.Sound(Sfx.pick,b.p); }
-                }
+                if(b.kind==B.Furnace) Smelt(b,dt);
                 if (Catalog.Bed(b.kind) && b.fuel > 0)
                     b.fuel = Min(180, b.fuel + dt * (s.Wet && !Cover(b.p,.35f) ? 2 : 1));
                 if (b.kind == B.Catcher)
@@ -200,6 +196,18 @@ namespace Ridge
         {
             foreach (var site in land.Near(pos, 10))
             {
+                if(site.HighTower && !s.Gone(site.id))
+                {
+                    for(int floor=0;floor<site.Floors;floor++)
+                    {
+                        var loot=new Bag();
+                        loot.Give(I.Scrap,6+floor*5);loot.Give(I.Battery,2+floor);
+                        loot.Give(I.Wrap,2);loot.Give(I.Round,6+floor*6);
+                        if(floor==2){loot.Give(I.Rifle);loot.Give(I.Film,6);loot.Give(I.Silver,3);}
+                        s.structures.Add(new Piece{kind=B.Chest,p=site.pos+V(1.35f,site.DeckHeight(floor),.85f),hp=110,box=loot,site=site.id});
+                    }
+                    s.spent[site.id]=0;continue;
+                }
                 if (!site.Cache || s.Gone(site.id))
                     continue;
                 var bag = new Bag();
@@ -235,7 +243,17 @@ namespace Ridge
             float y = s.Support(v, land.Surface(v));
             if (land.Below(v)) return y;
             foreach (var a in land.Near(v, 3.3f))
-                if (a.Hut && Abs(v.X - a.pos.X) <= 2.66f && Abs(v.Z - a.pos.Z) <= 2.32f)
+                if(a.HighTower)
+                {
+                    var d=v-a.pos;
+                    if(Abs(d.X)<2.65f && Abs(d.Z)<2.9f && (d.Z> -2.28f || Abs(d.X)>.62f))
+                        for(int floor=0;floor<a.Floors;floor++)
+                        {
+                            float top=a.pos.Y+a.DeckHeight(floor);
+                            if(v.Y>=top-.31f)y=Max(y,top);
+                        }
+                }
+                else if (a.Hut && Abs(v.X - a.pos.X) <= 2.66f && Abs(v.Z - a.pos.Z) <= 2.32f)
                     y = Max(y, a.pos.Y + .07f);
                 else if (D(v, a.pos) < 1.75f && (a.kind == Node.Tower || a.Summit) && v.Y > a.pos.Y + a.Platform-.32f)
                     y = Max(y, a.pos.Y + a.Platform);
@@ -257,12 +275,12 @@ namespace Ridge
                 return 0;
             }
             h.remount=Max(0,h.remount-dt);
-            if(!h.climbing && !h.flying && !h.freeFlight && c.action!=Act.Use && !c.menu && h.remount==0 && Abs(c.forward)>.25f && h.fall<=0)
+            if(!h.climbing && !h.flying && !h.freeFlight && c.action!=Act.Use && !c.menu && h.remount==0 && Abs(c.forward)+Abs(c.side)>.25f && h.fall<=0)
                 WalkToLadder(h,c);
             if(h.climbing)
             {
                 run=false;
-                ClimbStep(h,c,dt,authority);
+                if(h.freeLadder) FreeClimbStep(h,c,dt,authority); else ClimbStep(h,c,dt,authority);
                 return 0;
             }
             if(s.creative && h.freeFlight)
@@ -479,6 +497,7 @@ namespace Ridge
             }
             if(i.action==Act.Use && FieldUse(h)) return;
             if(i.action==Act.Attack && h.held==I.Camera) { Photograph(h); return; }
+            if(i.action>=Act.FurnaceOre && i.action<=Act.FurnaceReturnFuel){FurnaceTransfer(h,i.action,n);return;}
             if(i.action==Act.Mount) { MakeTrophy(h,(K)n); return; }
             if(h.onTrain || h.inCrypt) return;
             switch (i.action)
@@ -632,7 +651,7 @@ namespace Ridge
                         h.Say("Need " + Catalog.Cost(recipe.cost));
                     break;
                 case Act.Place:
-                    if (n < 0 || n >= Catalog.Plans.Length || (B)n == B.Roof)
+                    if (n < 0 || n >= Catalog.Plans.Length || (B)n == B.Roof || (B)n==B.Stand)
                         break;
                     var part = s.Preview(h, land, (B)n, i.rot, out string error);
                     if (error != "")
@@ -700,7 +719,7 @@ namespace Ridge
                         if (piece.Indestructible) { h.Say("Iron wall  /  Unbreakable"); break; }
                         if (!Catalog.Axe(h.held)) { h.Say("Equip an axe to dismantle"); break; }
                         if (h.cool > 0) break;
-                        if (piece.kind == B.Furnace && (piece.open || piece.fuel > 0)) { h.Say("Collect the iron first"); break; }
+                        if (piece.kind == B.Furnace && (piece.open || piece.fuel > 0 || piece.oreQueued>0 || piece.woodQueued>0 || piece.ironReady>0)) { h.Say("Collect the iron first"); break; }
                         if (piece.box?.Slots > 0) { h.Say("Empty the cache first"); break; }
                         h.strike = piece.p;
                         s.Sound(Sfx.fracture, piece.p, actor:h);
@@ -778,6 +797,7 @@ namespace Ridge
                 Climb(h,center,height,rotation);
                 return true;
             }
+            if(TryFreeLadder(h,c))return;
             foreach (var stand in s.structures)
                 if (stand.kind == B.Stand && Mount(stand.p,2.59f,stand.rot)) return;
             foreach (var tower in land.Near(h.p,3))
@@ -785,6 +805,7 @@ namespace Ridge
         }
         void Climb(Hunter h, Vector3 center, float height, int rotation)
         {
+            h.freeLadder=false;
             h.freeFlight = h.landingFromFlight = false;
             var front = Dir(rotation * PI / 2);
             h.ladder = LadderFoot(center,front);
@@ -877,15 +898,7 @@ namespace Ridge
                     else
                         h.Say("Barrel empty or pack full");
                 }
-                if (o.kind == B.Furnace)
-                {
-                    if (o.open) { Grant(h,I.Iron,1); o.open=false; }
-                    else if (o.fuel > 0) h.Say("Smelting / " + (int)Ceiling(o.fuel) + "s");
-                    else if (b[I.Ore]>=2 && b[I.Wood]>=2)
-                    { b[I.Ore]-=2; b[I.Wood]-=2; o.fuel=23; s.Sound(Sfx.hiss,o.p); }
-                    else h.Say("Mine stone with a pickaxe. Bring 2 ore and 2 timber.");
-                    return;
-                }
+                if(o.kind==B.Furnace){h.Say("Open furnace to load ore and timber");return;}
                 if (o.kind == B.Fire)
                 {
                     I raw = Catalog.Raw(b);

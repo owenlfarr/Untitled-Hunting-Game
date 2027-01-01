@@ -9,7 +9,7 @@ namespace Ridge
 {
     public enum Page
     {
-        Title, Play, Join, Options, Records, Guide, Pack, Craft, Build, Cache, Pause, End, Wait, Confirm, Map, Zip, Spawn
+        Title, Play, Join, Options, Records, Guide, Pack, Craft, Build, Cache, Pause, End, Wait, Confirm, Map, Zip, Spawn, Furnace
     }
     public class Prefs
     {
@@ -282,7 +282,7 @@ namespace Ridge
                 else if (Self.Alive)
                     Play(dt);
             }
-            else if (k.back || k.cancel || k.interact && (page==Page.Cache || page==Page.Craft || page==Page.Pack || page==Page.Build || page==Page.Zip || page==Page.Spawn))
+            else if (k.back || k.cancel || k.interact && (page==Page.Cache || page==Page.Craft || page==Page.Pack || page==Page.Build || page==Page.Zip || page==Page.Spawn || page==Page.Furnace))
             {
                 if (page == Page.Wait) ReturnToBrowser("");
                 else if (page == Page.Join || page == Page.Confirm)
@@ -493,6 +493,10 @@ namespace Ridge
                     Send(Act.Use);
                     page = Page.Cache;
                     select = 0;
+                }
+                else if(t.piece?.kind == B.Furnace)
+                {
+                    page=Page.Furnace;
                 }
                 else if (t.piece?.kind == B.Bench)
                 {

@@ -342,7 +342,7 @@ namespace Ridge
                 if (q < best)
                 {
                     best = q;
-                    string t = part == B.ZipPost ? "Zipline post" : part == B.Furnace ? (b.fuel > 0 ? "Smelting  /  " + (int)Ceiling(b.fuel) + "s" : b.open ? "Collect iron bar" : "Smelt 2 ore + 2 timber") :
+                    string t = part == B.ZipPost ? "Zipline post" : part == B.Furnace ? "Open furnace / "+b.ironReady+" iron ready" :
                         Catalog.Bed(part) ? h.held != I.Sickle ? "Equip a sickle to farm" : b.fuel == 0 ? "Sow " + Catalog.Name(Catalog.Crop(part)) : b.fuel >= 180 ? "Harvest " + Catalog.Name(Catalog.Crop(part)) : "Water bed / " + (int)(b.fuel / 1.8f) + "%" :
                   part == B.Lantern ? (b.open ? "Light lantern" : "Extinguish lantern") :
                   part == B.Wicket || part == B.Gate ? b.open ? "Close gate" : "Open gate" :
@@ -363,7 +363,7 @@ namespace Ridge
             {
                 if (!s.Site && Gone(s.id))
                     continue;
-                if (s.kind == Node.Stash)
+                if (s.kind == Node.Stash || s.HighTower)
                     continue;
                 if (s.Summit && !Gone(Spot.FlightCache) && Abs(org.Y-s.pos.Y-s.Platform)<1.4f && D(org,s.pos)<2)
                     return new Focus { s=s, label="Take the hang glider" };
@@ -394,6 +394,7 @@ namespace Ridge
         }
         public Piece Preview(Hunter h, Wilderness w, B b, int r, out string error)
         {
+            if(b==B.Ladder)return LadderPreview(h,w,r,out error);
             if (Catalog.Loose(b)) return FreePlace(h, w, b, r, out error);
             bool upper = Catalog.Deck(b) && b != B.Footing && h.pitch > .22f;
             var shape = new Piece { kind = b, rot = r };

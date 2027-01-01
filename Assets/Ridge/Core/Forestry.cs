@@ -217,6 +217,11 @@ namespace Ridge
                     for (int j=0;j<2;j++) Box(0,.53f+j*.58f,0,1.4f,.13f,.12f,Honey);
                 else if (!open) g.Join(GateLeaf(),Matrix4x4.CreateScale(.46f,1,1)*TR(V(-.62f,0,0)));
             }
+            else if(b==B.Ladder)
+            {
+                for(int j=-1;j<=1;j+=2)Box(j*.52f,1.2f,0,.11f,2.4f,.13f,Bark);
+                for(int j=0;j<8;j++)Box(0,.15f+j*.3f,0,1.08f,.085f,.14f,Honey);
+            }
             else if (b == B.Furnace)
             {
                 for(int row=0;row<6;row++)
@@ -472,6 +477,62 @@ namespace Ridge
                     var c = Vector3.Lerp(root, top, .74f);
                     g.Tube(c - side, c + side, .096f, .074f, 0x999589, 4);
                     g.Ball(root, .55f, .33f, .87f, 0x535139, 6, 3, .21f);
+                }
+            }
+            else if(k==Node.Firewatch || k==Node.CellTower)
+            {
+                bool cell=k==Node.CellTower;
+                float top=cell?84:12;
+                int floors=cell?3:1;
+                for(int i=0;i<4;i++)
+                {
+                    Vector3 corner=V(i%2==0?-2.1f:2.1f,0,i<2?-2.1f:2.1f);
+                    Vector3 next=V(i%2==0?2.1f:-2.1f,0,corner.Z);
+                    for(int j=0;j<top/4;j++)
+                    {
+                        float y=j*4;int color=cell?(j%6<3?Rust:Bone):Bark;
+                        g.Tube(corner+Up*(y-.35f),corner+Up*(y+4),.14f,.12f,color,5);
+                        g.Tube(corner+Up*y,next+Up*(y+4),.055f,.055f,Iron,4);
+                        if(i<2)g.Tube(corner+Up*y,V(corner.X,y+4,-corner.Z),.055f,.055f,Iron,4);
+                    }
+                }
+                for(int j=0;j<top/.35f;j++)g.Box(V(0,j*.35f+.14f,-2.54f),1.12f,.07f,.13f,cell?Iron:Honey);
+                for(int j=-1;j<=1;j+=2)g.Box(V(j*.56f,top*.5f,-2.54f),.09f,top,.11f,Iron);
+                for(int i=1;i<=floors;i++)
+                {
+                    float y=top*i/floors;
+                    g.Box(V(0,y-.12f,.31f),5.3f,.24f,5.18f,cell?Iron:Honey);
+                    for(int side=-1;side<=1;side+=2)
+                    {
+                        g.Box(V(side*1.69f,y-.12f,-2.57f),1.92f,.24f,.66f,cell?Iron:Honey);
+                        for(int j=-1;j<=1;j+=2)
+                        {
+                            g.Box(V(side*2.56f,y+.51f,j*1.65f),.14f,1.02f,.13f,Iron);
+                            g.Box(V(side*2.56f,y+.98f,0),.13f,.1f,5.2f,Iron);
+                        }
+                        g.Box(V(side*1.72f,y+.98f,-2.79f),1.87f,.1f,.13f,Iron);
+                    }
+                    g.Box(V(0,y+.98f,2.79f),5.2f,.1f,.13f,Iron);
+                }
+                if(cell)
+                {
+                    g.Tube(Up*top,Up*96,.31f,.09f,Iron,6);
+                    for(int j=0;j<3;j++)
+                    {
+                        var p=Dir(j*Turn/3)*.8f+Up*90;
+                        g.Box(p,.39f,3.7f,.22f,Bone);
+                        g.Tube(p-Up*1.1f,Up*88.9f,.065f,.065f,Iron);
+                    }
+                }
+                else
+                {
+                    for(int j=-1;j<=1;j+=2)
+                    {
+                        g.Box(V(j*2.5f,top+.46f,.2f),.15f,.92f,5.1f,Bark);
+                        g.Box(V(j*2.5f,top+1.5f,2.47f),.14f,3,.14f,Honey);
+                    }
+                    g.Box(V(0,top+.46f,2.56f),5.1f,.92f,.15f,Bark);
+                    g.Box(Up*(top+3),5.9f,.28f,6.1f,Rust);
                 }
             }
             else if (k == Node.Relay)
