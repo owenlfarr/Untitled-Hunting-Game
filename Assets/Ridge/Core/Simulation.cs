@@ -275,7 +275,7 @@ namespace Ridge
                 return 0;
             }
             h.remount=Max(0,h.remount-dt);
-            if(!h.climbing && !h.flying && !h.freeFlight && c.action!=Act.Use && !c.menu && h.remount==0 && Abs(c.forward)+Abs(c.side)>.25f && h.fall<=0)
+            if(!h.climbing && !h.flying && !h.freeFlight && c.action!=Act.Use && !c.menu && h.remount==0 && (Abs(c.forward)+Abs(c.side)>.25f || c.vr && ((c.fingers>>4)>0 || (c.support>>4)>0)) && h.fall<=0)
                 WalkToLadder(h,c);
             if(h.climbing)
             {

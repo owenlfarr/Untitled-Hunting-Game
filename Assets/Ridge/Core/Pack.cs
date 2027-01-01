@@ -386,12 +386,8 @@ namespace Ridge
                 }
                 else if (hovered >= 0 && k.click && slots[hovered] != I.None)
                 {
-                    if(vr) AssignSlot(hovered,I.None);
-                    else
-                    {
-                        draggedItem = slots[hovered];
-                        sourceSlot = hovered;
-                    }
+                    draggedItem = slots[hovered];
+                    sourceSlot = hovered;
                 }
                 if (draggedItem != I.None && (k.attackUp || !k.held))
                 {
@@ -678,7 +674,7 @@ namespace Ridge
             {
                 DrawHotbar(h,212,573,true,pointed == I.None ? item : pointed);
                 Text(pendingItem != I.None ? "Choose a slot for " + Catalog.Name(pendingItem) :
-                     vr ? "Select item then slot  /  Tap filled slot to clear" :
+                     vr ? "Grab items and drag to a slot" :
                      "HOTBAR   Drag or press 1-6   /   Right-click to clear",212,551,17,pendingItem != I.None ? Sea : Ghost);
             }
         }

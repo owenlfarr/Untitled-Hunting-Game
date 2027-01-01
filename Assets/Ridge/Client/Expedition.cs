@@ -221,6 +221,7 @@ namespace Ridge.UnityClient
         float signalledBite;
         readonly Belt ammoBelt = new Belt();
         bool tracked, armed, nocked, holding, grippingBar, lastLeft;
+        bool rungMain,rungOther,panelGrab,heldField,heldLoot;
         Vector3 grabAt; float grippedAt;
         int heldAlly, heldNode; Vector3 grabTarget; B grabType;
         float lastHit, previousAction;
@@ -368,6 +369,8 @@ namespace Ridge.UnityClient
             bool grab = Get(main, CommonUsages.gripButton), two = Get(off, CommonUsages.gripButton);
             main.TryGetFeatureValue(CommonUsages.grip, out k.squeeze);
             off.TryGetFeatureValue(CommonUsages.grip, out k.auxSqueeze);
+            if(grab) k.squeeze=Mathf.Max(.5f,k.squeeze);
+            if(two) k.auxSqueeze=Mathf.Max(.5f,k.auxSqueeze);
             k.grip = grab;
             k.interact = Edge(grab, ref grip);
             var dp = Quaternion.Inverse(headPose) * (other - headPos);
@@ -394,7 +397,7 @@ namespace Ridge.UnityClient
             k.back = Edge(Get(l, CommonUsages.menuButton), ref cancel);
             if (!g.Captured)
             {
-                holding = armed = nocked = removing = false;
+                holding = armed = nocked = removing = rungMain = rungOther = false;
             }
             if (!g.Captured || g.plan >= 0 || g.Self == null || g.Self.climbing || !Catalog.Gun(g.Self.held))
                 ammoBelt.Reset();
@@ -418,10 +421,10 @@ namespace Ridge.UnityClient
                 if (!menuActive || journal!=g.Live)
                 {
                     journal = g.Live;
-                    panelScale = journal ? .56f : 1;
+                    panelScale = journal ? .56f : .68f;
                     var horizontal = Quaternion.Euler(0,headPose.eulerAngles.y,0);
                     panelRotation = horizontal * Quaternion.Euler(journal ? 14 : 0,0,0);
-                    panelCenter = headPos + horizontal * Vector3.forward * (journal ? .8f : 1.39f) - Vector3.up * (journal ? .2f : .08f);
+                    panelCenter = headPos + horizontal * Vector3.forward * (journal ? .72f : .77f) - Vector3.up * (journal ? .2f : .08f);
                     menuActive = ready;
                 }
                 var inv = Quaternion.Inverse(panelRotation);
@@ -436,6 +439,24 @@ namespace Ridge.UnityClient
                     k.mx = -100;
                     k.click = false;
                 }
+                // Touch the panel with a controller and grab items, or use the ray from farther away.
+                bool touch=Tracked(main) && Mathf.Abs(o.z)<.16f &&
+                    Mathf.Abs(o.x)<panelScale*.92445f && Mathf.Abs(o.y)<panelScale*.52f;
+                bool wasPanelGrab=panelGrab;
+                if(!grab || !Tracked(main))panelGrab=false;
+                else if(k.interact && (touch || k.mx>=0 && k.mx<1280 && k.my>=0 && k.my<720))panelGrab=true;
+                if(touch || panelGrab && Mathf.Abs(o.z)<.25f)
+                {
+                    k.mx=640+o.x/(panelScale*1.8488889f)*1280;
+                    k.my=360-o.y/(panelScale*1.04f)*720;
+                }
+                if(panelGrab || wasPanelGrab)
+                {
+                    k.click=panelGrab&&!wasPanelGrab;
+                    k.held=panelGrab;
+                    k.attackUp=wasPanelGrab&&!panelGrab;
+                    k.interact=false;
+                }
                 if (k.click && k.mx>=0 && k.mx<1280 && k.my>=0 && k.my<720)
                     main.SendHapticImpulse(0,.16f,.036f);
                 if (g.page != Page.Pack && g.page != Page.Play && k.tab)
@@ -446,6 +467,7 @@ namespace Ridge.UnityClient
             }
             else if (g.Self != null)
             {
+                panelGrab=false;
                 I tool = g.Self.held;
                 bool bar = tool==I.Glider && !g.Self.climbing && g.plan<0 && hands && grab && two;
                 if (bar && !grippingBar)
@@ -471,18 +493,29 @@ namespace Ridge.UnityClient
                 if (g.Self.actionTime > previousAction && g.Self.strike != System.Numerics.Vector3.Zero)
                     main.SendHapticImpulse(0,.56f,.068f);
                 previousAction=g.Self.actionTime;
+                if(!grab || !valid)rungMain=false;
+                if(!two || !valid)rungOther=false;
+                bool freeRungs=g.plan<0 && (!g.Self.climbing || g.Self.freeLadder);
+                if(freeRungs && valid)
+                {
+                    if(k.interact && g.S.RungContact(g.Self,g.session.Land,g.Self.p+k.hand))
+                    {rungMain=true;main.SendHapticImpulse(0,.3f,.055f);}
+                    if(auxDown && g.S.RungContact(g.Self,g.session.Land,g.Self.p+k.other))
+                    {rungOther=true;off.SendHapticImpulse(0,.3f,.055f);}
+                }
+                if(rungMain || rungOther) k.interact=k.openPack=false;
                 if (g.Self.climbing)
                 {
                     if (valid)
                     {
-                        float pull = grab ? last.y - mainPosition.y : 0;
-                        if (two && Mathf.Abs(lastOther.y - other.y) > Mathf.Abs(pull))
+                        float pull = (g.Self.freeLadder?rungMain:grab) ? last.y - mainPosition.y : 0;
+                        if ((g.Self.freeLadder?rungOther:two) && Mathf.Abs(lastOther.y - other.y) > Mathf.Abs(pull))
                             pull = lastOther.y - other.y;
                         k.climb = Mathf.Clamp(1.28f * pull / (3.5f * dt), -1, 1);
                     }
                     k.interact = k.click = k.openPack = false;
-                    k.x = 0;
-                    if (grab || two) k.y=0;
+                    if(!g.Self.freeLadder)k.x=0;
+                    if (rungMain || rungOther || !g.Self.freeLadder && (grab || two)) k.y=0;
                 }
                 else if (g.plan < 0)
                 {
@@ -516,25 +549,36 @@ namespace Ridge.UnityClient
                         k.click = false;
                         holding = false;
                     }
-                    bool handle = focus.piece?.kind == B.Chest || focus.piece?.Door == true;
-                    bool pickup = focus.s.id != 0 && !focus.s.Tree && !focus.s.Site;
+                    bool field=g.S.FieldGripPoint(g.Self,g.session.Land,out var fieldPoint);
+                    bool handle = focus.piece?.kind == B.Chest || focus.piece?.Door == true ||
+                        focus.piece?.kind==B.Furnace || focus.piece?.kind==B.Bench ||
+                        focus.piece?.kind==B.ZipPost || focus.piece?.kind==B.Lantern ||
+                        focus.piece?.kind==B.Catcher || focus.piece?.kind==B.Fire;
+                    bool pickup = focus.s.id != 0 && !focus.s.Tree;
+                    bool loot=focus.loot!=null;
                     if (!grab || !valid)
                         holding = false;
-                    if (k.interact && valid && (handle || pickup || focus.mate != null))
+                    if (k.interact && valid && (field || handle || pickup || loot || focus.mate != null))
                     {
-                        holding = true;
+                        var contact=field?U(fieldPoint-g.Self.p):loot?U(focus.loot.p-g.Self.p)+Vector3.up*.25f:
+                            handle?U(focus.piece.p-g.Self.p)+Vector3.up*(focus.piece.Door?1.2f:focus.piece.kind==B.ZipPost?1.35f:.65f):
+                            pickup?U(focus.s.pos-g.Self.p)+Vector3.up*.35f:U(focus.mate.p-g.Self.p)+Vector3.up*.6f;
+                        holding=Vector3.Distance(mainPosition,contact)<(pickup ? .65f : handle ? .75f : .52f);
+                        k.interact=false;
+                        heldField=field;heldLoot=loot&&!field;
                         grabAt = mainPosition;
                         grippedAt = Time.unscaledTime;
-                        grabTarget = focus.piece == null ? Vector3.zero : U(focus.piece.p);
+                        grabTarget = field?U(fieldPoint):loot?U(focus.loot.p):focus.piece == null ? Vector3.zero : U(focus.piece.p);
                         heldAlly = focus.mate?.id ?? 0;
                         heldNode = focus.s.id;
                         grabType = focus.piece?.kind ?? B.Fire;
-                        main.SendHapticImpulse(0, .16f, .035f);
+                        if(holding) main.SendHapticImpulse(0, .16f, .035f);
                     }
                     if (holding)
                     {
                         k.interact = false;
-                        bool stillThere = heldAlly != 0 ? focus.mate?.id == heldAlly : heldNode != 0 ? focus.s.id == heldNode :
+                        bool stillThere = heldField ? field && Vector3.Distance(U(fieldPoint),grabTarget)<1.2f :
+                            heldLoot ? loot && Vector3.Distance(U(focus.loot.p),grabTarget)<.05f : heldAlly != 0 ? focus.mate?.id == heldAlly : heldNode != 0 ? focus.s.id == heldNode :
                             handle && focus.piece.kind == grabType && Vector3.Distance(U(focus.piece.p), grabTarget) < .02f;
                         if (!stillThere)
                             holding = false;

@@ -32,6 +32,16 @@ namespace Ridge
             c.forward=0;c.side=1;
             for(int i=0;i<40 && h.climbing;i++)sim.Locomotion(h,c,.025f,true,out _);
             Expect(!h.climbing && h.p.X>.65f && MathF.Abs(h.p.Y-bottom.p.Y-2.59f)<.1f,"sideways exit at intermediate floor");
+            h.p=bottom.p+Dir(bottom.rot*MathF.PI/2)*.47f;
+            h.remount=0;h.climbing=h.freeLadder=false;
+            var reach=bottom.p+Up*1.35f-h.p;
+            Expect(s.RungContact(h,w,h.p+reach) && !s.RungContact(h,w,h.p+reach+V(2,0,0)),"VR rung contact checks actual reach");
+            var grip=new Controls{vr=true,fingers=32,hand=reach,climb=.7f};
+            sim.Locomotion(h,grip,.025f,true,out _);
+            Expect(h.climbing && h.freeLadder,"VR grip mounts ladder without stick");
+            float previous=h.p.Y;
+            for(int i=0;i<10;i++)sim.Locomotion(h,grip,.025f,true,out _);
+            Expect(h.p.Y>previous+.2f,"VR rung pulls advance vertically");
             s.structures.Clear();
             var tower=w.Sites.First(x=>x.kind==Node.CellTower);
             Expect(w.Sites.Any(x=>x.kind==Node.Firewatch) && tower.Platform==84 && tower.Floors==3,"firewatch and 84 metre three-deck tower");

@@ -332,6 +332,7 @@ namespace Ridge
             voiceDown = settings.voice && Live && k.ptt && Captured;
             var prior = page;
             if (page != Page.Pack) CancelHotbarEdit();
+            if (page != Page.Furnace) furnaceDrag=-1;
             Layout();
             if (prior == Page.Pack && page != Page.Pack) CancelHotbarEdit();
             if (page == Page.Title || page == Page.Confirm && !replaceAsHost || (Live && S.ended)) CloseLobby();

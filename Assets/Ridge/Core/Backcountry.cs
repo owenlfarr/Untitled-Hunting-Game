@@ -138,6 +138,26 @@ namespace Ridge
             for(I item=I.HollowTrophy;item<I.Count;item++) if(h.bag[item]>0)return item;
             return I.None;
         }
+        public bool FieldGripPoint(Hunter h,Wilderness w,out Vector3 point)
+        {
+            point=Vector3.Zero;
+            if(FieldPrompt(h,w,out int code,out int i)==null)return false;
+            switch(code)
+            {
+                case 1: point=w.Stops[i]+V(0,.56f,.57f);break;
+                case 2:
+                    point=(i==2?w.Train(clock):w.EventPoint(i))+
+                        (i==0 || i==2?V(0,1.3f,-.85f):Up*(i==4?1.27f:i==6?1.2f:.65f));break;
+                case 3: point=w.Moon(i)+Up*.56f;break;
+                case 4: point=resin+Up*1.25f;break;
+                case 5: point=w.Cap(w.CaveAt(h.p))+Up*.3f;break;
+                case 6: point=w.Train(clock)+Up*1.65f;break;
+                case 7: point=h.p.Z>w.EventPoint(4).Z+2 && (claimed&16)==0?
+                    w.EventPoint(4)-Up*16+V(0,.85f,3.2f):w.EventPoint(4)-Up*16+Up*1.2f;break;
+                default:return false;
+            }
+            return true;
+        }
         public string FieldPrompt(Hunter h,Wilderness w,out int code,out int index)
         {
             code=0; index=0;
@@ -317,14 +337,16 @@ namespace Ridge
         {
             if(h.cool>0 || h.bag[I.Camera]<1)return;
             if(h.bag[I.Film]<1){h.Say("Out of film");return;}
-            h.bag[I.Film]--; h.cool=.65f;s.Sound(Sfx.latch,h.Eye);
+            var lens=h.vr?h.p+h.hand:h.Eye;
+            var direction=h.vr?Dir(h.aimYaw,h.aimPitch):Dir(h.yaw,h.pitch);
+            h.bag[I.Film]--; h.cool=.65f;s.Sound(Sfx.latch,lens);
             float best=.977f; Beast subject=null;
             foreach(var a in s.animals)
             {
                 if(!a.Monster || a.hp<=0 || a.kind==K.Hollow && a.raise<.1f)continue;
                 var point=a.p+Up*(a.Lift+a.Height*.7f);
-                float dot=Vector3.Dot(Dir(h.yaw,h.pitch),Safe(point-h.Eye));
-                if(dot>best && Vector3.Distance(point,h.Eye)<70 && Visible(h.Eye,point)){subject=a;best=dot;}
+                float dot=Vector3.Dot(direction,Safe(point-lens));
+                if(dot>best && Vector3.Distance(point,lens)<70 && Visible(lens,point)){subject=a;best=dot;}
             }
             if(subject==null)h.Say("No clear subject / "+h.bag[I.Film]+" frames left");
             else {h.photographed|=1<<(int)subject.kind;h.Say("Photo recorded / "+h.bag[I.Film]+" frames left");}
