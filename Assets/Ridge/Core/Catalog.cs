@@ -34,7 +34,7 @@ namespace Ridge
     }
     public enum I
     {
-        None, Axe, Bow, Knife, Rifle, Shotgun, Glass, Torch, Arrow, Round, Shell, Wood, Rock, Stick, Fiber, Berry, Hide, Scrap, Cloth, Meat, Steak, Water, Dirty, Wrap, Coat, Battery, Lamp, Trap, Canteen, Spear, Maul, Saber, Jerky, Tonic, Vest, Splint, Hammer, Rod, IronAxe, SteelAxe, Pickaxe, Sickle, Ore, Sulfur, Iron, Fish, Fillet, Poultry, RoastBird, Venison, Haunch, Stew, Corn, Bean, Squash, Glider, Diamond, Scales, ScaleArmor, Froststone, Count
+        None, Axe, Bow, Knife, Rifle, Shotgun, Glass, Torch, Arrow, Round, Shell, Wood, Rock, Stick, Fiber, Berry, Hide, Scrap, Cloth, Meat, Steak, Water, Dirty, Wrap, Coat, Battery, Lamp, Trap, Canteen, Spear, Maul, Saber, Jerky, Tonic, Vest, Splint, Hammer, Rod, IronAxe, SteelAxe, Pickaxe, Sickle, Ore, Sulfur, Iron, Fish, Fillet, Poultry, RoastBird, Venison, Haunch, Stew, Corn, Bean, Squash, Glider, Diamond, Scales, ScaleArmor, Froststone, Hardwood, Herb, Obsidian, Crystal, Coal, Silver, Reed, Venom, Marshfish, Relic, Artifact, Moonflower, Ghostcap, Resin, Nightfish, Soul, StarMetal, Camera, Film, Salve, Elixir, HollowTrophy, WhistlerTrophy, WatcherTrophy, MimicTrophy, BurrowerTrophy, LongmanTrophy, SilbonTrophy, MothmanTrophy, WendigoTrophy, WechugeTrophy, RakerTrophy, BellwetherTrophy, WidowTrophy, WardenTrophy, TempestTrophy, HollowKingTrophy, HidebehindTrophy, Count
     }
     public enum B
     {
@@ -50,7 +50,7 @@ namespace Ridge
     }
     public enum Act
     {
-        None, Use, Attack, Equip, Craft, Place, Repair, Upgrade, Reload, Drop, Deposit, Withdraw, Light, Climb, Jump, Salvage, MarkTrader, ZipBuy, ZipRide
+        None, Use, Attack, Equip, Craft, Place, Repair, Upgrade, Reload, Drop, Deposit, Withdraw, Light, Climb, Jump, Salvage, MarkTrader, ZipBuy, ZipRide, Mount
     }
     public enum Sky
     {
@@ -84,7 +84,7 @@ namespace Ridge
     }
     public static class Catalog
     {
-        static readonly string[] items = { "Empty", "Hatchet", "Longbow", "Field knife", "Rifle", "Shotgun", "Binoculars", "Pitch torch", "Arrow", "Cartridge", "Shell", "Timber", "Stone", "Stick", "Fiber", "Blackberry", "Pelt", "Scrap", "Cloth", "Raw meat", "Roast", "Drinking water", "Creek water", "Bandage", "Hide coat", "Battery", "Flashlight", "Jaw trap", "Canteen", "Hunting spear", "War hammer", "Machete", "Dried venison", "Berry cordial", "Plate vest", "Trauma kit", "Claw hammer", "Fishing rod", "Iron axe", "Steel axe", "Pickaxe", "Sickle", "Iron ore", "Sulfur", "Iron bar", "Trout", "Grilled trout", "Raw fowl", "Roast fowl", "Venison", "Seared venison", "Hunter stew", "Sweet corn", "Snap beans", "Squash", "Hang glider", "Diamond", "Fish scales", "Scale armor", "Froststone" };
+        static readonly string[] items = { "Empty", "Hatchet", "Longbow", "Field knife", "Rifle", "Shotgun", "Binoculars", "Pitch torch", "Arrow", "Cartridge", "Shell", "Timber", "Stone", "Stick", "Fiber", "Blackberry", "Pelt", "Scrap", "Cloth", "Raw meat", "Roast", "Drinking water", "Creek water", "Bandage", "Hide coat", "Battery", "Flashlight", "Jaw trap", "Canteen", "Hunting spear", "War hammer", "Machete", "Dried venison", "Berry cordial", "Plate vest", "Trauma kit", "Claw hammer", "Fishing rod", "Iron axe", "Steel axe", "Pickaxe", "Sickle", "Iron ore", "Sulfur", "Iron bar", "Trout", "Grilled trout", "Raw fowl", "Roast fowl", "Venison", "Seared venison", "Hunter stew", "Sweet corn", "Snap beans", "Squash", "Hang glider", "Diamond", "Fish scales", "Scale armor", "Froststone", "Hardwood", "Healing herb", "Obsidian", "Peak crystal", "Coal", "Silver", "River reed", "Venom", "Marsh bass", "Cursed relic", "Old artifact", "Moonflower", "Ghost mushroom", "Black resin", "Nightfish", "Soul fragment", "Meteor iron", "Film camera", "Camera film", "Moon salve", "Ghost tonic", "Hollow trophy", "Whistler trophy", "Watcher trophy", "Mimic trophy", "Burrower trophy", "Longman trophy", "Silbon trophy", "Mothman trophy", "Wendigo trophy", "Wechuge trophy", "Raker trophy", "Bellwether trophy", "Widow trophy", "Warden trophy", "Tempest trophy", "HollowKing trophy", "Hidebehind trophy" };
         public static string Name(I i) => items[(int)i];
         public static string Cost(int[] c)
         {
@@ -117,6 +117,15 @@ namespace Ridge
         new Recipe(I.Water,1,true,(int)I.Dirty,1,c,1,r,2),
         new Recipe(I.Scrap,3,true,(int)I.Iron,1),
         new Recipe(I.Fiber,2,true,c,1),
+        new Recipe(I.Camera,1,true,m,4,(int)I.Glass,1,(int)I.Hardwood,2),
+        new Recipe(I.Film,6,true,c,1,(int)I.Coal,1,(int)I.Silver,1),
+        new Recipe(I.Salve,2,true,(int)I.Moonflower,1,(int)I.Herb,1,c,1),
+        new Recipe(I.Elixir,2,true,(int)I.Ghostcap,1,(int)I.Water,1,(int)I.Reed,1),
+        new Recipe(I.SteelAxe,1,true,(int)I.Obsidian,2,(int)I.Resin,1,(int)I.Hardwood,2),
+        new Recipe(I.Arrow,12,true,(int)I.Reed,2,(int)I.Venom,1,r,1),
+        new Recipe(I.Iron,6,true,(int)I.StarMetal,1),
+        new Recipe(I.Diamond,2,true,(int)I.Crystal,2,(int)I.Relic,1,(int)I.Artifact,1),
+        new Recipe(I.Fillet,3,true,(int)I.Marshfish,1),
         new Recipe(I.Stew,2,true,(int)I.Fillet,1,(int)I.Corn,1,(int)I.Bean,1,(int)I.Water,1)
     };
         public static Blueprint[] Plans ={
@@ -150,7 +159,7 @@ namespace Ridge
         public static float Size(K k) => Sizes[(int)k];
         public static bool Axe(I i) => i == I.Axe || i == I.IronAxe || i == I.SteelAxe;
         public static bool Melee(I i) => Axe(i) || i == I.Pickaxe || i == I.Sickle || i == I.Knife || i == I.Spear;
-        public static bool Tool(I i) => i > I.None && i <= I.Torch || i == I.Lamp || i == I.Rod || i==I.Glider || Melee(i);
+        public static bool Tool(I i) => i > I.None && i <= I.Torch || i == I.Lamp || i == I.Rod || i==I.Glider || i==I.Camera || Melee(i);
         public static bool Food(I i) => Produce(i) || i == I.Berry || i == I.Water || i == I.Steak || i == I.Jerky || i == I.Tonic || i == I.Fillet || i == I.RoastBird || i == I.Haunch || i == I.Stew;
         public static I Raw(Bag b) => b[I.Fish]>0 ? I.Fish : b[I.Poultry]>0 ? I.Poultry : b[I.Venison]>0 ? I.Venison : b[I.Meat]>0 ? I.Meat : I.None;
         public static bool Gun(I i) => i == I.Rifle || i == I.Shotgun;
@@ -169,7 +178,7 @@ namespace Ridge
         void Upgrade(System.Runtime.Serialization.StreamingContext _)
         {
             if (qty == null) return;
-            if (qty.Length == 40 || qty.Length == (int)I.Corn || qty.Length==(int)I.Glider || qty.Length==(int)I.Diamond) Array.Resize(ref qty,(int)I.Count);
+            if (qty.Length==(int)I.Hardwood || qty.Length == 40 || qty.Length == (int)I.Corn || qty.Length==(int)I.Glider || qty.Length==(int)I.Diamond) Array.Resize(ref qty,(int)I.Count);
             if (qty.Length != (int)I.Count) return;
             int retired = this[I.Maul] + this[I.Hammer] + this[I.Saber];
             if (retired > 0)
@@ -179,18 +188,42 @@ namespace Ridge
             }
         }
         public int this[I i] { get => qty[(int)i]; set => qty[(int)i] = value; }
+        public bool unlimited;
+        int Stacks(int n) => n<=0 ? 0 : unlimited ? 1 : 1+(n-1)/99;
+        public int StackCount(int slot)
+        {
+            for(int j=1;j<qty.Length;j++)
+            {
+                int count=Stacks(qty[j]);
+                if(slot<count) return unlimited ? qty[j] : Math.Min(99,qty[j]-99*slot);
+                slot-=count;
+            }
+            return 0;
+        }
         public int Slots
         {
             get
             {
                 int n = 0;
                 for (int i = 1; i < qty.Length; i++)
-                    if (qty[i] > 0)
-                        n++;
+                    n+=Stacks(qty[i]);
                 return n;
             }
         }
-        public bool Fits(I i, int n, int limit = 24) => i > I.None && i < I.Count && (this[i] > 0 || Slots < limit) && this[i] + n <= 99;
+        public bool Fits(I i, int n, int limit = 24) => i > I.None && i < I.Count && n>0 &&
+            (unlimited || Stacks(this[i]+n)-Stacks(this[i])<=Math.Max(0,limit-Slots));
+        public bool CanCraft(Recipe recipe)
+        {
+            if(!Pay(recipe.cost,false)) return false;
+            if(Fits(recipe.item,recipe.count)) return true;
+            int slots=Slots;
+            for(int j=0;j<recipe.cost.Length;j+=2)
+            {
+                int have=qty[recipe.cost[j]];
+                slots+=Stacks(have-recipe.cost[j+1])-Stacks(have);
+            }
+            return slots+Stacks(this[recipe.item]+recipe.count)-Stacks(this[recipe.item])<=24;
+        }
         public bool Give(I i, int n = 1)
         {
             if (!Fits(i, n))
@@ -211,7 +244,7 @@ namespace Ridge
         public I At(int slot)
         {
             for (int j = 1; j < qty.Length; j++)
-                if (qty[j] > 0 && slot-- == 0)
+                if ((slot-=Stacks(qty[j]))<0)
                     return (I)j;
             return I.None;
         }

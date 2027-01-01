@@ -1,0 +1,264 @@
+using System;
+using System.Numerics;
+using static Ridge.M;
+using static System.MathF;
+namespace Ridge
+{
+    public static class Field
+    {
+        public static readonly string[] Places={"Ranger station","Hunting lodge","Frozen expedition","Observatory","Old mine","Railway","Sunken village","Flooded church","Cathedral","Old cemetery","Ruined settlement"};
+        public static readonly I[] Finds={I.Herb,I.Hardwood,I.Obsidian,I.Crystal,I.Coal,I.Silver,I.Reed,I.Venom,I.Relic,I.Artifact,I.Relic};
+        public static readonly string[] Events={"Lost caravan","Distant gunshot","Midnight train","Missing camper","The bell","Falling star","Black market"};
+        public static readonly int[] Host={1,2,5,6,7,3,10};
+        public static I Trophy(K k)=>I.HollowTrophy+((int)k-(int)K.Hollow);
+        public static int Count(int flags)
+        {
+            int n=0;
+            for(int i=(int)K.Hollow;i<=(int)K.Hidebehind;i++)
+                if(i!=(int)K.Longman && (flags&(1<<i))!=0)n++;
+            return n;
+        }
+    }
+    public sealed partial class Wilderness
+    {
+        Vector3[] stops;
+        public Vector3[] Stops
+        {
+            get
+            {
+                if(stops!=null)return stops;
+                stops=new Vector3[Field.Places.Length];
+                for(int i=0;i<stops.Length;i++)
+                {
+                    int region=Math.Min(4,i/2);
+                    var center=Almanac.Anchor(region,seed);
+                    float best=float.MaxValue;
+                    for(int j=0;j<140;j++)
+                    {
+                        var q=center+Dir(i*2.6f+j*2.4f)*(44+j*.72f);
+                        if(Almanac.Region(q,seed)!=region)continue;
+                        float bank=Shore(q.X,q.Z);
+                        if(bank<4)continue;
+                        bool clear=true;
+                        for(int k=0;k<i;k++) if(D(stops[k],q)<48) clear=false;
+                        if(!clear || Sites.Exists(t=>D(t.pos,q)<14))continue;
+                        float score=Slope(q.X,q.Z)*60+(region==3 ? bank*.28f : j*.02f);
+                        if(score>=best)continue;
+                        best=score;
+                        stops[i]=Point(q.X,q.Z);
+                        if(score<2)break;
+                    }
+                    if(best==float.MaxValue) stops[i]=Ground(center+Dir(i*2.6f)*52);
+                }
+                return stops;
+            }
+        }
+        public Vector3 EventPoint(int i)=>Ground(Stops[Field.Host[i]]-Vector3.UnitZ*7);
+        public Vector3 Train(float clock)
+        {
+            var p=EventPoint(2);
+            float u=Sat((clock-490)/32);
+            return Ground(p+Vector3.UnitX*(Ease(u)*52));
+        }
+        public Vector3 Moon(int i)=>Ground(Stops[i]+Vector3.UnitX*5);
+        public Vector3 Cap(Spot cave)=>Chamber(cave,0,10);
+    }
+    public partial class Hunter
+    {
+        public int woundedSpecies, photographed, tracked, survived, confronted, fieldDay, searched, picked;
+        public float staminaUntil;
+        public bool onTrain,inCrypt;
+        public Vector3 trainExit;
+    }
+    public partial class Run
+    {
+        public int hunted, mounted, nightDay, claimed, announced;
+        public Vector3 resin;
+        public int resinTree;
+        public bool Happening(int e)
+        {
+            if(!Night || nightDay!=day || (claimed&(1<<e))!=0)return false;
+            if(e==2)return clock>=460 && clock<522;
+            if(e==4)return clock>=420;
+            return e==((day-1)%5 switch {0=>0,1=>1,2=>3,3=>5,_=>6}) ||
+                e==((day+1)%5 switch {0=>0,1=>1,2=>3,3=>5,_=>6});
+        }
+        public string FieldPrompt(Hunter h,Wilderness w,out int code,out int index)
+        {
+            code=0; index=0;
+            if(h.Riding || h.climbing)return null;
+            if(h.onTrain){code=6;return "Loot the mail car and dismount";}
+            if(h.inCrypt)
+            {
+                code=7;
+                if(h.p.Z> w.EventPoint(4).Z+2 && (claimed&16)==0) return "Open the reliquary";
+                return "Leave crypt   /   Walk north to the chest";
+            }
+            bool close(Vector3 q,float radius)=>Abs(q.Y-h.p.Y)<2.8f && D(q,h.p)<radius;
+            if(Night)
+            {
+                for(int i=0;i<Field.Events.Length;i++)
+                {
+                    if(!Happening(i) || !close(i==2?w.Train(clock):w.EventPoint(i),3.1f))continue;
+                    index=i; code=2;
+                    return i switch {2=>"Board the midnight train",4=>"Descend below the bell",6=>"Trade first trophy for rifle + ammo",3=>"Answer the camper",_=>"Search / "+Field.Events[i]};
+                }
+                if(resinTree!=0 && !Gone(resinTree) && close(resin,2.6f)){code=4;return "Collect black resin";}
+                if(w.Below(h.p))
+                {
+                    var cave=w.CaveAt(h.p);
+                    if(cave.id!=0 && !Gone(cave.id-5000000) && close(w.Cap(cave),2.6f))
+                    {code=5;index=cave.id-5000000;return "Gather ghost mushrooms";}
+                }
+            }
+            for(int i=0;i<w.Stops.Length;i++)
+            {
+                index=i;
+                if(Night && (h.picked&(1<<i))==0 && close(w.Moon(i),2.4f)){code=3;return "Pick moonflowers";}
+                if((h.searched&(1<<i))==0 && close(w.Stops[i],3.3f))
+                {code=1;return Field.Places[i]+" / "+Catalog.Name(Field.Finds[i]);}
+            }
+            return null;
+        }
+    }
+    public partial class Simulation
+    {
+        float fieldCheck;
+        void FieldTick(float dt)
+        {
+            if(s.nightDay!=s.day)
+            {
+                s.nightDay=s.day; s.claimed=s.announced=s.resinTree=0;
+                foreach(var cave in land.Sites) if(cave.kind==Node.Cave)s.spent.Remove(cave.id-5000000);
+            }
+            foreach(var h in s.players)
+            {
+                if(h.staminaUntil>s.elapsed && h.Alive)h.energy=Min(100,h.energy+12*dt);
+                if(h.fieldDay!=s.day)
+                {
+                    if(h.Alive && h.online)h.survived|=h.confronted;
+                    h.confronted=h.searched=h.picked=0; h.fieldDay=s.day;
+                }
+                if(!h.Alive)h.confronted=0;
+                if((h.onTrain && !s.Happening(2)) || (h.inCrypt && !s.Night)) ReturnFromTrip(h);
+            }
+            if(!s.Night || (fieldCheck-=dt)>0)return;
+            fieldCheck=.45f;
+            for(int i=0;i<Field.Events.Length;i++)
+            {
+                if(!s.Happening(i) || (s.announced&(1<<i))!=0)continue;
+                s.announced|=1<<i;
+                var p=land.EventPoint(i);
+                var cue=i switch {1=>Sfx.gun,2=>Sfx.creak,3=>Sfx.mimic,4=>Sfx.chime,5=>Sfx.thunder,_=>Sfx.rustle};
+                s.Sound(cue,p);
+                foreach(var h in s.players)
+                    if(h.online && h.Alive && (i==1 || i==3 || i==4 || i==2))
+                    {
+                        if(D(h.p,p)>90) s.Sound(cue,h.Eye+Safe(p-h.p)*39,h.id);
+                        h.Say(Field.Events[i]+" / "+Field.Places[Field.Host[i]]+" / Regions map",5);
+                    }
+            }
+            foreach(var h in s.players)
+            {
+                if(!h.online || !h.Alive) continue;
+                foreach(var t in s.tracks)
+                    if(t.species>=K.Hollow && D(t.p,h.p)<2 && Abs(t.p.Y-h.p.Y)<2 && (h.tracked&(1<<(int)t.species))==0)
+                    { h.tracked|=1<<(int)t.species; h.Say("Tracks recorded / Check the journal"); }
+                foreach(var a in s.animals)
+                    if(a.Monster && a.hp>0 && D(a.p,h.p)<14 && (a.charging || a.alert>0 || a.windup>0))
+                        h.confronted|=1<<(int)a.kind;
+            }
+            if(s.resinTree==0 || s.Gone(s.resinTree))
+                foreach(var a in s.animals)
+                    if(a.Monster && a.hp>0)
+                        foreach(var tree in land.Near(a.p,9))
+                            if(tree.Tree && !s.Gone(tree.id) && D(tree.pos,a.p)<9 && !s.Gone(tree.id^0x40000000))
+                            {s.resinTree=tree.id;s.resin=tree.pos;return;}
+        }
+        void ReturnFromTrip(Hunter h)
+        {
+            h.p=h.inCrypt ? land.EventPoint(4)+Vector3.UnitX*2 : h.trainExit;
+            h.p.Y=Ground(h.p); h.onTrain=h.inCrypt=false;h.fall=0;
+        }
+        void ExcursionMove(Hunter h,Controls c,float dt)
+        {
+            h.fall=0;
+            if(h.onTrain) { h.p=land.Train(s.clock)+Up*1.02f; return; }
+            var basePt=land.EventPoint(4)-Up*16;
+            var q=h.p+(Dir(c.yaw)*c.forward+Dir(c.yaw+PI/2)*c.side)*dt*3.4f-basePt;
+            h.p=basePt+V(Clip(q.X,-2.5f,2.5f),0,Clip(q.Z,-3.5f,3.5f));
+        }
+        bool FieldUse(Hunter h)
+        {
+            if(s.FieldPrompt(h,land,out int code,out int i)==null)return false;
+            if(code==1)
+            {
+                h.searched|=1<<i;
+                Grant(h,Field.Finds[i],3);
+                if(i==0){Grant(h,I.Camera,1);Grant(h,I.Film,6);}
+                if(i==6)Grant(h,I.Marshfish,2);
+                return true;
+            }
+            if(code==3){ h.picked|=1<<i; Grant(h,I.Moonflower,2);return true; }
+            if(code==4){s.spent[s.resinTree^0x40000000]=0;s.resinTree=0;Grant(h,I.Resin,2);return true;}
+            if(code==5){s.spent[i]=0;Grant(h,I.Ghostcap,2);return true;}
+            if(code==6)
+            {
+                ReturnFromTrip(h);
+                if(s.Happening(2)){s.claimed|=4; Grant(h,I.Iron,7);Grant(h,I.Silver,4);Grant(h,I.Shell,8);}
+                return true;
+            }
+            if(code==7)
+            {
+                if(h.p.Z>land.EventPoint(4).Z+2 && (s.claimed&16)==0)
+                {s.claimed|=16;Grant(h,I.Relic,2);Grant(h,I.Diamond,3);}
+                else ReturnFromTrip(h);
+                return true;
+            }
+            switch(i)
+            {
+                case 0: Grant(h,I.Scrap,12);Grant(h,I.Cloth,7);Grant(h,I.Wrap,3);break;
+                case 1: Grant(h,I.Shotgun,1);Grant(h,I.Shell,9);break;
+                case 2: h.trainExit=h.p; h.onTrain=true; h.flying=h.freeFlight=false; return true;
+                case 3:
+                    if((Hash(s.day,3,s.seed)&1)==0){Grant(h,I.Tonic,3);Grant(h,I.Film,4);}
+                    else { AddAnimal(K.Mimic,land.Ground(h.p+Dir(h.yaw)*3));h.Say("That wasn't a camper."); }
+                    break;
+                case 4: h.inCrypt=true;h.flying=h.freeFlight=false;h.p=land.EventPoint(4)-Up*16-Vector3.UnitZ*2;return true;
+                case 5: Grant(h,I.StarMetal,3);break;
+                case 6:
+                    I offer=I.HollowTrophy;
+                    while(offer<I.Count && h.bag[offer]==0)offer++;
+                    if(offer==I.Count){h.Say("Bring one monster trophy");return true;}
+                    h.bag[offer]--;Grant(h,I.Rifle,1);Grant(h,I.Round,12);break;
+            }
+            s.claimed|=1<<i;
+            return true;
+        }
+        void MakeTrophy(Hunter h,K kind)
+        {
+            if(kind<K.Hollow || kind>K.Hidebehind || kind==K.Longman || !s.AtBench(h))return;
+            int bit=1<<(int)kind;
+            if((s.hunted&bit)==0 || (s.mounted&bit)!=0)return;
+            if(!h.bag.Pay(new[]{(int)Field.Trophy(kind),1,(int)I.Soul,1,(int)I.Hardwood,1}))
+            {h.Say("Need trophy, soul fragment and hardwood");return;}
+            s.mounted|=bit; h.Say("Hunting lodge / "+Field.Count(s.mounted)+" of 16 trophies");
+        }
+        void Photograph(Hunter h)
+        {
+            if(h.cool>0 || h.bag[I.Camera]<1)return;
+            if(h.bag[I.Film]<1){h.Say("Out of film");return;}
+            h.bag[I.Film]--; h.cool=.65f;s.Sound(Sfx.latch,h.Eye);
+            float best=.977f; Beast subject=null;
+            foreach(var a in s.animals)
+            {
+                if(!a.Monster || a.hp<=0 || a.kind==K.Hollow && a.raise<.1f)continue;
+                var point=a.p+Up*(a.Lift+a.Height*.7f);
+                float dot=Vector3.Dot(Dir(h.yaw,h.pitch),Safe(point-h.Eye));
+                if(dot>best && Vector3.Distance(point,h.Eye)<70 && Visible(h.Eye,point)){subject=a;best=dot;}
+            }
+            if(subject==null)h.Say("No clear subject / "+h.bag[I.Film]+" frames left");
+            else {h.photographed|=1<<(int)subject.kind;h.Say("Photo recorded / "+h.bag[I.Film]+" frames left");}
+        }
+    }
+}

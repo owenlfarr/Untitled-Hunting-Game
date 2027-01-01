@@ -417,14 +417,16 @@ namespace Ridge
                 select = (select + total + (k.wheel < 0 ? 1 : k.wheel > 0 ? -1 : 0)) % total;
             else
                 select = 0;
-            Text(build ? "SELECT A BLUEPRINT" : craft ? "SELECT A RECIPE" : cache ? "CACHE CONTENTS" : bag.Slots + " / 24 SLOTS", 212, 213, 17, Paper);
+            Text(build ? "BLUEPRINTS" : craft ? "RECIPES" : cache ? "CACHE CONTENTS" : bag.unlimited ? "CREATIVE" : bag.Slots + " / 24 SLOTS", 212, 213, 17, Paper);
             int perPage = build ? 25 : 24;
             Text(total > perPage ? "" : build || craft ? "Green = ready" : "Numbers show quantity", 516, 213, 16, Ghost);
             int start = select / perPage * perPage;
-            if (total > perPage && Button(start == 0 ? "MORE >" : "< BACK", 580, 205, 90, 31, false, 16))
+            if(total>perPage)
             {
-                select = start == 0 ? perPage : 0;
-                return;
+                int count=(total+perPage-1)/perPage;
+                Text((start/perPage+1)+" / "+count,546,212,16,Paper,255,true);
+                if(Button("<",468,204,45,33,false,18)) {select=(start+perPage*(count-1))%(count*perPage);return;}
+                if(Button(">",601,204,45,33,false,18)) {select=(start+perPage)%(count*perPage);return;}
             }
             I pointed = I.None;
             int cols = build ? 5 : 6;
@@ -451,11 +453,16 @@ namespace Ridge
                         sourceSlot = -1;
                     }
                 }
+                if(hover || active)
+                {
+                    string caption=build ? Catalog.Plans[PlanId(i)].name : Catalog.Name(it);
+                    if(hover) Text(caption,440,128,17,Amber,255,true);
+                }
                 Icon(build ? 100 + PlanId(i) : (int)it, x + (build ? 21 : 9), y + 4, build ? 45 : 54);
                 if (build || craft)
                 {
                     var cost = build ? S.BuildCost((B)PlanId(i), h.p) : Catalog.Recipes[i].cost;
-                    if ((build || bench) && bag.Pay(cost, false))
+                    if (build ? S.creative || bag.Pay(cost,false) : bench && bag.CanCraft(Catalog.Recipes[i]))
                         Rect(x + 8, y + cell - 8, build ? 71 : 57, 3, 0xaad37e);
                 }
                 else
@@ -472,7 +479,7 @@ namespace Ridge
                         Text((shortcut+1).ToString(),x+12,y+51,18,Dark,255,true);
                     }
                     Rect(x + 44, y + 51, 26, 19, Dark, 236);
-                    Text(src[it].ToString(), x + 57, y + 51, 18, Paper, 255, true);
+                    Text(src.StackCount(i).ToString(), x + 57, y + 51, 18, Paper, 255, true);
                 }
             }
             Rect(699, 240, 365, 306, 0x1c2925);
@@ -486,7 +493,7 @@ namespace Ridge
             I item = craft ? Catalog.Recipes[select].item : build ? I.None : src.At(select);
             string name = craft ? Catalog.Recipes[select].Label : build ? Catalog.Plans[PlanId(select)].name : Catalog.Name(item);
             Icon(build ? 100 + PlanId(select) : (int)item, 715, 250, 64);
-            Text(name, 793, 262, 25, Paper);
+            Text(name,793,262,Min(24,400/name.Length),Paper);
             Text(build ? "BLUEPRINT" : craft ? bag[item] + " IN PACK" : cache ? src[item] + " IN CACHE" : src[item] + " IN PACK", 793, 292, 16, Sea);
             Rect(721, 324, 320, 1, 0x485a50);
             if (craft || build)
@@ -502,7 +509,7 @@ namespace Ridge
                     Text(Catalog.Name(req), 759, y + 3, 19);
                     Text(bag[req] + " / " + price[j + 1], 947, y + 3, 19, bag[req] >= price[j + 1] ? Sea : Red);
                 }
-                bool ready = bag.Pay(price, false);
+                bool ready = build ? S.creative || bag.Pay(price,false) : bag.CanCraft(Catalog.Recipes[select]);
                 Text(build ? plansInfo[PlanId(select)] : NotesFor(item).Split('\n')[0], 721, 510, 17, Amber);
                 if (craft && !bench)
                 {
@@ -533,7 +540,7 @@ namespace Ridge
             else
             {
                 Text(NotesFor(item), 721, 344, 19);
-                bool usable = Catalog.Tool(item) || Catalog.Food(item) || item == I.Wrap || item == I.Battery || item == I.Splint;
+                bool usable = Catalog.Tool(item) || Catalog.Food(item) || item==I.Salve || item==I.Elixir || item==I.Nightfish || item == I.Wrap || item == I.Battery || item == I.Splint;
                 if (cache || usable)
                 {
                     if (Button(cache ? "TAKE ONE" : Catalog.Tool(item) ? "EQUIP" : "USE ONE", 718, 430, 327, 48, true) || k.accept)

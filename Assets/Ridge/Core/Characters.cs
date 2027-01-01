@@ -347,6 +347,15 @@ namespace Ridge
         public static Geo Tool(I item)
         {
             var g = new Geo();
+            if(item==I.Camera)
+            {
+                g.Box(Vector3.Zero,.31f,.18f,.115f,0x352821);
+                g.Box(Up*.07f,.32f,.045f,.12f,0xb3a58a);
+                g.Box(V(-.06f,.105f,0),.085f,.044f,.072f,Ink);
+                g.Tube(V(0,0,.05f),V(0,0,.15f),.072f,.083f,Ink,12);
+                g.Tube(V(0,0,.15f),V(0,0,.16f),.059f,.054f,0x477a85,12);
+                return g;
+            }
             if (item == I.Pickaxe || item == I.Sickle)
             {
                 g.Tube(V(0,-.21f,0),Up*.46f,.033f,.041f,Honey,9);

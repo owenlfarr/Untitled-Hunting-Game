@@ -1,7 +1,7 @@
 name: Windows playtest
 on:
   push:
-    branches: [main]
+    branches: [main, dlc]
   workflow_dispatch:
 permissions:
   contents: read
@@ -33,7 +33,7 @@ jobs:
           for f in UntitledHuntingGame.exe Print.png Film.fs Woods.fs Woods.vs grove.wav hollow.wav; do test -s "dist/$f"; done
       - uses: actions/upload-artifact@v4
         with:
-          name: Untitled-Hunting-Game-Windows-x64
+          name: HushRidge-DLC-Windows-x64
           path: dist/
           if-no-files-found: error
           retention-days: 30

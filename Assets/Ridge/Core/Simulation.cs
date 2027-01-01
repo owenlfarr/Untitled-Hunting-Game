@@ -62,7 +62,10 @@ namespace Ridge
                 h.bag.Give(I.Wood, 2);
                 h.bag.Give(I.Rock, 1);
                 if (s.creative)
+                {
+                    h.bag.unlimited=true;
                     for (int item = 1; item < (int)I.Count; item++) h.bag[(I)item] = 999;
+                }
                 s.players.Add(h);
                 s.peak = s.players.Count;
             }
@@ -86,6 +89,7 @@ namespace Ridge
             if (s.ended || !s.players.Any(a => a.online))
                 return;
             s.elapsed += dt;
+            FieldTick(dt);
             s.clock += dt;
             s.silence -= dt;
             s.lightning -= dt;
@@ -240,6 +244,12 @@ namespace Ridge
         // The guest predicts motion only. Damage, supplies and combat remain host-owned.
         public float Locomotion(Hunter h, Controls c, float dt, bool authority, out bool run)
         {
+            if(h.onTrain || h.inCrypt)
+            {
+                run=false;
+                ExcursionMove(h,c,dt);
+                return 0;
+            }
             if(h.Riding)
             {
                 run=false;
@@ -467,6 +477,10 @@ namespace Ridge
                 if(i.action==Act.Use) ReverseRide(h);
                 return;
             }
+            if(i.action==Act.Use && FieldUse(h)) return;
+            if(i.action==Act.Attack && h.held==I.Camera) { Photograph(h); return; }
+            if(i.action==Act.Mount) { MakeTrophy(h,(K)n); return; }
+            if(h.onTrain || h.inCrypt) return;
             switch (i.action)
             {
                 case Act.ZipBuy:
@@ -546,6 +560,15 @@ namespace Ridge
                         h.Say("Missing equipment");
                         break;
                     }
+                    if(item==I.Salve || item==I.Elixir || item==I.Nightfish)
+                    {
+                        b[item]--;
+                        if(item==I.Salve) h.hp=Min(100,h.hp+65);
+                        else if(item==I.Elixir) { h.hp=Min(100,h.hp+35); h.warm=100; }
+                        else { h.staminaUntil=s.elapsed+90; h.energy=100; }
+                        h.Say(item==I.Nightfish ? "Nightfish / 90 seconds of stamina" : "Used "+Catalog.Name(item));
+                        break;
+                    }
                     if (Catalog.Tool(item))
                     {
                         h.reload = 0;
@@ -601,7 +624,7 @@ namespace Ridge
                         h.Say("Stand next to a workbench");
                         break;
                     }
-                    if (!b.Fits(recipe.item, recipe.count))
+                    if (!b.CanCraft(recipe) && b.Pay(recipe.cost,false))
                         h.Say("Pack full");
                     else if (b.Pay(recipe.cost))
                         { Grant(h, recipe.item, recipe.count); if (h.held==I.IronAxe && b[I.IronAxe]==0) h.held=I.SteelAxe; }
@@ -1217,14 +1240,25 @@ namespace Ridge
                     var p = eye + dir * t;
                     if (Impact(p)) return;
                 }
-            Damage(hit, item == I.Shotgun ? 98 : item == I.Rifle ? 88 : item == I.Spear ? 36 : item == I.SteelAxe ? 49 : item == I.IronAxe ? 34 : item == I.Axe ? 22 : 17);
+            Damage(hit, item == I.Shotgun ? 98 : item == I.Rifle ? 88 : item == I.Spear ? 36 : item == I.SteelAxe ? 49 : item == I.IronAxe ? 34 : item == I.Axe ? 22 : 17,h);
             h.Say(hit.hp <= 0 ? hit.Monster ? "The woods fall silent" : "Game down" : "Hit", 1.3f);
         }
-        void Damage(Beast a, float amount)
+        void Damage(Beast a, float amount, Hunter attacker=null)
         {
             if (a.hp <= 0)
                 return;
             a.hp -= amount;
+            if(a.Monster)
+            {
+                int bit=1<<(int)a.kind;
+                if(attacker!=null) attacker.woundedSpecies|=bit;
+                if(a.hp<=0)
+                {
+                    s.hunted|=bit;
+                    Drop(a.p+Dir(a.yaw)*.42f,I.Soul,1);
+                    Drop(a.p-Dir(a.yaw)*.45f,Field.Trophy(a.kind),1);
+                }
+            }
             a.alert = 9;
             a.hurt = .28f;
             LocalCue(a.hp <= 0 && a.Monster ? BattleCry(a.kind) : a.Monster ? Sfx.rasp : Sfx.grunt, VoiceAt(a), .38f);

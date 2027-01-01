@@ -691,7 +691,7 @@ namespace Ridge
                 else if (d < 14 && (a.Monster || a.charging || a.alert > 0))
                     LocalCue(a.kind == K.Widow || a.kind == K.Rabbit ? Sfx.rustle : Sfx.step, a.p, .25f);
                 if (d < 38 && s.tracks.Count < 100)
-                    s.tracks.Add(new Trail { p = a.p, yaw = a.yaw, blood = a.hp < Catalog.HP(a.kind) });
+                    s.tracks.Add(new Trail { species=a.kind, p = a.p, yaw = a.yaw, blood = a.hp < Catalog.HP(a.kind) });
             }
         }
     }

@@ -24,7 +24,7 @@ namespace Ridge
               bladeFrom.LengthSquared() < 16 && bladeTo.LengthSquared() < 16 && Abs(climb) <= 1 && draw >= 0 && draw <= 1 && rot >= 0 && rot < 4 && arg >= 0 && arg < 100;
         }
     }
-    public class Hunter
+    public partial class Hunter
     {
         public string name; public int id;
         public bool online = true, light, dead, vr, left, moving, aiming, menu, climbing, sheltered;
@@ -146,6 +146,7 @@ namespace Ridge
     }
     public class Trail
     {
+        public K species;
         internal Trail Copy() => (Trail)MemberwiseClone();
         public Vector3 p; public float yaw, life = 60; public bool blood;
     }
@@ -238,6 +239,9 @@ namespace Ridge
         }
         public string Hint(Hunter h, Wilderness w)
         {
+            var field=FieldPrompt(h,w,out _,out _);
+            if(field!=null) return field;
+            if(h.held==I.Camera) return "RMB aim   /   Click shutter   /   Film "+h.bag[I.Film];
             if(h.Riding) return h.vr ? "Zipline  /  Grip to reverse" : "Zipline  /  E to reverse";
             if (w.Below(h.p) && w.VeinTarget(this,h,out var mineral,true))
                 return mineral.Rarity + " " + Catalog.Name(mineral.item) + (h.held==I.Pickaxe ? "  /  Swing to mine" : "  /  Needs pickaxe");

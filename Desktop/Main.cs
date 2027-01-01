@@ -99,7 +99,7 @@ namespace Ridge
         }
         public static void Main(string[] args)
         {
-            var root = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "NorthFork", "HushRidge");
+            var root = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "NorthFork", "HushRidge-DLC");
             if (args.Length > 0 && (args[0] == "--lobby-test" || args[0] == "--internet-test"))
             {
                 Checks.LobbyChecks(args[0] == "--internet-test");

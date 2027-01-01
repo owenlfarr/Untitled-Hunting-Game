@@ -480,7 +480,7 @@ namespace Ridge
             if (k.interact)
             {
                 var t = S.Look(h, session.Land);
-                if (S.FacingTrader(h)) Send(Act.Use);
+                if (S.FieldPrompt(h,session.Land,out _,out _)!=null || S.FacingTrader(h)) Send(Act.Use);
                 else if (t.piece?.kind==B.ZipPost)
                 {
                     page=Page.Zip;
@@ -507,7 +507,7 @@ namespace Ridge
                 Send(Act.Reload, vr ? (int)h.held : 0);
                 return;
             }
-            zoom = !vr && k.right && (h.held == I.Glass || h.held == I.Shotgun || h.held == I.Rifle);
+            zoom = !vr && k.right && (h.held==I.Camera || h.held == I.Glass || h.held == I.Shotgun || h.held == I.Rifle);
             if (h.held == I.Bow)
             {
                 if (k.held)

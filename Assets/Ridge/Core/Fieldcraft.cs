@@ -84,7 +84,7 @@ namespace Ridge
                         float height = beast.Height;
                         var center = beast.p + Up * (beast.Lift + height * .74f);
                         if (Vector3.Distance(a.tip, center) > Clip(height * .49f, .29f, .84f) + .08f) continue;
-                        Damage(beast, a.damage);
+                        Damage(beast, a.damage,s.Find(a.owner));
                         s.Find(a.owner)?.Say(beast.hp <= 0 ? beast.Monster ? "The woods fall silent" : "Game down" : "Hit", 1.3f);
                         a.stuck = .2f;
                         break;
@@ -116,7 +116,9 @@ namespace Ridge
                 {
                     Grant(h, I.Fish, 2);
                     Grant(h, I.Scales, 3);
-                    h.Say("Trout / 2 portions and 3 scales");
+                    if(s.Night && R()<.28f) Grant(h,I.Nightfish,1);
+                    else if(Almanac.Region(h.bobber,s.seed)==3) Grant(h,I.Marshfish,1);
+                    else h.Say("Trout / 2 portions and 3 scales");
                     s.Sound(Sfx.splash, h.bobber);
                 }
                 h.bite = 0;

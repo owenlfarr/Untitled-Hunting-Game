@@ -35,7 +35,7 @@ namespace Ridge
             copy.shards = shards.ConvertAll(a => a.Copy());
             return copy;
         }
-        static Bag CopyBag(Bag bag) => new Bag { qty = (int[])bag.qty.Clone() };
+        static Bag CopyBag(Bag bag) => new Bag { unlimited=bag.unlimited, qty = (int[])bag.qty.Clone() };
     }
 
     // Bound work to one encoding and one waiting snapshot across all seats.
