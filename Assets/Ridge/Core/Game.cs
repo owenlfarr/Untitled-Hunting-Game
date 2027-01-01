@@ -335,6 +335,7 @@ namespace Ridge
             var prior = page;
             if (page != Page.Pack) CancelHotbarEdit();
             if (page != Page.Furnace) furnaceDrag=-1;
+            if(page!=Page.Craft && page!=Page.Build && page!=Page.Cache)vrRecipeDrag=-1;
             Layout();
             if (prior == Page.Pack && page != Page.Pack) CancelHotbarEdit();
             if (page == Page.Title || page == Page.Confirm && !replaceAsHost || (Live && S.ended)) CloseLobby();

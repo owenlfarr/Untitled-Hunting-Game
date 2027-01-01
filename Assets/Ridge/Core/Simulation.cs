@@ -677,7 +677,7 @@ namespace Ridge
                 case Act.TakeStack:
                     if (item <= 0 || item >= I.Count)
                         return;
-                    var chest = s.Look(h, land).piece?.box;
+                    var chest = s.CacheFocus(h,land)?.box;
                     if(chest!=null && (i.action==Act.StoreStack || i.action==Act.TakeStack))
                     {
                         Bag from=i.action==Act.StoreStack?b:chest,to=from==b?chest:b;

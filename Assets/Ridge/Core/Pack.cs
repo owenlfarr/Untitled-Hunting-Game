@@ -432,14 +432,17 @@ namespace Ridge
             }
         }
         readonly int[] visiblePlans=new int[Math.Max(Catalog.Plans.Length,Catalog.Recipes.Length)];
+        int vrRecipeDrag=-1;
+        Page vrRecipePage;
         bool filterReady;
         Page filterPage;
         void Inventory()
         {
             var old = page;
+            if(vrRecipePage!=page){vrRecipeDrag=-1;vrRecipePage=page;}
             var h = Self;
             var bag = h.bag;
-            var box = S.Look(h, session.Land).piece?.box;
+            var box = S.CacheFocus(h,session.Land)?.box;
             if (page == Page.Cache && box == null)
             {
                 page = Page.Pack;
@@ -514,6 +517,8 @@ namespace Ridge
                     continue;
                 int id=build||craft?visiblePlans[i]:i;
                 var it = craft ? Catalog.Recipes[id].item : build ? I.None : src.At(i);
+                if(vr && hover && k.click && (craft || build || cache))
+                    vrRecipeDrag=craft||build?id:(int)it;
                 if (page == Page.Pack && hover)
                 {
                     pointed = it;
@@ -606,9 +611,9 @@ namespace Ridge
                 else
                 {
                     bool full=craft && !ready && bag.Pay(price,false);
-                    Text(ready ? (build ? (vr ? "Tap the main trigger to place. A rotates." : "Left click places. R rotates.") : "Crafted items go to your backpack.") : full ? "Free a backpack slot for the result." : "Collect the missing materials in red.", 212, 570, 19, ready ? Sea : Red);
+                    Text(ready ? (build ? (vr ? "Point controller to place. Trigger confirms." : "Left click places. R rotates.") : "Crafted items go to your backpack.") : full ? "Free a backpack slot for the result." : "Collect the missing materials in red.", 212, 570, 19, ready ? Sea : Red);
                     Text(build ? "Aim down for precise railing placement." : "Open Backpack to equip your gear.", 212, 601, 18, Ghost);
-                    if ((Button(ready ? build ? "PLACE " + name.ToUpperInvariant() : "CRAFT " + name.ToUpperInvariant() : full ? "PACK FULL" : "NEED MATERIALS", 699, 564, 365, 55, ready, name.Length>18?16:20) || k.accept) && ready)
+                    if ((Button(ready ? build ? "PLACE " + name.ToUpperInvariant() : "CRAFT " + name.ToUpperInvariant() : full ? "PACK FULL" : "NEED MATERIALS", 699, 564, 365, 55, ready, name.Length>18?16:20) || k.accept || vr && k.attackUp && vrRecipeDrag==choice && Hover(699,564,365,55)) && ready)
                     {
                         if (craft)
                             Send(Act.Craft, choice);
@@ -649,13 +654,15 @@ namespace Ridge
                     if(box!=null)
                     {
                         if(Button("STORE 1",850,490,93,40,false,16))Send(Act.Deposit,(int)item);
-                        if(Button("STACK",949,490,96,40,false,16))Send(Act.StoreStack,(int)item);
+                        if(Button("STACK",949,490,96,40,false,16) ||
+                            vr && k.attackUp && draggedItem==item && Hover(850,490,195,40))
+                            Send(Act.StoreStack,(int)item);
                     }
                 }
                 if (cache)
                 {
                     Text("Open Backpack to deposit supplies.",212,572,19,Ghost);
-                    if(Button("TAKE STACK",718,490,327,40,false,18))Send(Act.TakeStack,(int)item);
+                    if(Button("TAKE STACK",718,490,327,40,false,18) || vr && k.attackUp && vrRecipeDrag==(int)item && Hover(718,490,327,40))Send(Act.TakeStack,(int)item);
                 }
                 if (Button("BUILD FIRE", 699, 565, 173, 49, false, 18))
                 {
@@ -667,6 +674,11 @@ namespace Ridge
                     page = Page.Build;
                     select = (int)B.Bench - 1; // Roof is omitted from the grid.
                 }
+            }
+            if(vr && vrRecipeDrag>=0)
+            {
+                if(k.held && (craft||build||cache))Icon(build?100+PlanId(vrRecipeDrag):craft?(int)Catalog.Recipes[vrRecipeDrag].item:vrRecipeDrag,k.mx-26,k.my-26,52);
+                if(!k.held)vrRecipeDrag=-1;
             }
             if (h.notice > 0 && h.message.Length < 51)
                 Text(h.message, 212, 637, 17, Amber);

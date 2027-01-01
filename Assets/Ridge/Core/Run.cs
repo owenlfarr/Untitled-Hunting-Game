@@ -392,8 +392,25 @@ namespace Ridge
                 f = new Focus { creek = true, label = "Collect water" };
             return f;
         }
+        public Piece CacheFocus(Hunter h,Wilderness w)
+        {
+            if(!h.vr || !h.menu)return Look(h,w).piece;
+            Piece best=null;float distance=3.6f;
+            foreach(var f in structures)
+            {
+                if(f.kind!=B.Chest || f.box==null || f.hp<=0)continue;
+                float d=Vector3.Distance(f.p,h.p);
+                if(d<distance){best=f;distance=d;}
+            }
+            return best;
+        }
         public Piece Preview(Hunter h, Wilderness w, B b, int r, out string error)
         {
+            if(h.vr)
+            {
+                h=h.PresentationCopy();
+                h.yaw=h.aimYaw;h.pitch=h.aimPitch;
+            }
             if(b==B.Ladder)return LadderPreview(h,w,r,out error);
             if (Catalog.Loose(b)) return FreePlace(h, w, b, r, out error);
             bool upper = Catalog.Deck(b) && b != B.Footing && h.pitch > .22f;
