@@ -98,6 +98,40 @@ namespace Ridge
             void P(int a,int b,int w,int h,int c) => Rect(x+a*u,y+b*u,w*u,h*u,c,alpha);
             const int steel=0xa8bbbe, shine=0xe6eee4, shadow=0x50606a, gold=0xf6c554,
                 brown=0xa56637, green=0x729a42, lime=0xb6cd69, bone=0xe8d6ad;
+            if(item>=I.HollowTrophy)
+            {
+                P(4,5,16,13,brown);P(6,18,12,2,brown);P(9,20,6,2,brown);
+                P(6,7,12,9,bone);P(9,15,6,4,bone);
+                for(int j=0;j<2;j++){P(3+j*15,2,3,7,gold);P(7+j*7,10,3,3,shadow);}
+                P(11,15,2,3,shadow);return;
+            }
+            if(item>=I.Hardwood)
+            {
+                int tint=item switch {I.Obsidian=>0x725595,I.Silver=>steel,I.Coal=>0x4b4645,I.StarMetal=>0xe46c3c,
+                    I.Resin=>0x995331,I.Soul=>0x89eeba,I.Herb=>lime,I.Moonflower=>0xc2caff,I.Venom=>0xa2c847,
+                    I.Salve=>0xe07363,I.Elixir=>0x77d4bf,I.Relic=>0xb793cf,I.Artifact=>gold,_=>0x75cbec};
+                switch(item)
+                {
+                    case I.Camera:
+                        P(3,6,18,14,steel);P(3,9,18,10,shadow);P(5,4,5,2,gold);P(9,8,9,9,shine);P(10,9,7,7,0x242828);P(11,10,3,3,tint);break;
+                    case I.Film:
+                        P(4,4,10,16,gold);P(3,3,12,3,steel);P(3,18,12,2,steel);P(14,7,7,10,shadow);
+                        for(int j=0;j<3;j++)P(18,8+3*j,2,1,shine);break;
+                    case I.Herb: case I.Moonflower: case I.Reed:
+                        P(11,5,2,17,green);P(6,13,6,3,lime);P(13,11,6,3,green);P(8,4,8,6,tint);P(10,2,4,10,tint);P(10,6,4,3,gold);break;
+                    case I.Ghostcap:
+                        P(10,9,4,12,bone);P(4,8,16,4,0x7bf8cc);P(6,5,12,4,0x7bf8cc);P(9,3,6,4,shine);break;
+                    case I.Venom: case I.Salve: case I.Elixir:
+                        P(9,3,6,6,brown);P(5,8,14,13,steel);P(6,11,12,9,tint);P(8,10,2,6,shine);break;
+                    case I.Marshfish: case I.Nightfish:
+                        P(4,8,14,8,item==I.Marshfish?green:tint);P(2,10,2,4,bone);P(18,7,3,10,steel);P(6,10,2,2,shadow);P(8,15,7,2,bone);break;
+                    case I.Hardwood:
+                        for(int j=0;j<3;j++){P(3,5+5*j,18,4,brown);P(4,6+5*j,3,3,bone);}break;
+                    default:
+                        P(6,5,12,14,tint);P(4,8,16,8,tint);P(9,3,6,18,tint);P(6,8,3,6,shine);P(9,5,5,3,shine);P(15,12,3,6,shadow);break;
+                }
+                return;
+            }
             switch(item)
             {
                 case I.Diamond:
@@ -197,6 +231,22 @@ namespace Ridge
         }
         string NotesFor(I i)
         {
+            if(i>=I.HollowTrophy)return "Mount at a workbench with\n1 soul fragment + 1 hardwood.\nOr trade at the black market.";
+            if(i>=I.Hardwood)return i switch
+            {
+                I.Camera=>"Aim at a monster and fire.\nOne frame per shot.",
+                I.Film=>"One frame per photograph.\nCoal Run has both minerals.",
+                I.Moonflower=>"Near landmarks at night.\nBrew moon salve.",
+                I.Ghostcap=>"Night caves / ghost tonic.",
+                I.Soul=>"Monster drop / trophy mounts.",
+                I.Resin=>"Check trees near monsters.\nUse for a steel axe.",
+                I.Salve=>"Use to heal serious wounds.",
+                I.Elixir=>"Use for healing and stamina.",
+                I.Nightfish=>"Fish after dark. Eat to\nrecover stamina faster.",
+                I.StarMetal=>"Falling star / yields 6 iron.",
+                I.Marshfish=>"Sunken village / fillets.",
+                _=>"Found at the "+Field.Places[Array.IndexOf(Field.Finds,i)]+"\nM / Field log for directions."
+            };
             switch (i)
             {
                 case I.Bow:
@@ -419,7 +469,7 @@ namespace Ridge
                 select = 0;
             Text(build ? "BLUEPRINTS" : craft ? "RECIPES" : cache ? "CACHE CONTENTS" : bag.unlimited ? "CREATIVE" : bag.Slots + " / 24 SLOTS", 212, 213, 17, Paper);
             int perPage = build ? 25 : 24;
-            Text(total > perPage ? "" : build || craft ? "Green = ready" : "Numbers show quantity", 516, 213, 16, Ghost);
+            Text(total > perPage && (craft||build) ? "Green = ready" : total > perPage ? "" : build || craft ? "Green = ready" : "Stacks of 99", total>perPage ? 333:516, 213, 16, Ghost);
             int start = select / perPage * perPage;
             if(total>perPage)
             {
@@ -456,7 +506,7 @@ namespace Ridge
                 if(hover || active)
                 {
                     string caption=build ? Catalog.Plans[PlanId(i)].name : Catalog.Name(it);
-                    if(hover) Text(caption,440,128,17,Amber,255,true);
+                    if(hover) Text(caption,862,210,19,Amber,255,true);
                 }
                 Icon(build ? 100 + PlanId(i) : (int)it, x + (build ? 21 : 9), y + 4, build ? 45 : 54);
                 if (build || craft)
@@ -493,7 +543,7 @@ namespace Ridge
             I item = craft ? Catalog.Recipes[select].item : build ? I.None : src.At(select);
             string name = craft ? Catalog.Recipes[select].Label : build ? Catalog.Plans[PlanId(select)].name : Catalog.Name(item);
             Icon(build ? 100 + PlanId(select) : (int)item, 715, 250, 64);
-            Text(name,793,262,Min(24,400/name.Length),Paper);
+            Text(name,793,262,Math.Min(24,400/name.Length),Paper);
             Text(build ? "BLUEPRINT" : craft ? bag[item] + " IN PACK" : cache ? src[item] + " IN CACHE" : src[item] + " IN PACK", 793, 292, 16, Sea);
             Rect(721, 324, 320, 1, 0x485a50);
             if (craft || build)
@@ -523,9 +573,10 @@ namespace Ridge
                 }
                 else
                 {
-                    Text(ready ? (build ? (vr ? "Tap the main trigger to place. A rotates." : "Left click places. R rotates.") : "Crafted items go to your backpack.") : "Collect the missing materials in red.", 212, 570, 19, ready ? Sea : Red);
+                    bool full=craft && !ready && bag.Pay(price,false);
+                    Text(ready ? (build ? (vr ? "Tap the main trigger to place. A rotates." : "Left click places. R rotates.") : "Crafted items go to your backpack.") : full ? "Free a backpack slot for the result." : "Collect the missing materials in red.", 212, 570, 19, ready ? Sea : Red);
                     Text(build ? "Aim down for precise railing placement." : "Open Backpack to equip your gear.", 212, 601, 18, Ghost);
-                    if ((Button(ready ? build ? "PLACE " + name.ToUpperInvariant() : "CRAFT " + name.ToUpperInvariant() : "NEED MATERIALS", 699, 564, 365, 55, ready, 20) || k.accept) && ready)
+                    if ((Button(ready ? build ? "PLACE " + name.ToUpperInvariant() : "CRAFT " + name.ToUpperInvariant() : full ? "PACK FULL" : "NEED MATERIALS", 699, 564, 365, 55, ready, name.Length>18?16:20) || k.accept) && ready)
                     {
                         if (craft)
                             Send(Act.Craft, select);
@@ -541,7 +592,14 @@ namespace Ridge
             {
                 Text(NotesFor(item), 721, 344, 19);
                 bool usable = Catalog.Tool(item) || Catalog.Food(item) || item==I.Salve || item==I.Elixir || item==I.Nightfish || item == I.Wrap || item == I.Battery || item == I.Splint;
-                if (cache || usable)
+                if (!cache && item>=I.HollowTrophy)
+                {
+                    int species=(int)K.Hollow+(int)item-(int)I.HollowTrophy;
+                    bool displayed=(S.mounted&(1<<species))!=0;
+                    if(Button(displayed?"ON DISPLAY":!bench?"GO TO WORKBENCH":"MOUNT AT LODGE",718,430,327,48,bench && !displayed,19) && !displayed && bench)
+                        Send(Act.Mount,species);
+                }
+                else if (cache || usable)
                 {
                     if (Button(cache ? "TAKE ONE" : Catalog.Tool(item) ? "EQUIP" : "USE ONE", 718, 430, 327, 48, true) || k.accept)
                     {

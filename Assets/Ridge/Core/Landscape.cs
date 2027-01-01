@@ -371,6 +371,7 @@ namespace Ridge
         void World()
         {
             used.Clear();
+            if(FieldScene()) return;
             bool outside=!land.Below(eye);
             cone=xr ? -.43f : Max(-.17f,.46f-.85f*Abs(dir.Y));
             int ax = Wilderness.Tile(eye.X), az = Wilderness.Tile(eye.Z), n = mobile ? 6 : 8;

@@ -494,6 +494,9 @@ namespace Ridge
                 if (Abs(x) < 4.5f && z > 0 && z < 18)
                     continue;
                 bool blocked = false;
+                foreach(var point in Stops)
+                    if(Abs(point.X-x)<5 && Abs(point.Z-z-3)<8){blocked=true;break;}
+                if(Abs(Stops[5].Z-7-z)<2.4f && x>Stops[5].X-4 && x<Stops[5].X+59)blocked=true;
                 if (nearby != null)
                     foreach (var s in nearby)
                         if (Abs(s.pos.X - x) < 4 && Abs(s.pos.Z - z) < 4)

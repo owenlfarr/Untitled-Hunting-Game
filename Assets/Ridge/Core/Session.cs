@@ -543,7 +543,7 @@ namespace Ridge
                 {
                     if (req.protocol != 10)
                     {
-                        link.Write(Pack(new Frame { fail = "Update all players to Untitled Hunting Game protocol 9" }));
+                        link.Write(Pack(new Frame { fail = "Update all players to Untitled Hunting Game protocol 10" }));
                         members[link] = -1;
                         continue;
                     }
