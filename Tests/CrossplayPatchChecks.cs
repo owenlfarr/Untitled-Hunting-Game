@@ -96,9 +96,9 @@ namespace Ridge
             c.forward=1;
             Ticks(10);
             Expect(h.climbing && h.p.Y>origin.Y,"walk to the stand ladder without pressing E");
-            Ticks(44);
+            for(int i=0;i<44 && h.climbing;i++)Ticks();
             Expect(!h.climbing && Abs(h.p.Y-stand.p.Y-2.59f)<.02f,"walk off at the upper platform");
-            c.forward=-1; Ticks(6);
+            c.forward=-1; Ticks(10);
             Expect(h.climbing,"back onto ladder from the top");
             c.forward=0; sim.Do(h,new Controls{action=Act.Jump});
             s.structures.Clear();

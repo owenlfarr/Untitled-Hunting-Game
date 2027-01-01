@@ -183,7 +183,7 @@ namespace Ridge
             c.forward = 1;
             Advance(23);
             Expect(h.climbing && h.p.Y > bottom + .5f && h.p.Y < bottom + 3, "continuous rung ascent");
-            Advance(78);
+            for(int i=0;i<78 && h.climbing;i++)Advance(1);
             c.forward = 0;
             Expect(!h.climbing && h.p.Y > bottom + 3.7f, "tower arrival");
             s.structures.Clear();

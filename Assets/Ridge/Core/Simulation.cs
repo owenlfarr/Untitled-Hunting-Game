@@ -981,6 +981,12 @@ namespace Ridge
                 return;
             }
             s.spent[z.id] = 0;
+            if(z.kind==Node.Dispatch || z.kind==Node.SearchCamp || z.kind==Node.Wreck || z.kind==Node.SurveyPost)
+            {
+                bool rifle=Hash(z.id,71,s.seed)%2==0;
+                Grant(h,rifle?I.Round:I.Shell,rifle?14:9);
+                if(Hash(z.id,73,s.seed)%100<65)Grant(h,rifle?I.Rifle:I.Shotgun,1);
+            }
             switch (z.kind)
             {
                 case Node.Waterworks:

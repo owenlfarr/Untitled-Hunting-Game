@@ -189,10 +189,11 @@ namespace Ridge
                 {
                     var n=-Vector3.UnitZ;
                     var line=TowerLine(tower);
+                    float baseY=Min(tower.pos.Y,land.Surface(line));
                     if(D(h.p,line)<.88f && (grip || Vector3.Dot(move,n)<-.12f ||
                        h.p.Y>tower.pos.Y+tower.Platform-.4f && Vector3.Dot(move,n)>.12f) &&
-                       h.p.Y>=tower.pos.Y-1.2f && h.p.Y<=tower.pos.Y+tower.Platform+.25f)
-                    {MountFree(h,line,n,tower.pos.Y,tower.pos.Y+tower.Platform);return true;}
+                       h.p.Y>=baseY-.65f && h.p.Y<=tower.pos.Y+tower.Platform+.25f)
+                    {MountFree(h,line,n,baseY,tower.pos.Y+tower.Platform);return true;}
                 }
             foreach(var stand in s.structures)
                 if(stand.kind==B.Stand && stand.hp>0)
@@ -220,7 +221,7 @@ namespace Ridge
             bool changed=true,found=false;
             foreach(var tower in land.Near(h.p,5))
                 if((tower.HighTower || tower.kind==Node.Tower || tower.Summit) && D(h.ladder,TowerLine(tower))<.2f)
-                {min=tower.pos.Y;max=min+tower.Platform;found=true;break;}
+                {min=Min(tower.pos.Y,land.Surface(TowerLine(tower)));max=tower.pos.Y+tower.Platform;found=true;break;}
             if(!found)
                 foreach(var stand in s.structures)
                     if(stand.kind==B.Stand && stand.hp>0 && D(h.ladder,stand.p-Dir(stand.rot*PI/2)*1.88f)<.2f)

@@ -31,7 +31,8 @@ namespace Ridge
         public Vector3 ladder, landing;
         public float glideSpeed, glideYaw, bank, bowDraw;
         public bool flying, freeFlight;
-        internal bool invulnerable, landingFromFlight;
+        internal bool invulnerable;
+        public bool landingFromFlight;
         public int zipFrom, zipTo;
         public float zipTime;
         public Vector3 zipStart;
