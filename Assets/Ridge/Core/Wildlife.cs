@@ -540,7 +540,7 @@ namespace Ridge
                     case K.Watcher:
                         rage = a.alert > 0 || a.age > Max(9, 19 - s.day);
                         velocity = rage ? pace * 1.82f : seen || d < 4 ? 0 : Min(3.8f, .9f+a.age*.26f);
-                        if (!rage && !a.startled && a.age > 6)
+                        if (a.alert<=0 && !a.startled && a.age > 6 && (!rage || d<5))
                             foreach (var window in s.structures)
                             {
                                 if (window.kind != B.Window || D(window.p, target.p) > 4) continue;
@@ -553,7 +553,7 @@ namespace Ridge
                                 velocity = gap < .32f ? 0 : gap < 3 ? 5 : seen ? 0 : 1.25f;
                                 if (gap < .35f && seen && Abs(a.p.Y - window.p.Y) < 1.1f)
                                 {
-                                    a.startled = true;
+                                    a.startled = true;rage=false;velocity=0;
                                     s.Sound(Sfx.scream, window.p,voiceKind:a.kind);
                                     s.Sound(Sfx.impact, window.p);
                                     s.silence = 5;
