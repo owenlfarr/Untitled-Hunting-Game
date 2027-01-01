@@ -414,8 +414,8 @@ namespace Ridge
                     Icon((int)item,x+12,top+9,43,owned ? 255 : 80);
                     if (h.bag[item] != 1)
                     {
-                        Rect(x+30,top+41,30,19,Dark,240);
-                        Text("x"+h.bag[item],x+45,top+42,16,owned ? Paper : Red,255,true);
+                        Rect(x+19,top+41,41,19,Dark,240);
+                        Text("x"+h.bag[item],x+40,top+42,16,owned ? Paper : Red,255,true);
                     }
                 }
                 // Draw the key after the icon on its own opaque badge.
@@ -428,6 +428,9 @@ namespace Ridge
                 Icon((int)draggedItem,k.mx-22,k.my-22,44);
             }
         }
+        readonly int[] visiblePlans=new int[Math.Max(Catalog.Plans.Length,Catalog.Recipes.Length)];
+        bool filterReady;
+        Page filterPage;
         void Inventory()
         {
             var old = page;
@@ -463,6 +466,20 @@ namespace Ridge
             Text(bench ? "WORKBENCH IN REACH" : "AWAY FROM BENCH", 857, 165, 17, bench ? Sea : Ghost);
             var src = cache ? box : bag;
             int total = craft ? Catalog.Recipes.Length : build ? Catalog.Plans.Length - 1 : src.Slots;
+            if(filterPage!=page){filterPage=page;filterReady=false;}
+            if(build || craft)
+            {
+                if(Button(filterReady?"SHOW ALL":"READY ONLY",714,155,131,39,filterReady,17))
+                {
+                    filterReady=!filterReady;
+                    select=0;
+                }
+                int shown=0;
+                for(int j=0;j<total;j++)
+                    if(!filterReady || (build ? S.creative || bag.Pay(S.BuildCost((B)PlanId(j),h.p),false) :
+                        bench && bag.CanCraft(Catalog.Recipes[j]))) visiblePlans[shown++]=j;
+                total=shown;
+            }
             if (total > 0)
                 select = (select + total + (k.wheel < 0 ? 1 : k.wheel > 0 ? -1 : 0)) % total;
             else
@@ -492,7 +509,8 @@ namespace Ridge
                 Rect(x + 2, y + 2, build ? 83 : 69, cell-4, active ? 0x553f29 : hover ? 0x35483c : 0x1c2a25);
                 if (i >= total)
                     continue;
-                var it = craft ? Catalog.Recipes[i].item : build ? I.None : src.At(i);
+                int id=build||craft?visiblePlans[i]:i;
+                var it = craft ? Catalog.Recipes[id].item : build ? I.None : src.At(i);
                 if (page == Page.Pack && hover)
                 {
                     pointed = it;
@@ -505,15 +523,18 @@ namespace Ridge
                 }
                 if(hover || active)
                 {
-                    string caption=build ? Catalog.Plans[PlanId(i)].name : Catalog.Name(it);
+                    string caption=build ? Catalog.Plans[PlanId(id)].name : Catalog.Name(it);
                     if(hover) Text(caption,862,210,19,Amber,255,true);
                 }
-                Icon(build ? 100 + PlanId(i) : (int)it, x + (build ? 21 : 9), y + 4, build ? 45 : 54);
+                Icon(build ? 100 + PlanId(id) : (int)it, x + (build ? 27 : craft ? 15 : 9), y + 3, build ? 32 : craft ? 43 : 54);
                 if (build || craft)
                 {
-                    var cost = build ? S.BuildCost((B)PlanId(i), h.p) : Catalog.Recipes[i].cost;
-                    if (build ? S.creative || bag.Pay(cost,false) : bench && bag.CanCraft(Catalog.Recipes[i]))
-                        Rect(x + 8, y + cell - 8, build ? 71 : 57, 3, 0xaad37e);
+                    string tag=build ? Catalog.Plans[PlanId(id)].name : Catalog.Name(it);
+                    int font=Math.Min(16,(build?165:137)/tag.Length);
+                    Text(tag,x+(build?43:36),y+cell-23,font,active?Amber:Paper,255,true);
+                    var cost = build ? S.BuildCost((B)PlanId(id), h.p) : Catalog.Recipes[id].cost;
+                    if (build ? S.creative || bag.Pay(cost,false) : bench && bag.CanCraft(Catalog.Recipes[id]))
+                        Rect(x + 8, y + cell - 5, build ? 71 : 57, 3, 0xaad37e);
                 }
                 else
                 {
@@ -536,31 +557,39 @@ namespace Ridge
             if (total == 0)
             {
                 if (page == Page.Pack) DrawHotbar(h,212,573,true);
+                if(craft || build)
+                {
+                    Text("Nothing ready",722,264,25);
+                    Text(craft && !bench?"Stand beside a workbench.":"Check your materials and space.",722,316,18,Amber);
+                    if(Button("SHOW ALL",718,390,290,44,true))filterReady=false;
+                    return;
+                }
                 Text("Empty", 722, 264, 26);
                 Text(cache ? "Pick a Backpack item to store." : "Collect supplies in the woods.", 722, 328, 20, Ghost);
                 return;
             }
-            I item = craft ? Catalog.Recipes[select].item : build ? I.None : src.At(select);
-            string name = craft ? Catalog.Recipes[select].Label : build ? Catalog.Plans[PlanId(select)].name : Catalog.Name(item);
-            Icon(build ? 100 + PlanId(select) : (int)item, 715, 250, 64);
+            int choice=build||craft?visiblePlans[select]:select;
+            I item = craft ? Catalog.Recipes[choice].item : build ? I.None : src.At(select);
+            string name = craft ? Catalog.Recipes[choice].Label : build ? Catalog.Plans[PlanId(choice)].name : Catalog.Name(item);
+            Icon(build ? 100 + PlanId(choice) : (int)item, 715, 250, 64);
             Text(name,793,262,Math.Min(24,400/name.Length),Paper);
             Text(build ? "BLUEPRINT" : craft ? bag[item] + " IN PACK" : cache ? src[item] + " IN CACHE" : src[item] + " IN PACK", 793, 292, 16, Sea);
             Rect(721, 324, 320, 1, 0x485a50);
             if (craft || build)
             {
-                int[] price = craft ? Catalog.Recipes[select].cost : S.BuildCost((B)PlanId(select), h.p);
+                int[] price = craft ? Catalog.Recipes[choice].cost : S.BuildCost((B)PlanId(choice), h.p);
                 Text("MATERIAL", 724, 335, 16, Ghost);
                 Text("HAVE / NEED", 939, 335, 16, Ghost);
                 for (int j = 0; j < price.Length; j += 2)
                 {
                     var req = (I)price[j];
-                    int y = 359 + j * 17;
+                    int y = 358 + j * 15;
                     Icon((int)req, 718, y - 2, 31);
                     Text(Catalog.Name(req), 759, y + 3, 19);
                     Text(bag[req] + " / " + price[j + 1], 947, y + 3, 19, bag[req] >= price[j + 1] ? Sea : Red);
                 }
-                bool ready = build ? S.creative || bag.Pay(price,false) : bag.CanCraft(Catalog.Recipes[select]);
-                Text(build ? plansInfo[PlanId(select)] : NotesFor(item).Split('\n')[0], 721, 510, 17, Amber);
+                bool ready = build ? S.creative || bag.Pay(price,false) : bag.CanCraft(Catalog.Recipes[choice]);
+                Text(build ? plansInfo[PlanId(choice)] : NotesFor(item).Split('\n')[0], 721, 510, 17, Amber);
                 if (craft && !bench)
                 {
                     Text("Build a workbench, then stand beside it.", 212, 569, 19, Amber);
@@ -579,10 +608,10 @@ namespace Ridge
                     if ((Button(ready ? build ? "PLACE " + name.ToUpperInvariant() : "CRAFT " + name.ToUpperInvariant() : full ? "PACK FULL" : "NEED MATERIALS", 699, 564, 365, 55, ready, name.Length>18?16:20) || k.accept) && ready)
                     {
                         if (craft)
-                            Send(Act.Craft, select);
+                            Send(Act.Craft, choice);
                         else
                         {
-                            plan = PlanId(select);
+                            plan = PlanId(choice);
                             page = Page.Play;
                         }
                     }
@@ -614,11 +643,17 @@ namespace Ridge
                 {
                     if (Button("DROP", 718, 490, 124, 40, false, 18) || k.drop)
                         Send(Act.Drop, (int)item);
-                    if (box != null && Button("STORE ONE", 851, 490, 194, 40, false, 18))
-                        Send(Act.Deposit, (int)item);
+                    if(box!=null)
+                    {
+                        if(Button("STORE 1",850,490,93,40,false,16))Send(Act.Deposit,(int)item);
+                        if(Button("STACK",949,490,96,40,false,16))Send(Act.StoreStack,(int)item);
+                    }
                 }
                 if (cache)
-                    Text("Take supplies, or open Backpack to deposit.", 212, 572, 19, Ghost);
+                {
+                    Text("Open Backpack to deposit supplies.",212,572,19,Ghost);
+                    if(Button("TAKE STACK",718,490,327,40,false,18))Send(Act.TakeStack,(int)item);
+                }
                 if (Button("BUILD FIRE", 699, 565, 173, 49, false, 18))
                 {
                     page = Page.Build;

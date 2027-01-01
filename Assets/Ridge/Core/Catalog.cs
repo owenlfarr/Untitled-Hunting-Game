@@ -50,7 +50,7 @@ namespace Ridge
     }
     public enum Act
     {
-        None, Use, Attack, Equip, Craft, Place, Repair, Upgrade, Reload, Drop, Deposit, Withdraw, Light, Climb, Jump, Salvage, MarkTrader, ZipBuy, ZipRide, Mount
+        None, Use, Attack, Equip, Craft, Place, Repair, Upgrade, Reload, Drop, Deposit, Withdraw, Light, Climb, Jump, Salvage, MarkTrader, ZipBuy, ZipRide, Mount, StoreStack, TakeStack
     }
     public enum Sky
     {

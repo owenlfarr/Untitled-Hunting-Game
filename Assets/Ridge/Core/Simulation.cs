@@ -220,7 +220,7 @@ namespace Ridge
         }
         bool Clear(Vector3 p)
         {
-            if (land.CaveWall(p)) return false;
+            if (land.CaveWall(p) || land.FieldWall(p)) return false;
             if (!land.Below(p))
                 foreach (var spt in land.Near(p, 3.5f))
                     if ((spt.Site || !s.Gone(spt.id)) && Wilderness.Blocks(spt, p))
@@ -654,9 +654,18 @@ namespace Ridge
                 case Act.Drop:
                 case Act.Deposit:
                 case Act.Withdraw:
+                case Act.StoreStack:
+                case Act.TakeStack:
                     if (item <= 0 || item >= I.Count)
                         return;
                     var chest = s.Look(h, land).piece?.box;
+                    if(chest!=null && (i.action==Act.StoreStack || i.action==Act.TakeStack))
+                    {
+                        Bag from=i.action==Act.StoreStack?b:chest,to=from==b?chest:b;
+                        int count=Math.Min(99,from[item]);
+                        if(to.Give(item,count)) {from[item]-=count;s.Sound(Sfx.pick,h.p);}
+                        else h.Say("No room for this stack");
+                    }
                     if (i.action == Act.Drop && b[item] > 0)
                     {
                         b[item]--;

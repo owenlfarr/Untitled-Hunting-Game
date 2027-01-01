@@ -457,7 +457,7 @@ namespace Ridge
                 string hint = zoom ? null : S.Hint(h, session.Land);
                 if (hint != null)
                 {
-                    var t = (hint.StartsWith("[U]") || hint.StartsWith("Iron wall") ? "" : h.held == I.Rod && !S.FacingTrader(h) ? (vr ? "" : "[LMB]   ") : h.climbing || hint.StartsWith("Swing") ? "" : vr ? "GRIP   " : "[E]   ") + hint;
+                    var t = (hint.StartsWith("[U]") || hint.StartsWith("RMB aim") || hint.StartsWith("Iron wall") ? "" : h.held == I.Rod && !S.FacingTrader(h) && S.FieldPrompt(h,session.Land,out _,out _)==null ? (vr ? "" : "[LMB]   ") : h.climbing || hint.StartsWith("Swing") ? "" : vr ? "GRIP   " : "[E]   ") + hint;
                     float w = t.Length * 10.9f + 40;
                     Rect(640 - w * .5f, 492, w, 44, Dark, 215);
                     Text(t, 640, 503, 22, Paper, 255, true);

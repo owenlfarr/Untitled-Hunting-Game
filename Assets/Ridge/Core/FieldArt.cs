@@ -221,6 +221,13 @@ namespace Ridge
                 }
             }
             if(!state.Night)return false;
+            if(state.Happening(5) && state.clock<366)
+            {
+                float t=366-state.clock;
+                var tip=land.EventPoint(5)+V(t*13,t*t*4,-t*9);
+                Rod(tip,tip+V(9,6*t,-7),.34f,0xff9437);
+                Blob(tip,0xffefad,.9f,.9f,.9f,7);
+            }
             if(state.resinTree!=0 && D(eye,state.resin)<40)
                 for(int j=0;j<5;j++)Blob(state.resin+Up*(1+j*.13f),0xad5925,.48f,.075f,.47f,5);
             var cave=land.CaveAt(eye);
@@ -236,7 +243,7 @@ namespace Ridge
             }
             for(int i=0;i<Field.Events.Length;i++)
             {
-                if(!state.Happening(i))continue;
+                if(!state.Happening(i) || i==5 && state.clock<366)continue;
                 var p=i==2?land.Train(state.clock):land.EventPoint(i);
                 if(D(p,eye)>160)continue;
                 int k=i;

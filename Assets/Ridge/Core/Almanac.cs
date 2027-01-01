@@ -188,6 +188,8 @@ namespace Ridge
                 Text("?",358,352,100,Dark,255,true);
                 Text("NO SIGHTING",529,330,26,Amber);
                 Text("Observe this visitor to fill the page.",529,388,21);
+                if(Live && (Self.tracked&(1<<(int)e.kind))!=0)
+                    Text("TRACKS   /   "+Almanac.Names[e.region]+"   /   Night "+e.night+"+",529,437,19,Sea);
             }
             else
             {

@@ -65,15 +65,33 @@ namespace Ridge
             subject.alert=5;
             sim.Tick(.02f);
             Expect((h.tracked&bit)!=0 && (h.confronted&bit)!=0,"record tracks and live encounter");
+            h.held=I.Knife;h.cool=0;h.yaw=0;
+            subject.hp=1;subject.p=h.p+Vector3.UnitZ;
+            sim.Do(h,new Controls{action=Act.Attack});
+            Expect((s.hunted&bit)!=0 && (h.woundedSpecies&bit)!=0 && s.drops.Any(d=>d.item==I.Soul) &&
+                s.drops.Any(d=>d.item==I.WatcherTrophy),"monster injury, kill and trophy drops");
             s.animals.Clear();s.day++;s.clock=1;sim.Tick(.02f);
             Expect((h.survived&bit)!=0,"surviving until dawn records encounter");
             h.bag[I.WatcherTrophy]=h.bag[I.Hardwood]=h.bag[I.Soul]=2;
-            s.hunted|=bit;
             s.structures.Add(new Piece{kind=B.Bench,hp=100,p=h.p});
             for(int i=0;i<2;i++)sim.Do(h,new Controls{action=Act.Mount,arg=(int)K.Watcher});
             var restored=Codec.Decode<Run>(Codec.Encode(s));
             Expect(restored.mounted==bit && restored.players[0].bag[I.Soul]==1 && restored.players[0].photographed==bit,
                 "one mount per species and persistent research");
+            h.bag=new Bag();h.bag[I.Wood]=1;g.page=Page.Craft;g.select=0;
+            g.Step(new Keys{click=true,mx=781,my=168},.04f);
+            g.Step(new Keys{click=true,mx=834,my=582},.04f);
+            Expect(h.bag[I.Wood]==0 && h.bag[I.Stick]==4,"ready filter sends the original recipe ID");
+            h.bag[I.Nightfish]=1;
+            sim.Do(h,new Controls{action=Act.Equip,arg=(int)I.Nightfish});
+            Expect(h.staminaUntil>s.elapsed && h.bag[I.Nightfish]==0,"nightfish effect expires on world time");
+            var cave=w.Sites.First(x=>x.kind==Node.Cave);
+            h.p=w.Cap(cave);s.clock=400;s.nightDay=s.day;Use();
+            Expect(h.bag[I.Ghostcap]==2,"night mushrooms inside a cave");
+            s.day=s.nightDay=5;s.claimed=0;h.p=w.EventPoint(6);Use();
+            Expect(h.bag[I.Rifle]==0 && !s.Gone(cave.id),"black market rejects other currency");
+            h.bag[I.HollowTrophy]=1;Use();
+            Expect(h.bag[I.Rifle]==1 && h.bag[I.HollowTrophy]==0,"black market takes exactly one trophy");
         }
     }
 }

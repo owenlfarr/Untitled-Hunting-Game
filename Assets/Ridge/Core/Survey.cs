@@ -28,7 +28,7 @@ namespace Ridge
                 if(Button(Field.Places[i]+"  "+(int)D(Self.p,p)+"m",212,y,231,34,false,17))Pin(p);
                 Text(Almanac.Names[r],456,y+7,17,Almanac.Ink[r]);
                 bool found=(Self.searched&(1<<i))!=0;
-                Text(found?"Searched":i==0?"Herb + camera":i==6?"Reed + bass":Catalog.Name(Field.Finds[i]),614,y+7,17,found?Ghost:Paper);
+                Text(found?"Searched":i==0?"Herb + camera":i==2?"Obsidian + frost":i==6?"Reed + bass":Catalog.Name(Field.Finds[i]),614,y+7,17,found?Ghost:Paper);
             }
             Rect(755,154,1,444,0x48544c);
             Text("AFTER DARK",778,158,17,Amber);
