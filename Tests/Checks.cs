@@ -167,10 +167,13 @@ namespace Ridge
                 a.s.nextEvent = 0;
                 a.Tick(.025f);
                 Expect(!a.s.animals.Any(x => x.Monster), "quiet dusk");
-                a.s.clock = 540; a.s.nextEvent = 0; a.Tick(.025f);
-                Expect(a.s.animals.Count(x => x.Monster) == 1 && a.s.animals.Any(x => x.kind == K.Watcher && D(x.p,h.p) > 33 && D(x.p,h2.p) > 33), "one distant watcher for both players");
+                a.s.clock = 390; a.s.nextEvent = 0; a.Tick(.025f);
+                Expect(a.s.animals.Count(x => x.Monster) == 1 && a.s.animals.Any(x => x.kind == K.Watcher && D(x.p,h.p) >= 18 && D(x.p,h2.p) >= 18 && D(x.p,h.p)<29), "first watcher reaches co-op within half a minute");
                 a.s.nextEvent = 0; a.Tick(.025f);
-                Expect(a.s.animals.Count(x => x.Monster) == 1, "party cap");
+                Expect(a.s.animals.Count(x => x.Monster) == 1, "no immediate double spawn");
+                a.s.animals.First(x=>x.Monster).age=30;
+                a.s.nextEvent=0;a.Tick(.025f);
+                Expect(a.s.animals.Count(x=>x.Monster)==2,"co-op allows second threat");
                 var camp = a.land.Sites.First(z => z.kind == Node.Camp);
                 a.s.spent[camp.id] = 0;
                 var tree = a.land.Near(h.p, 14).First(spt => spt.Tree);

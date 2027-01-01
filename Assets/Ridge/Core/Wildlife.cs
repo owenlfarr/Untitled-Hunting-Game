@@ -158,31 +158,42 @@ namespace Ridge
             }
             float level = Sat((s.day - 1) / 38f);
             bool first = s.encounters == 0;
-            // One shared budget for the whole party. Early sounds have no physical attacker.
-            float grace = Max(32, 96 - 10 * (s.day - 1));
-            if (s.clock < 360 + grace)
+            float grace=Max(10,23-2*s.day);
+            if(s.clock<360+grace){s.nextEvent=360+grace-s.clock+R()*5;return;}
+            // Prefer the least pressured living hunter, rotating ties between groups.
+            int pressure=int.MaxValue;
+            for(int i=0;i<party.Length;i++)
             {
-                s.nextEvent = 360 + grace - s.clock + R() * 24;
-                return;
+                var candidate=party[(i+s.encounters)%party.Length];
+                if(land.Below(candidate.p) || candidate.inCrypt || candidate.onTrain || candidate.flying)continue;
+                int nearby=s.animals.Count(a=>a.Monster && a.hp>0 && D(a.p,candidate.p)<65);
+                if(nearby<pressure){h=candidate;pressure=nearby;}
             }
-            int cap = Math.Min(7,1+(s.day-1)/3+(party.Length-1)/2);
-            s.nextEvent = (74 + R() * 33) * Max(.38f, 1 - 1.6f * level);
-            if (s.BloodMoon) { cap=System.Math.Min(13,cap*2+1); s.nextEvent*=.43f; }
-            int region = Almanac.Region(h.p,s.seed);
-            if (s.animals.Count(a => a.Monster) >= cap || s.animals.Count(a => a.Monster && D(a.p,h.p)<100) >= (s.BloodMoon ? 7 : 3) ||
-                s.animals.Any(a => a.Monster && a.territory == region+1 && D(a.p,h.p)<45 && a.age<(s.BloodMoon ? 9 : 42)))
-                return;
+            s.nextEvent=6;
+            if(pressure==int.MaxValue)return;
+            int cap=Math.Min(8,1+party.Length+(s.day-1)/3);
+            if(s.BloodMoon)cap=Math.Min(13,cap*2+1);
+            int region=Almanac.Region(h.p,s.seed);
+            if(pressure>=(s.BloodMoon?6:s.day<3?2:3) ||
+               s.animals.Any(a=>a.Monster && D(a.p,h.p)<48 && a.age<(s.BloodMoon?8:18))) return;
+            // Retire stranded encounters far from everyone, never a boss or a visible pursuer.
+            s.animals.RemoveAll(a=>a.Monster && a.kind!=K.HollowKing && a.territory>0 && a.age>25 &&
+                party.All(m=>D(m.p,a.p)>105));
+            if(s.animals.Count(a=>a.Monster && a.hp>0)>=cap)return;
             float r = R();
             if (s.day < Almanac.Book[Almanac.First(region)].night) return;
             K k = Almanac.Choose(region,s.day,s.encounters,r);
             for (int attempt = 0; attempt < 32; attempt++)
             {
                 var p = land.Ground(h.p + Dir(h.yaw + (R() - .5f) * (attempt < 12 ? 1.4f : Turn)) *
-                    ((first ? 35 : 25) + R() * 9));
-                if (Almanac.Region(p,s.seed) != region || p.Y < .08f || !Clear(p) || party.Any(m => D(m.p, p) < (first ? 34 : 24))) continue;
+                    ((first ? 19 : 15) + R() * 8));
+                if (Almanac.Region(p,s.seed) != region || p.Y < .08f || !Clear(p) || party.Any(m => D(m.p, p) < (first ? 18 : 14))) continue;
+                if(attempt<15 && !Visible(h.Eye,p+Up*1.4f))continue;
                 var a = AddAnimal(k, p, Angle(h.p - p) + (k == K.Hollow ? 1.28f : 0));
                 a.territory = region + 1;
                 s.encounters++;
+                s.nextEvent=(32+R()*17)*Max(.64f,1-level)*(s.BloodMoon?.55f:1);
+                a.urge=6+R()*6;
                 a.think = 8 + R()*7;
                 s.visitors++;
                 if (first)
@@ -229,6 +240,34 @@ namespace Ridge
             {
                 a.seekCoverAt = a.age + 4 + Rand(a.id,(int)a.age,s.seed)*2;
                 a.coverTree = default;
+                if(!hide && a.territory>0)
+                {
+                    float nearest=7;
+                    void Corner(Vector3 edge,Vector3 outward)
+                    {
+                        var spot=land.Ground(edge-outward*.46f);
+                        float dist=D(a.p,spot);
+                        if(dist>=nearest || Abs(spot.Y-a.p.Y)>1 || !Clear(spot) || !Clear(spot+outward*1.2f))return;
+                        nearest=dist;a.corner=spot;a.peekOffset=outward*1.2f;a.cornerUntil=a.age+3.65f;
+                    }
+                    foreach(var hut in land.Near(a.p,10))
+                        if(hut.Hut)
+                        {
+                            float z=prey.p.Z>hut.pos.Z?-3:3;
+                            for(int j=-1;j<=1;j+=2)Corner(hut.pos+V(j*2.7f,0,z),Vector3.UnitX*j);
+                        }
+                    foreach(var wall in s.structures)
+                        if(wall.Solid && !wall.Low && D(a.p,wall.p)<9)
+                        {
+                            var n=Dir(wall.rot*PI/2);
+                            if(Vector3.Dot(n,prey.p-wall.p)>0)n=-n;
+                            for(int j=-1;j<=1;j+=2)
+                            {
+                                var end=Vector3.Cross(n,Up)*j;
+                                Corner(wall.p+n*.7f+end*wall.Width,end);
+                            }
+                        }
+                }
                 float best = 12;
                 foreach (var tree in land.Near(a.p,10))
                 {
@@ -241,6 +280,16 @@ namespace Ridge
                     a.coverTree = tree;
                     best = score;
                 }
+            }
+            // Approach the outside of a corner, lean past the edge, then duck back.
+            if(a.territory>0 && !hide && a.cornerUntil>a.age)
+            {
+                float left=a.cornerUntil-a.age;
+                var aim=a.corner+(left<1.65f && left>.42f?a.peekOffset:Vector3.Zero);
+                float gapToCorner=D(a.p,aim);
+                goal=gapToCorner<.09f?Angle(prey.p-a.p):Angle(aim-a.p);
+                speed=gapToCorner<.09f?0:Min(4.6f,gapToCorner*7);
+                return;
             }
             var trunk = a.coverTree;
             if (trunk.id == 0 || s.Gone(trunk.id)) return;
@@ -429,15 +478,15 @@ namespace Ridge
                         NewThreat(a,target,d,dt,ref goal,ref velocity,ref rage);
                         break;
                     case K.Hollow:
-                        // The decoy has no automatic stand-up timer. Hold the stare,
-                        // then turn the skull before unfolding and launching.
+                        // Wild decoys creep closer between glances, then commit to the scare.
                         if (a.reveal <= 0 && a.raise <= 0)
                         {
                             a.grazing = a.gaze < .33f;
                             goal = face + 1.28f;
                             rage = false;
                             a.gaze = Max(0, a.gaze + dt * (scoped ? 2.35f : focused ? 1.9f : -1.2f));
-                            if (focused && a.gaze >= 2.05f)
+                            if(a.territory>0 && !seen && d>6){goal=face;velocity=2.75f;}
+                            if (focused && a.gaze >= 2.05f || a.territory>0 && (a.age>17 || d<4 || a.alert>0))
                             {
                                 a.reveal = .001f;
                                 s.Sound(Sfx.fracture, a.p);
@@ -451,7 +500,7 @@ namespace Ridge
                         }
                         else
                         {
-                            if (!focused && a.raise < 1) { rage=false; break; }
+                            if (a.territory==0 && !focused && a.raise < 1) { rage=false; break; }
                             float prior = a.reveal;
                             a.reveal += dt;
                             if (prior < .4f && a.reveal >= .4f)
@@ -489,9 +538,9 @@ namespace Ridge
                         velocity = rage ? (a.age % 6 < 2.4f ? 7.74f : pace) : d > 11 ? 1.7f : 0;
                         break;
                     case K.Watcher:
-                        rage = a.alert > 0 || a.age > Max(46, 100 - s.day * 5);
-                        velocity = rage ? pace * 1.82f : seen || d < 4 ? 0 : Min(.86f, a.age * .012f);
-                        if (!rage && !a.startled && a.age > 38)
+                        rage = a.alert > 0 || a.age > Max(9, 19 - s.day);
+                        velocity = rage ? pace * 1.82f : seen || d < 4 ? 0 : Min(3.8f, .9f+a.age*.26f);
+                        if (!rage && !a.startled && a.age > 6)
                             foreach (var window in s.structures)
                             {
                                 if (window.kind != B.Window || D(window.p, target.p) > 4) continue;
@@ -521,7 +570,7 @@ namespace Ridge
                         rage |= alone;
                         break;
                     case K.Burrower:
-                        if (D(a.p, a.home) > 17 && !land.Below(a.home))
+                        if (D(a.p, a.home) > 17 && a.territory==0 && !land.Below(a.home))
                         {
                             goal = Angle(a.home - a.p);
                             velocity = 2.6f;
@@ -529,7 +578,7 @@ namespace Ridge
                         }
                         else
                         {
-                            rage = d < 14;
+                            rage = d < 14 || a.territory>0 && a.age>7;
                             velocity = rage ? 4.5f : 0;
                         }
                         break;
@@ -574,6 +623,27 @@ namespace Ridge
                     goal=face;
                     Stalk(a,target,d,seen,ref goal,ref velocity);
                 }
+                if(a.territory>0 && (a.kind==K.Mimic || a.kind==K.Wendigo || a.kind==K.Hidebehind) &&
+                   a.alert<=0 && d>3.6f && a.age>=a.urge)
+                {
+                    float phase=a.age-a.urge;
+                    int style=Hash(a.id,s.day,s.seed)%3;
+                    float pause=style==0?2.6f:style==1?1.65f:3.25f;
+                    if(phase<pause)
+                    {
+                        rage=false;goal=face;velocity=0;
+                        // A false retreat or a sideways dash ends in a dead stop.
+                        if(style==1 && phase<.8f)velocity=-3.4f;
+                        if(style==2 && phase<1.45f){goal+=((a.id&1)==0?1:-1)*1.38f;velocity=4.4f;}
+                        if(phase<dt && d<23)LocalCue(Sfx.twig,VoiceAt(a),voiceKind:a.kind);
+                    }
+                    else if(phase<pause+4.2f)
+                    {
+                        rage=true;goal=face;velocity=9.1f;
+                        if(phase-dt<pause && a.kind==K.Hidebehind)
+                            LocalCue(Sfx.scream,VoiceAt(a),voiceKind:a.kind);
+                    }
+                }
                 if (s.BloodMoon && a.kind!=K.HollowKing && velocity>0) velocity*=1.16f;
                 a.charging = a.kind == K.Hollow || a.kind == K.Mothman ? rage : rage || a.kind != K.Watcher && d < 2.3f;
                 if (a.kind != K.Silbon && a.age > 110 && s.day < 4 && a.alert <= 0 && !(a.kind == K.Hollow && a.raise == 0))
@@ -607,7 +677,7 @@ namespace Ridge
                 (a.kind == K.Hollow || a.kind == K.Wendigo || a.kind == K.Watcher ||
                  a.kind == K.Burrower || a.kind == K.Mimic || a.kind == K.Warden))
                 LocalCue(BattleCry(a.kind), VoiceAt(a),voiceKind:a.kind);
-            bool sidestep=a.kind==K.Hidebehind && !a.charging;
+            bool sidestep=(a.kind==K.Hidebehind || a.cornerUntil>a.age || a.peekUntil>a.age) && !a.charging;
             a.yaw += Delta(a.yaw, sidestep ? face : goal) * Min(1, dt * 6.8f);
             if (d < 1.72f && Abs(diff.Y-a.Lift) < 2.25f && a.charging && a.cool <= 0 && !s.structures.Any(b => b.Blocks((a.p + target.p) * .5f, d * .5f) && b.kind == B.Window) && Visible(a.p + Up * (.95f+a.Lift), target.p + Up * .97f))
             {

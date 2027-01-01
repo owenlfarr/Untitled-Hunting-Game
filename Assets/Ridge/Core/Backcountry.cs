@@ -292,9 +292,7 @@ namespace Ridge
                 Grant(h,Field.Finds[i],3);
                 if(i==2 || i==3 || i==4 || i==5 || i>=7)
                 {
-                    bool rifle=Hash(s.seed,i,93)%2==0;
-                    Grant(h,rifle?I.Round:I.Shell,rifle?16:10);
-                    if(Hash(s.seed,i,701)%100<75)Grant(h,rifle?I.Rifle:I.Shotgun,1);
+                    Grant(h,I.Scrap,3);Grant(h,i%2==0?I.Water:I.Wrap,2);
                 }
                 if(i==0){Grant(h,I.Camera,1);Grant(h,I.Film,6);}
                 if(i==6)Grant(h,I.Marshfish,2);

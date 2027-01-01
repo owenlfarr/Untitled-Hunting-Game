@@ -202,8 +202,8 @@ namespace Ridge
                     {
                         var loot=new Bag();
                         loot.Give(I.Scrap,6+floor*5);loot.Give(I.Battery,2+floor);
-                        loot.Give(I.Wrap,2);loot.Give(I.Round,6+floor*6);
-                        if(floor==2){loot.Give(I.Rifle);loot.Give(I.Film,6);loot.Give(I.Silver,3);}
+                        loot.Give(I.Wrap,2);loot.Give(I.Water,2+floor);
+                        if(floor==2){loot.Give(I.Cloth,5);loot.Give(I.Film,6);loot.Give(I.Silver,3);}
                         s.structures.Add(new Piece{kind=B.Chest,p=site.pos+V(1.35f,site.DeckHeight(floor),.85f),hp=110,box=loot,site=site.id});
                     }
                     s.spent[site.id]=0;continue;
@@ -216,14 +216,8 @@ namespace Ridge
                 bag.Give(I.Scrap, site.kind == Node.Stash ? 1 : 3);
                 bag.Give(roll % 2 == 0 ? I.Wrap : I.Cloth, 1);
                 bool rare=site.kind==Node.Ranger || site.kind==Node.Chapel || site.kind==Node.Relay || site.kind==Node.Graveyard;
-                if(rare){bag.Give(I.Round,12+roll%13);bag.Give(I.Shell,5+roll%6);}
-                if (roll < (site.kind == Node.Stash ? 4 : rare ? 80 : 17))
-                {
-                    bag.Give(roll % 2 == 0 ? I.Rifle : I.Shotgun);
-                    bag.Give(roll % 2 == 0 ? I.Round : I.Shell, rare?12:6);
-                }
-                else
-                    bag.Give(roll % 6 == 0 ? I.Glass : roll % 6 == 1 ? I.Round : roll % 6 == 2 ? I.Shell : roll % 6 == 3 ? I.Battery : roll % 6 == 4 ? I.Water : I.Arrow, roll % 6 == 0 ? 1 : 2);
+                bag.Give(roll%3==0?I.Battery:roll%3==1?I.Water:I.Fiber,2);
+                if(rare){bag.Give(I.Water,2);bag.Give(I.Wrap,2);bag.Give(I.Scrap,3);}
                 s.structures.Add(new Piece { kind = B.Chest, p = site.Chest, hp = 110, box = bag, site = site.id });
                 s.spent[site.id] = 0;
             }
@@ -934,15 +928,7 @@ namespace Ridge
                 if (!s.Gone(z.id))
                 {
                     Grant(h, I.Scrap, 1 + (int)(R() * 3));
-                    float roll = R();
-                    if (roll < .16f)
-                    {
-                        bool rifle = roll < .085f;
-                        Grant(h, rifle ? I.Rifle : I.Shotgun, 1);
-                        Grant(h, rifle ? I.Round : I.Shell, 6);
-                    }
-                    else
-                        Grant(h, roll < .3f ? I.Battery : roll < .44f ? I.Wrap : roll < .58f ? I.Water : roll < .7f ? I.Cloth : roll < .82f ? I.Round : roll < .91f ? I.Shell : I.Glass, 2);
+                    Grant(h,R()<.5f?I.Wrap:I.Water,2);
                     s.spent[z.id] = 0;
                 }
                 h.Say(z.kind == Node.Chapel ? "HYMN BOARD    /    COUNTY LINE\n\nAll the pews face the road. Nobody sits with their back\nto the tree line anymore." : z.kind == Node.Relay ? "DISPATCH    /    02.18\n\nWe took down the repeater last Monday. The calls from\nthe ridge are coming in on a dead wire." : z.kind == Node.Graveyard ? "RUBBING   /   E. ROSS\n\nI came to count the graves. There is a new one by the path.\nThe stone is warm." : Catalog.Notes[Hash(z.id, 9, s.seed) % Catalog.Notes.Length], 10);
@@ -977,9 +963,7 @@ namespace Ridge
             s.spent[z.id] = 0;
             if(z.kind==Node.Dispatch || z.kind==Node.SearchCamp || z.kind==Node.Wreck || z.kind==Node.SurveyPost)
             {
-                bool rifle=Hash(z.id,71,s.seed)%2==0;
-                Grant(h,rifle?I.Round:I.Shell,rifle?14:9);
-                if(Hash(z.id,73,s.seed)%100<65)Grant(h,rifle?I.Rifle:I.Shotgun,1);
+                Grant(h,I.Scrap,3);Grant(h,I.Wrap,1);
             }
             switch (z.kind)
             {

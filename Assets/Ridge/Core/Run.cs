@@ -74,7 +74,8 @@ namespace Ridge
         public int territory;
         public bool startled;
         internal Spot coverTree;
-        internal float seekCoverAt, peekUntil;
+        internal float seekCoverAt, peekUntil, cornerUntil;
+        internal Vector3 corner,peekOffset;
         public float leap, recovery, air, windup;
         public Vector3 aim;
         public float Lift => kind == K.Mothman || kind == K.Tempest ? air : leap > 0 ? Sin(PI * Sat(leap / .64f)) * 1.12f : 0;
