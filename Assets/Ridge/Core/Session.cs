@@ -191,6 +191,7 @@ namespace Ridge
             {
                 var h = run.players[i];
                 if (h == null || h.id != i + 1 || h.held < I.None || h.held >= I.Count ||
+                    h.discoveries==null || h.restoredSites==null || h.suppliedSites==null || h.gatheredFlowers==null ||
                     h.name == null || h.name.Length > 15 || h.message == null || h.message.Length > 512 ||
                     h.cause == null || h.cause.Length > 128 || !Inventory(h.bag) || !Position(h.p) ||
                     !Position(h.zipStart) || !(h.zipTime>=0 && h.zipTime<45) || !Position(h.hand) || !Position(h.eye) || !Position(h.off) ||

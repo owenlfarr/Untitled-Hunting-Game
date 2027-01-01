@@ -251,8 +251,8 @@ namespace Ridge
                 I.Elixir=>"Use for healing and warmth.",
                 I.Nightfish=>"Fish after dark. Eat to\nrecover stamina faster.",
                 I.StarMetal=>"Falling star / yields 6 iron.",
-                I.Marshfish=>"Sunken village / fillets.",
-                _=>"Found at the "+Field.Places[Array.IndexOf(Field.Finds,i)]+"\nM / Field log for directions."
+                I.Marshfish=>"Lowland catch / fillets.",
+                _=>"Explore the backcountry.\nCheck your field log for\nplaces you have found."
             };
             switch (i)
             {

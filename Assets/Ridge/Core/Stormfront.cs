@@ -9,7 +9,7 @@ namespace Ridge
     {
         bool Cover(Vector3 p, float clearance=1.6f)
         {
-            if (land.Below(p)) return true;
+            if (land.Below(p) || land.UnderMonument(p+Up*clearance)) return true;
             foreach (var b in s.structures)
                 if ((b.Slab || b.kind==B.Stand || b.kind==B.Ramp) && b.Top(p)>p.Y+clearance) return true;
             foreach (var spot in land.Near(p, 4))

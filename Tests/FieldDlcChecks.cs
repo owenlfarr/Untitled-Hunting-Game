@@ -25,13 +25,28 @@ namespace Ridge
             s.animals.Clear();s.spawn=s.nextEvent=8000;
             sim.Tick(.02f);
             void Use()=>sim.Do(h,new Controls{action=Act.Use});
-            Expect(w.Stops.Length==11 && Enumerable.Range(0,11).All(i=>Almanac.Region(w.Stops[i],s.seed)==System.Math.Min(i/2,4)),"field sites span all five habitats");
+            CheckMonuments(w);
+            Expect(h.discoveries.All(id=>id<0),"a fresh log does not know any monuments");
             g.page=Page.Map;
             g.Step(new Keys{click=true,mx=611,my=100},.02f);
-            g.Step(new Keys{click=true,mx=248,my=199},.02f);
-            Expect(g.page==Page.Play && g.settings.pinned[g.settings.pinIndex] && g.settings.pins[g.settings.pinIndex]==w.Stops[0],"field log pins the ranger station");
-            h.p=w.Stops[0];Use();Use();
+            g.Step(new Keys{click=true,mx=578,my=222},.02f);
+            Expect(g.page==Page.Map && !g.settings.pinned.Any(p=>p),"unvisited sites cannot be pinned from a blank journal");
+            h.p=w.Entrance(0);h.yaw=0;
+            for(int tick=0;tick<20;tick++)sim.Tick(.02f);
+            Expect(h.discoveries.Contains(0) && !h.discoveries.Contains(Field.Places.Length),"seeing one station does not reveal another");
+            g.Step(new Keys{click=true,mx=578,my=222},.02f);
+            Expect(g.page==Page.Play && g.settings.pinned[g.settings.pinIndex] && g.settings.pins[g.settings.pinIndex]==w.Entrance(0),"field log pins the discovered entrance");
+            Vector3 Access(bool clue)=>w.Ground(w.ConsolePoint(0,clue)-Vector3.UnitZ);
+            h.p=Access(false);Use();
+            Expect(h.bag[I.Camera]==0,"a locked supply station cannot be looted first");
+            h.p=Access(true);Use();
+            Expect(h.restoredSites.Contains(0) && !h.suppliedSites.Contains(0),"reading the dispatch unlocks the infirmary");
+            h.p=Access(false);Use();Use();
             Expect(h.bag[I.Camera]==1 && h.bag[I.Film]==6,"one camera supply per day");
+            var copy=s.SnapshotCopy();
+            var playerCopy=Codec.Decode<Run>(Codec.Encode(copy)).players[0];
+            Expect(playerCopy.discoveries.Contains(0) && playerCopy.restoredSites.Contains(0) && playerCopy.suppliedSites.Contains(0) &&
+                !ReferenceEquals(copy.players[0].discoveries,h.discoveries),"journal survives save and multiplayer snapshot");
             h.p=w.Moon(0);
             Expect(s.FieldPrompt(h,w,out _,out _)==null,"no daylight moonflowers");
             s.clock=361;Use();Use();
@@ -72,6 +87,8 @@ namespace Ridge
                 s.drops.Any(d=>d.item==I.WatcherTrophy),"monster injury, kill and trophy drops");
             s.animals.Clear();s.day++;s.clock=1;sim.Tick(.02f);
             Expect((h.survived&bit)!=0,"surviving until dawn records encounter");
+            Expect(h.discoveries.Contains(0) && h.restoredSites.Contains(0) && !h.suppliedSites.Contains(0) &&
+                !h.gatheredFlowers.Contains(0),"dawn restocks without erasing discoveries");
             h.bag[I.WatcherTrophy]=h.bag[I.Hardwood]=h.bag[I.Soul]=2;
             s.structures.Clear();
             bool placed=false;

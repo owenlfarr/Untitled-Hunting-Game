@@ -205,7 +205,7 @@ namespace Ridge
                         g.Tri(p, t, e, color);
                         g.Tri(e, q, p, Tint(c, .95f + .1f * Rand(x, z, 13)));
                     }
-                    if (!far && !cliff && p.Y > .45f && road > 1.8f && Rand(x, z, 164) > .29f &&
+                    if (!far && !cliff && p.Y > .45f && road > 1.8f && Rand(x, z, 164) > .29f && !land.Yard(x+.5f,z+.5f) &&
                         !(land.HutPad(x+.5f,z+.5f,out _,out float edge) && edge < .65f))
                     {
                         for (int k = 0; k < 5; k++)

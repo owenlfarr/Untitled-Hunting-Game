@@ -60,7 +60,7 @@ namespace Ridge
                 if (roof.Top(point) >= point.Y-.05f) return true;
             foreach (var site in sites)
                 if (site.RoofOver(point)) return true;
-            return caveVolume.W>0 && land.Below(point);
+            return land.UnderMonument(point) || caveVolume.W>0 && land.Below(point);
         }
         public readonly Vector3[] joints = new Vector3[12];
         readonly Vector3[] anchors = new Vector3[12], footGoals = new Vector3[12];
@@ -165,6 +165,7 @@ namespace Ridge
             }
             frameDt = Clip(now - time, 0, .08f);
             state = run;
+            surveyor = h;
             animationTime = run.elapsed;
             impact = Sat(h.hit * 2);
             land = map;

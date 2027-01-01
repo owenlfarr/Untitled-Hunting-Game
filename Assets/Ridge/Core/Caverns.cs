@@ -195,6 +195,7 @@ namespace Ridge
         }
         public bool RockAt(Vector3 p)
         {
+            if(MonumentSolid(p,.19f))return true;
             float y = Y(p.X, p.Z);
             var cave = CaveAt(p);
             if (cave.id == 0) return p.Y < y;

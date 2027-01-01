@@ -236,7 +236,7 @@ namespace Ridge
         }
         public float Ground(Vector3 v)
         {
-            float y = s.Support(v, land.Surface(v));
+            float y = s.Support(v, land.MonumentFloor(v,land.Surface(v)));
             if (land.Below(v)) return y;
             foreach (var a in land.Near(v, 3.3f))
                 if(a.HighTower)
@@ -313,6 +313,7 @@ namespace Ridge
             if (!flight && !h.climbing && h.fall == 0 && y < h.p.Y && h.p.Y-y <= .18f)
                 h.p.Y = y;
             if (!flight) h.fall -= dt * 18;
+            if(h.fall>0 && land.MonumentSolid(h.p+Up*(1.72f+h.fall*dt),.08f))h.fall=0;
             if (h.fall > 0)
                 foreach (var b in s.structures)
                 {
@@ -980,7 +981,7 @@ namespace Ridge
                     break;
                 case Node.Dispatch:
                     Grant(h,I.Lamp,1); Grant(h,I.Battery,3); s.Sound(Sfx.pick,z.pos);
-                    h.Say("DISPATCH   /   Two gliders at the top of the cell tower. Pin it in the field log.",7);
+                    h.Say("DISPATCH   /   Look for the tallest aerial. Two gliders on the upper deck.",7);
                     break;
                 case Node.SearchCamp:
                     Grant(h,I.Splint,1); Grant(h,I.Cloth,4);

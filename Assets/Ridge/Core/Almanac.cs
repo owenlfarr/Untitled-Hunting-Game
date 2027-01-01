@@ -14,12 +14,12 @@ namespace Ridge
         // Seeded patches repeat across the backcountry. Keep one accessible
         // example of each habitat on the map, without fixed compass sectors.
         const float Spacing = 402;
-        static Vector3 Center(int x,int z,int seed)
+        internal static Vector3 Center(int x,int z,int seed)
         {
             if (x==0 && z==0) return Vector3.Zero;
             return V(x+(Rand(x,z,seed+841)-.5f)*.45f,0,z+(Rand(x,z,seed+842)-.5f)*.45f)*Spacing;
         }
-        static int Habitat(int x,int z,int seed)
+        internal static int Habitat(int x,int z,int seed)
         {
             if (x==0 && z==0) return 0;
             if (Abs(x)+Abs(z)==1)

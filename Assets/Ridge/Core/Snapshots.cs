@@ -15,6 +15,7 @@ namespace Ridge
             copy.players = players.ConvertAll(h => {
                 var p = h.PresentationCopy();
                 p.bag = CopyBag(h.bag);
+                p.CopyJournal(h);
                 return p;
             });
             copy.structures = structures.ConvertAll(b => {

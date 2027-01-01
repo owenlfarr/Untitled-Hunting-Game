@@ -7,7 +7,15 @@ namespace Ridge
 {
     public partial class Game
     {
-        bool regionalMap,fieldLog;
+        bool regionalMap,fieldLog,smallSites;
+        int logPage,selectedPlace;
+        static string PlaceName(Node kind)=>kind switch {
+            Node.Firewatch=>"Fire lookout", Node.CellTower=>"Cell tower",
+            Node.SearchCamp=>"Search camp", Node.SurveyPost=>"Survey post",
+            Node.Ranger=>"Ranger cabin", Node.Cabin=>"Cabin", Node.Spring=>"Freshwater spring",
+            Node.Dispatch=>"Dispatch office", Node.Logging=>"Logging camp",
+            Node.Circle=>"Stone circle", _=>kind.ToString()
+        };
         void FieldLog()
         {
             var w=session.Land;
@@ -20,35 +28,92 @@ namespace Ridge
                 fieldLog=false;
                 page=Page.Play;
             }
-            Text("LOCATION",212,158,17,Amber);Text("REGION",456,158,17,Amber);Text("SUPPLIES",614,158,17,Amber);
-            for(int i=0;i<w.Stops.Length;i++)
+            if(Button("MONUMENTS",212,155,168,36,!smallSites,18)){smallSites=false;logPage=0;}
+            if(Button("TRAIL SITES",388,155,168,36,smallSites,18)){smallSites=true;logPage=0;}
+            // Stable ordering while the journal is open. Key by physical stop,
+            // not by type, so two observatories can both be visited again.
+            var known=Self.discoveries.Where(i=>smallSites
+                ? i<=-1000 && i> -1000-w.Sites.Count
+                : i>=0 && i<w.Stops.Length).ToArray();
+            Vector3 At(int id)=>id<0?w.Sites[-1000-id].pos:w.Entrance(id);
+            Array.Sort(known,(a,b)=>{
+                int order=D(At(a),Self.p).CompareTo(D(At(b),Self.p));
+                return order==0?a.CompareTo(b):order;
+            });
+            const int perPage=7;
+            int last=Math.Max(0,(known.Length-1)/perPage);
+            logPage=Math.Min(logPage,last);
+            int start=logPage*perPage, end=Math.Min(known.Length,start+perPage);
+            if(start<end && Array.IndexOf(known,selectedPlace,start,end-start)<0)selectedPlace=known[start];
+            Text(known.Length+" FOUND",573,164,16,Sea);
+            Rect(679,154,1,468,0x48544c);
+            if(known.Length==0)
             {
-                int y=186+37*i,r=Math.Min(i/2,4);
-                var p=w.Stops[i];
-                if(Button(Field.Places[i]+"  "+(int)D(Self.p,p)+"m",212,y,231,34,false,17))Pin(p);
-                Text(Almanac.Names[r],456,y+7,17,Almanac.Ink[r]);
-                bool found=(Self.searched&(1<<i))!=0;
-                Text(found?"Searched":i==0?"Herb + camera":i==2?"Obsidian + frost":i==6?"Reed + bass":Catalog.Name(Field.Finds[i]),614,y+7,17,found?Ghost:Paper);
+                Text("No entries yet",222,255,27,Paper);
+                Text("Follow the trails and watch the skyline.\nPlaces you see are recorded here.",222,300,20,Ghost);
             }
-            Rect(755,154,1,444,0x48544c);
-            Text("AFTER DARK",778,158,17,Amber);
-            int row=0;
+            for(int row=start;row<end;row++)
+            {
+                int id=known[row],y=204+(row-start)*49;
+                var p=At(id);
+                string name=id<0?PlaceName(w.Sites[-1000-id].kind):Field.Places[Wilderness.KindAt(id)];
+                float distance=D(Self.p,p);
+                string range=distance<1000?(int)distance+" m":(distance/1000).ToString("0.0")+" km";
+                if(Button(name,212,y,254,43,id==selectedPlace,19))selectedPlace=id;
+                Text(range,475,y+11,17,Paper);
+                if(Button("PIN "+(settings.pinIndex+1),563,y,95,43,false,18))Pin(p);
+            }
+            if(last>0)
+            {
+                if(logPage>0 && Button("< PREV",212,554,110,35,false,17))logPage--;
+                Text((logPage+1)+" / "+(last+1),405,561,18);
+                if(logPage<last && Button("NEXT >",548,554,110,35,false,17))logPage++;
+            }
+            Text("Select an entry for notes or PIN to navigate.",212,610,18,Sea);
+            if(known.Length>0)
+            {
+                int id=selectedPlace;
+                var p=At(id);
+                int region=Almanac.Region(p,S.seed);
+                Text(Almanac.Names[region].ToUpperInvariant(),700,157,18,Almanac.Ink[region]);
+                Text("E "+(int)p.X+"    N "+(int)p.Z,700,183,17,Ghost);
+                if(id>=0)
+                {
+                    int type=Wilderness.KindAt(id);
+                    var note=Expedition.All[type];
+                    bool read=Self.restoredSites.Contains(id),done=Self.suppliedSites.Contains(id);
+                    Text(done?"Supplies return at dawn":read?note.action:"Search the "+note.first,700,220,20,Amber);
+                    Text(done?Catalog.Name(Field.Finds[type])+" collected":read?note.second:"Look for the amber light.",700,247,18,Paper);
+                    if(read)
+                    {
+                        Text(note.document,700,286,18,Sea);
+                        Text(note.account,700,312,16,Paper);
+                    }
+                }
+                else
+                {
+                    var site=w.Sites[-1000-id];
+                    Text(PlaceName(site.kind),700,224,22,Paper);
+                    Text(site.HighTower?"Climb the ladder to the deck.":site.kind==Node.Cave?"Bring a light for the descent.":"Recorded on your travels.",700,260,18,Ghost);
+                }
+            }
+            else
+            {
+                Text("FIELD NOTES",700,164,17,Amber);
+                Text("Discoveries stay with this hunter\nacross saves. Follow the amber\nlight to a record, then find the\ngreen light for supplies.",700,202,19,Paper);
+            }
+            Rect(700,368,365,1,0x48544c);
+            Text("AFTER DARK",700,383,17,Amber);
+            int n=0;
             for(int i=0;i<Field.Events.Length;i++)
             {
-                if(!S.Happening(i))continue;
-                int y=187+row++*58;
-                if(Button(Field.Events[i],778,y,287,33,true,18))Pin(i==2?w.Train(S.clock):w.EventPoint(i));
-                Text(Field.Places[Field.Host[i]],792,y+34,16,Ghost);
+                if(!S.Happening(i) || !Self.discoveries.Contains(Field.Host[i]) || i==5 && S.clock<366)continue;
+                if(Button(Field.Events[i]+"  /  PIN",700,407+n++*35,365,32,true,17))
+                    Pin(i==2?w.Train(S.clock):w.EventPoint(i));
             }
-            if(row==0)Text(S.Night?"Quiet for now":"Return after dusk",778,199,19,Ghost);
-            var cellTower=w.Sites.FirstOrDefault(t=>t.kind==Node.CellTower);
-            var firewatch=w.Sites.Where(t=>t.kind==Node.Firewatch).OrderBy(t=>D(t.pos,Self.p)).FirstOrDefault();
-            if(cellTower.id!=0 && Button("CELL TOWER  "+(int)D(cellTower.pos,Self.p)+"m",778,374,287,27,false,16))Pin(cellTower.pos);
-            if(firewatch.id!=0 && Button("FIREWATCH  "+(int)D(firewatch.pos,Self.p)+"m",778,404,287,27,false,16))Pin(firewatch.pos);
-            Text("TROPHIES   /   "+Field.Count(S.mounted)+" OF 16",778,435,20,Amber);
-            Text("Hunt each species. Select its\ntrophy in your pack and build\nit with one hardwood and\none soul fragment.",778,465,18);
-            if(Button("RESEARCH JOURNAL",778,555,287,36,false,18)){leaf=0;Open(Page.Guide);}
-            Text("Select a location or night event to set pin "+(settings.pinIndex+1)+" and return to play.",212,613,18,Sea);
+            if(n==0)Text(S.Night?"No reports from known sites":"Return after dusk",700,423,18,Ghost);
+            Text("TROPHIES   /   "+Field.Count(S.mounted)+" OF 16",700,550,17,Amber);
+            if(Button("RESEARCH JOURNAL",700,583,365,39,false,18)){leaf=0;Open(Page.Guide);}
         }
         void MapScreen()
         {
@@ -58,7 +123,8 @@ namespace Ridge
                 return;
             }
             Panel(fieldLog?"Field log":Almanac.Names[Almanac.Region(Self.p,S.seed)]);
-            if(Button(fieldLog?"MAP":"FIELD LOG",574,80,173,42,fieldLog,20)) fieldLog=!fieldLog;
+            if(Button(fieldLog?"MAP":"FIELD LOG",574,80,173,42,fieldLog,20))
+            {fieldLog=!fieldLog; logPage=0; smallSites=false;}
             if (Button(regionalMap ? "LOCAL MAP" : "REGIONS",761,80,166,42,regionalMap,20))
                 {regionalMap = !regionalMap;fieldLog=false;}
             if(fieldLog){FieldLog();return;}
@@ -91,8 +157,10 @@ namespace Ridge
                 Rect(u - 308, v + j * 72, 616, 1, Paper, 43);
             for (int j = -4; j <= 4; j++)
                 Rect(u + j * 72, v - 228, 1, 456, Paper, 43);
-            foreach(var site in w.Stops)
+            foreach(int id in Self.discoveries)
             {
+                if(id<0 || id>=w.Stops.Length)continue;
+                var site=w.Entrance(id);
                 int x=X(site),y=Y(site);
                 if(x<224 || x>815 || y<181 || y>610)continue;
                 Rect(x-5,y-5,10,10,Dark);Rect(x-3,y-3,6,6,Sea);
@@ -136,7 +204,7 @@ namespace Ridge
                 Text(ch, x, y - 10, 19, c, 255, true);
             }
             foreach (var p in w.Near(origin, 210))
-                if (p.Site && p.kind != Node.Stash)
+                if (p.Site && p.kind != Node.Stash && Self.discoveries.Contains(p.id))
                     Marker(p.pos, p.kind==Node.CellTower ? "G" : p.kind == Node.Cave ? "?" : (p.kind == Node.Tower || p.HighTower) ? "T" : p.kind == Node.Camp ? "C" : "+", S.Gone(p.id) ? Ghost : Paper);
             foreach (var b in S.structures)
                 if (b.kind == B.Fire)
@@ -175,7 +243,8 @@ namespace Ridge
             }
             Text("Select a slot and tap the map", 210, 635, 17, Sea);
             Text("FIELD KEY", 859, 181, 21, Amber);
-            Text("+  Landmark\n\nC  Campsite\n\nT  Lookout\n\n?  Cave\n\nF  Your fire\n\no  Teammate\n\n!  Downed", 859, 207, 16);
+            Text("+  Trail site\n\nC  Campsite\n\nT  Lookout\n\n?  Cave\n\nF  Your fire\n\no  Teammate\n\n!  Downed", 859, 207, 16);
+            Rect(859,430,8,8,Sea);Text("Monument",882,424,16,Sea);
             Text("E " + (int)origin.X + " / N " + (int)origin.Z, 859, 538, 18, Sea);
             int area = Almanac.Region(origin,S.seed);
             for(int n=0;n<Almanac.Count(area);n++) Text(Known(Almanac.Book[Almanac.First(area)+n].kind) ? Almanac.Book[Almanac.First(area)+n].Name : "Unidentified",859,562+21*n,16,Almanac.Ink[area]);

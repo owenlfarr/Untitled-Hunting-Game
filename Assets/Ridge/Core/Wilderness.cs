@@ -356,7 +356,7 @@ namespace Ridge
         }
         public float Y(float x, float z)
         {
-            if (!HutPad(x,z,out var hut,out float edge)) return NaturalHeight(x,z);
+            if (!HutPad(x,z,out var hut,out float edge)) return Grade(x,z);
             // One extra grid cell keeps the fine terrain triangles below the boards.
             if (edge <= 1) return hut.pos.Y;
             return Mix(hut.pos.Y, NaturalHeight(x,z), Ease((edge-1)*.5f));
@@ -463,6 +463,7 @@ namespace Ridge
                 }
             }
             Waterways(camps);
+            SurveyLand(camps);
         }
         public float Slope(float x, float z) => Max(Abs(Y(x + 2, z) - Y(x - 2, z)), Abs(Y(x, z + 2) - Y(x, z - 2))) * .25f;
         void Site(Node k, float x, float z,bool alpine=false)
@@ -510,10 +511,7 @@ namespace Ridge
                     continue;
                 if (Abs(x) < 4.5f && z > 0 && z < 18)
                     continue;
-                bool blocked = false;
-                foreach(var point in Stops)
-                    if(Abs(point.X-x)<5 && Abs(point.Z-z-3)<8){blocked=true;break;}
-                if(Abs(Stops[5].Z-7-z)<2.4f && x>Stops[5].X-4 && x<Stops[5].X+59)blocked=true;
+                bool blocked = Yard(x,z);
                 if (nearby != null)
                     foreach (var s in nearby)
                         if (Abs(s.pos.X - x) < 4 && Abs(s.pos.Z - z) < 4)

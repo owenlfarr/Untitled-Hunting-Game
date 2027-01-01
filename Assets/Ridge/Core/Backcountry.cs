@@ -6,8 +6,8 @@ namespace Ridge
 {
     public static class Field
     {
-        public static readonly string[] Places={"Ranger station","Hunting lodge","Frozen expedition","Observatory","Old mine","Railway","Sunken village","Flooded church","Cathedral","Old cemetery","Ruined settlement"};
-        public static readonly I[] Finds={I.Herb,I.Hardwood,I.Obsidian,I.Crystal,I.Coal,I.Silver,I.Reed,I.Venom,I.Relic,I.Artifact,I.Relic};
+        public static readonly string[] Places={"Ranger station","Hunting lodge","Frozen expedition","Observatory","Old mine","Railway","Sunken village","Flooded church","Cathedral","Old cemetery","Ruined settlement","Meridian launch site","Redbank freight yard","Echo missile silo"};
+        public static readonly I[] Finds={I.Herb,I.Hardwood,I.Obsidian,I.Crystal,I.Coal,I.Silver,I.Reed,I.Venom,I.Relic,I.Artifact,I.Relic,I.StarMetal,I.Iron,I.Sulfur};
         public static readonly string[] Events={"Lost caravan","Distant gunshot","Midnight train","Missing camper","The bell","Falling star","Black market"};
         public static readonly int[] Host={1,2,5,6,7,3,10};
         public static I Trophy(K k)=>I.HollowTrophy+((int)k-(int)K.Hollow);
@@ -41,81 +41,11 @@ namespace Ridge
     }
     public sealed partial class Wilderness
     {
-        Vector3[] stops;
-        public Vector3[] Stops
-        {
-            get
-            {
-                if(stops!=null)return stops;
-                stops=new Vector3[Field.Places.Length];
-                for(int i=0;i<stops.Length;i++)
-                {
-                    int region=Math.Min(4,i/2);
-                    var center=Almanac.Anchor(region,seed);
-                    float best=float.MaxValue;
-                    for(int j=0;j<140;j++)
-                    {
-                        var q=center+Dir(i*2.6f+j*2.4f)*(44+j*.72f);
-                        if(Almanac.Region(q,seed)!=region)continue;
-                        float bank=Shore(q.X,q.Z);
-                        if(bank<4 || Shore(q.X,q.Z-7)<2 || Shore(q.X+5,q.Z)<1)continue;
-                        bool clear=true;
-                        for(int k=0;k<i;k++) if(D(stops[k],q)<48) clear=false;
-                        if(!clear || Sites.Exists(t=>D(t.pos,q)<14))continue;
-                        float score=Slope(q.X,q.Z)*60+(region==3 ? bank*.28f : j*.02f);
-                        if(i==5 && score<best)
-                            for(int dx=0;dx<=56;dx+=7)
-                                score+=Slope(q.X+dx,q.Z-7)*8+(Shore(q.X+dx,q.Z-7)<3?40:0);
-                        if(score>=best)continue;
-                        best=score;
-                        stops[i]=Point(q.X,q.Z);
-                        if(score<2)break;
-                    }
-                    if(best==float.MaxValue) stops[i]=Ground(center+Dir(i*2.6f)*52);
-                }
-                return stops;
-            }
-        }
-        Vector3[] events,flowers;
-        public Vector3 EventPoint(int i)
-        {
-            if(events==null)events=Array.ConvertAll(Field.Host,j=>Ground(Stops[j]-Vector3.UnitZ*7));
-            return events[i];
-        }
-        public Vector3 Train(float clock)
-        {
-            var p=EventPoint(2);
-            float u=Sat((clock-490)/32);
-            return Ground(p+Vector3.UnitX*(Ease(u)*52));
-        }
-        public Vector3 Moon(int i)
-        {
-            if(flowers==null)flowers=Array.ConvertAll(Stops,p=>Ground(p+Vector3.UnitX*5));
-            return flowers[i];
-        }
-        public bool FieldWall(Vector3 p)
-        {
-            for(int i=0;i<Stops.Length;i++)
-            {
-                var d=p-Stops[i];
-                float x=Abs(d.X),z=d.Z;
-                if(x>4 || z>5 || z< -3 || d.Y< -2 || d.Y>3.4f)continue;
-                bool House(float side,float depth,float width)=>
-                    Abs(side)<width+.32f && depth>=-2.28f && depth<2.34f &&
-                    (depth>1.64f || Abs(side)>width-.38f);
-                if(i==0 || i==1 || i==7 || i==8) return House(x,z,3);
-                if(i==6) return House(d.X+2,z-2,1.5f) || House(d.X-2,z-1,1.5f);
-                if(i==3) return x*x+(z-2)*(z-2)<6.25f;
-                if(i==4 || i==5) return x<2.26f && z>-.32f && (z>3.6f || x>1.4f);
-                if(i==2) return x<2.4f && z> -2.2f && z<2.28f && (x>1.92f || z>1.64f);
-            }
-            return false;
-        }
         public Vector3 Cap(Spot cave)=>Chamber(cave,0,10);
     }
     public partial class Hunter
     {
-        public int woundedSpecies, photographed, tracked, survived, confronted, fieldDay, searched, picked;
+        public int woundedSpecies, photographed, tracked, survived, confronted, fieldDay;
         public float staminaUntil;
         public bool onTrain,inCrypt;
         public Vector3 trainExit;
@@ -152,7 +82,7 @@ namespace Ridge
             if(FieldPrompt(h,w,out int code,out int i)==null)return false;
             switch(code)
             {
-                case 1: point=w.Stops[i]+V(0,.56f,.57f);break;
+                case 1: case 8: point=w.ConsolePoint(i,code==8);break;
                 case 2:
                     point=(i==2?w.Train(clock):w.EventPoint(i))+
                         (i==0 || i==2?V(0,1.3f,-.85f):Up*(i==4?1.27f:i==6?1.2f:.65f));break;
@@ -199,13 +129,21 @@ namespace Ridge
                     {code=5;index=cave.id-5000000;return "Gather ghost mushrooms";}
                 }
             }
-            for(int i=0;i<w.Stops.Length;i++)
+            int site=w.CompoundAt(h.p.X,h.p.Z,6);
+            if(site<0)return null;
+            index=site;
+            if(Night && !h.gatheredFlowers.Contains(site) && close(w.Moon(site),2.4f))
+            {code=3;return "Pick moonflowers";}
+            if(h.suppliedSites.Contains(site))return null;
+            bool reach(bool clue)
             {
-                index=i;
-                if(Night && (h.picked&(1<<i))==0 && close(w.Moon(i),2.4f)){code=3;return "Pick moonflowers";}
-                if((h.searched&(1<<i))==0 && close(w.Stops[i],3.3f))
-                {code=1;return Field.Places[i]+" / "+Catalog.Name(Field.Finds[i]);}
+                var p=w.ConsolePoint(site,clue);
+                return close(p,2.15f) && Wilderness.Plan(site).OpenLine(h.Eye-w.Stops[site],p-w.Stops[site]);
             }
+            bool unlocked=h.restoredSites.Contains(site);
+            var entry=Expedition.All[Wilderness.KindAt(site)];
+            if(!unlocked && reach(true)){code=8;return "Read   /   "+entry.document;}
+            if(reach(false)){code=1;return unlocked?entry.action:"Locked   /   Check "+entry.first;}
             return null;
         }
     }
@@ -214,6 +152,7 @@ namespace Ridge
         float fieldCheck;
         void FieldTick(float dt)
         {
+            SurveyTick(dt);
             if(s.nightDay!=s.day)
             {
                 s.nightDay=s.day; s.claimed=s.announced=s.resinTree=0;
@@ -225,7 +164,8 @@ namespace Ridge
                 if(h.fieldDay!=s.day)
                 {
                     if(h.Alive && h.online)h.survived|=h.confronted;
-                    h.confronted=h.searched=h.picked=0; h.fieldDay=s.day;
+                    h.confronted=0; h.fieldDay=s.day;
+                    h.suppliedSites.Clear();h.gatheredFlowers.Clear();
                 }
                 if(!h.Alive)h.confronted=0;
                 if((h.onTrain && !s.Happening(2)) || (h.inCrypt && !s.Night)) ReturnFromTrip(h);
@@ -243,7 +183,8 @@ namespace Ridge
                     if(h.online && h.Alive && (i==1 || i==3 || i==4 || i==2))
                     {
                         if(D(h.p,p)>90) s.Sound(cue,h.Eye+Safe(p-h.p)*39,h.id);
-                        h.Say((i==3?"Help! Over here!":Field.Events[i])+" / "+Field.Places[Field.Host[i]]+" / M - Field log",5);
+                        if(h.discoveries.Contains(Field.Host[i]))
+                            h.Say((i==3?"Help! Over here!":Field.Events[i])+" / "+Field.Places[Field.Host[i]]+" / M - Field log",5);
                     }
             }
             foreach(var h in s.players)
@@ -286,20 +227,8 @@ namespace Ridge
         bool FieldUse(Hunter h)
         {
             if(s.FieldPrompt(h,land,out int code,out int i)==null)return false;
-            if(code==1)
-            {
-                h.searched|=1<<i;
-                Grant(h,Field.Finds[i],3);
-                if(i==2 || i==3 || i==4 || i==5 || i>=7)
-                {
-                    Grant(h,I.Scrap,3);Grant(h,i%2==0?I.Water:I.Wrap,2);
-                }
-                if(i==0){Grant(h,I.Camera,1);Grant(h,I.Film,6);}
-                if(i==6)Grant(h,I.Marshfish,2);
-                if(i==2)Grant(h,I.Froststone,1);
-                return true;
-            }
-            if(code==3){ h.picked|=1<<i; Grant(h,I.Moonflower,2);return true; }
+            if(code==1 || code==8){WorkSite(h,i,code==8);return true;}
+            if(code==3){ h.gatheredFlowers.Add(i); Grant(h,I.Moonflower,2);return true; }
             if(code==4){s.spent[s.resinTree^0x40000000]=0;s.resinTree=0;Grant(h,I.Resin,2);return true;}
             if(code==5){s.spent[i]=0;Grant(h,I.Ghostcap,2);return true;}
             if(code==6)

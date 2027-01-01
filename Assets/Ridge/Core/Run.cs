@@ -512,6 +512,7 @@ namespace Ridge
             if (v.Y < .15f || D(v, h.p) > 5 || Abs(v.Y - h.p.Y) > 3.2f || !anchored && height - ground > 6 || !(anchored && (deck || edge)) && ground > height + .28f)
                 error = "Uneven ground";
             if (w.Below(h.p) || w.Portal(v)) error = "Keep the cave entrance clear";
+            if (w.Yard(v.X,v.Z)) error = "Keep the landmark clear";
             if (mismatch)
                 error = "Cannot bridge two base heights";
             if (upper && !anchored)
