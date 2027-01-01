@@ -56,6 +56,7 @@ namespace Ridge.UnityClient
             k.craft = Tap(KeyCode.C);
             k.build = Tap(KeyCode.B);
             k.interact = Tap(KeyCode.E);
+            k.devNight = Tap(KeyCode.L);
             k.light = Tap(KeyCode.F);
             k.reload = Tap(KeyCode.R);
             k.ptt = Hold(KeyCode.V);

@@ -38,6 +38,7 @@ namespace Ridge
             k.tab = Tap(Key.Tab);
             k.build = Tap(Key.B);
             k.interact = Tap(Key.E);
+            k.devNight = Tap(Key.L);
             k.spawn = Tap(Key.P);
             k.light = Tap(Key.F);
             k.heal = Tap(Key.H);

@@ -27,7 +27,7 @@ namespace Ridge
     {
         public float x, y, mx, my, dx, dy, wheel;
         public bool click, right, held, shift, duck, tab, craft, build, interact, light, reload, back, accept, cancel, attackUp,
-            repair, upgrade, salvage, jump, prev, next, ptt, del, useWater, useFood, heal, vr, drop, menu, grip, openPack, map, watch, spawn;
+            repair, upgrade, salvage, jump, prev, next, ptt, del, useWater, useFood, heal, vr, drop, menu, grip, openPack, map, watch, spawn, devNight;
         public int number, fingers, supportCurl; public float climb;
         public string typed = "";
         public float yaw, tilt, aimYaw, aimTilt, draw, squeeze, auxSqueeze;
@@ -293,6 +293,14 @@ namespace Ridge
             titleAge=TitleScore?titleAge+dt:0;
             if(!TitleScore)NightReveal=0;
             UpdateLobby();
+            // Temporary DLC playtest shortcuts. Keep timber in one stack.
+            if (Live && !session.Remote && !session.ranked)
+            {
+                if (Captured && k.devNight && !S.Night) S.clock = 360;
+                foreach (var hunter in S.players)
+                    if (hunter.online && hunter.Alive && hunter.bag[I.Wood] < 99)
+                        hunter.bag.Give(I.Wood, 99 - hunter.bag[I.Wood]);
+            }
             toastTime -= dt;
             ui.Clear();
             cmd = new Controls();
