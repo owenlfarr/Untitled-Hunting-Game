@@ -10,7 +10,8 @@ namespace Ridge.UnityClient
         readonly GameObject root = new GameObject("Forest audio");
         readonly Dictionary<Sfx, AudioClip> sounds = new Dictionary<Sfx, AudioClip>();
         readonly AudioSource[] emitters = new AudioSource[30];
-        readonly AudioSource grove, hollow, rain, fire, water;
+        readonly AudioSource grove, hollow, rain, fire, water,dayScore,nightSting;
+        bool nightPlaying;
         int next;
         AudioClip mic;
         int offset;
@@ -28,6 +29,11 @@ namespace Ridge.UnityClient
             rain = Loop("rain");
             fire = Loop("fire");
             water = Loop("water");
+            dayScore=Loop("ridgeDay");
+            nightSting=New("Title sting");
+            nightSting.spatialBlend=0;
+            nightSting.clip=Resources.Load<AudioClip>("Sounds/ridgeNight");
+            nightSting.volume=.39f;
         }
         AudioSource New(string title)
         {
@@ -139,6 +145,20 @@ namespace Ridge.UnityClient
         {
             float light = g.view.light;
             AudioListener.volume = g.settings.sound;
+            if(g.TitleScore)
+            {
+                dayScore.volume=.32f*(1-.97f*g.NightReveal);
+                if(!dayScore.isPlaying)dayScore.Play();
+                bool night=g.NightReveal>.05f;
+                if(night && !nightPlaying)nightSting.Play();
+                nightPlaying=night;
+            }
+            else
+            {
+                if(dayScore.isPlaying)dayScore.Stop();
+                if(nightSting.isPlaying)nightSting.Stop();
+                nightPlaying=false;
+            }
             float env = g.Live && g.S.silence > 0 ? .055f : .74f;
             grove.volume = env * light;
             hollow.volume = env * (1 - light);

@@ -96,7 +96,14 @@ namespace Ridge
             a.p = backdrop.land.Point(.64f, 4.73f);
             a.yaw = -1.78f;
             a.kind = K.Hollow;
-            backdrop.s.clock = 329;
+            backdrop.s.clock = 166;
+            backdrop.s.animals[1].p=backdrop.land.Point(-9,11);
+            for(int j=0;j<2;j++)
+            {
+                var p=backdrop.land.Point(j==0?1.05f:6.7f,j==0?9.2f:10.7f);
+                titleTrees[j]=new Spot(51+j,j==0?Node.Oak:Node.Pine,p,1.28f);
+                backdrop.AddAnimal(j==0?K.Hidebehind:K.Watcher,p);
+            }
         }
         void Fresh()
         {
@@ -167,6 +174,40 @@ namespace Ridge
             page = Page.Title;
             status = "";
         }
+        readonly Spot[] titleTrees=new Spot[2];
+        float titleAge;
+        public float NightReveal {get; private set;}
+        public bool TitleScore => !Live && page==Page.Title;
+        void TitleScene()
+        {
+            // A single brief cut, with softened edges and long uneven pauses.
+            float phase=titleAge%61;
+            float since=phase>=46.4f?phase-46.4f:phase>=22.7f?phase-22.7f:phase-5.6f;
+            NightReveal=TitleScore?Ease(Sat(Min(since/.075f,(.57f-since)/.13f))):0;
+            backdrop.s.clock=Mix(166,484,NightReveal);
+            var deer=backdrop.s.animals[0];
+            deer.raise=NightReveal;
+            deer.grazing=false;
+            if(!vr)
+            {
+                deer.p=backdrop.land.Point(.64f,4.73f);
+                deer.yaw=-1.78f;
+            }
+            for(int j=0;j<2;j++)
+            {
+                var creature=backdrop.s.animals[j+2];
+                var tree=titleTrees[j];
+                var away=Safe(tree.pos-V(-1.44f,tree.pos.Y,.41f));
+                var side=Vector3.Cross(Up,away)*(j==0?1:-1);
+                float t=since-(j==0?1.25f:5.3f);
+                float peek=TitleScore?Ease(Sat(Min(t/.95f,(3.25f-t)/.42f))):0;
+                float visible=Max(peek,NightReveal);
+                creature.p=tree.pos+away*.79f+side*(visible*.59f);
+                creature.p.Y=tree.pos.Y;
+                creature.yaw=Angle(-away);
+                creature.reveal=visible;
+            }
+        }
         public void Prepare()
         {
             bool menu = !Live;
@@ -182,7 +223,9 @@ namespace Ridge
                 deer.p = backdrop.land.Point(-10 + phase*.73f, 10.5f);
                 deer.yaw = PI/2; deer.gait = now*4;
             }
-            a.raise = Ease(Sat((Sin(now * .203f) - .74f) * 4.3f));
+            if(menu)TitleScene();
+            view.titleTrees=menu?titleTrees:null;
+            view.titleNight=menu?NightReveal:0;
             view.party = menu ? null : session;
             view.xr = vr;
             renderBase = null;
@@ -247,6 +290,8 @@ namespace Ridge
             k = input;
             vr = k.vr;
             now += dt;
+            titleAge=TitleScore?titleAge+dt:0;
+            if(!TitleScore)NightReveal=0;
             UpdateLobby();
             toastTime -= dt;
             ui.Clear();

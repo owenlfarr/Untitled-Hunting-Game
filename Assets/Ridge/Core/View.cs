@@ -11,6 +11,8 @@ namespace Ridge
         // Foot targets follow a critically damped spring. Ground contact uses the
         // same terrain sampler as the simulation. Poses never move the camera.
         readonly Vector3[] soles = new Vector3[12], velocities = new Vector3[12];
+        internal Spot[] titleTrees;
+        internal float titleNight;
         float frameDt, focus, sight=18, precipitation, cloud, mist, muffling;
         bool snowing;
         public float HearthVolume { get; private set; }
@@ -171,7 +173,7 @@ namespace Ridge
             mobile = quest;
             eye = menu ? V(-1.44f, 2.94f, .41f) : h.Eye + Up * (h.Alive ? 0 : -.99f);
             dir = menu ? Dir(.035f * Sin(time * .063f), .034f) : Dir(h.yaw, h.pitch);
-            light = menu ? .51f : Sat(run.Light + Max(0, run.lightning) * 2.8f);
+            light = menu ? Mix(.91f,.075f,titleNight) : Sat(run.Light + Max(0, run.lightning) * 2.8f);
             WeatherFrame(run,map,menu);
             if (xr) ReflectionPeaks();
             clock = run.clock;
@@ -240,6 +242,8 @@ namespace Ridge
             {
                 Blob(fieldHandle,0xe4ba67,.085f,.085f,.085f,6);
             }
+            if(title && titleTrees!=null)
+                foreach(var tree in titleTrees)Put(plant(tree,false),tree.pos,tree.yaw,tree.scale);
             if (title && xr) Campsite();
             foreach(var rider in state.players)
                 if(rider.online && rider.Riding && rider.Alive && D(eye,rider.p)<85) Trolley(rider,rider.id==h.id);

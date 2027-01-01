@@ -25,6 +25,13 @@ namespace Ridge
             game.view.Furniture(Matrix4x4.Identity,false,true);
             Expect(!game.watchDrawn && calls>50 && game.view.art.ContainsKey("station/grove") &&
                 game.view.art.ContainsKey("station/board") && game.backdrop.s.animals.Count>=2,"Quest trailhead trees, sign and wildlife");
+            Expect(game.view.light>.8f && game.backdrop.s.animals[0].raise==0,"opening starts in daylight");
+            for(int i=0;i<29;i++)game.Step(k,.2f);
+            Frame();
+            Expect(game.NightReveal>.95f && game.view.light<.15f && game.backdrop.s.animals[0].raise>.95f,"night cut transforms the deer");
+            for(int i=0;i<10;i++)game.Step(k,.2f);
+            Frame();
+            Expect(game.NightReveal==0 && game.view.light>.8f && game.backdrop.s.animals[2].reveal>.5f,"day returns with a figure behind the tree");
             k.click=true; k.mx=311; k.my=365;
             game.Step(k,.015f);
             k.click=false;

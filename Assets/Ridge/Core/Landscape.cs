@@ -719,7 +719,7 @@ namespace Ridge
                 }
             if (state.traveller != null && D(state.traveller.p,eye)<95) TravellerModel(state.traveller);
             foreach (var a in state.animals)
-                if (D(a.p, eye) < 95)
+                if (D(a.p, eye) < 95 && (!title || a.kind==K.Hollow || a.kind==K.Elk || a.reveal>.01f))
                     Creature(a);
             if (state.Night && !title)
                 Apparitions();

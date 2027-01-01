@@ -175,6 +175,27 @@ namespace Ridge
             if (!IsSoundPlaying(s))
                 PlaySound(s);
         }
+        bool nightPlaying;
+        void MenuMusic()
+        {
+            if(!sounds.TryGetValue("ridgeDay",out var day) || !sounds.TryGetValue("ridgeNight",out var sting))return;
+            if(!game.TitleScore)
+            {
+                if(IsSoundPlaying(day))StopSound(day);
+                if(IsSoundPlaying(sting))StopSound(sting);
+                nightPlaying=false;
+                return;
+            }
+            SetSoundVolume(day,.32f*(1-.97f*game.NightReveal));
+            if(!IsSoundPlaying(day))PlaySound(day);
+            bool night=game.NightReveal>.05f;
+            if(night && !nightPlaying)
+            {
+                SetSoundVolume(sting,.39f);
+                PlaySound(sting);
+            }
+            nightPlaying=night;
+        }
         public void Update()
         {
             if (!active)
@@ -182,6 +203,7 @@ namespace Ridge
             var v = game.view;
             FollowCalls();
             SetMasterVolume(game.settings.sound);
+            MenuMusic();
             float rain=game.Live ? v.RainVolume : 0;
             float outside=game.Live && game.S.silence>0 ? .04f :
                 game.Live && game.Self.sheltered ? .24f : .66f;
