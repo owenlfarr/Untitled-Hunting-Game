@@ -107,7 +107,7 @@ namespace Ridge
         }.ToArray();
         int leaf = -1;
         float nextObservation;
-        bool Known(K kind) => (settings.seenMonsters & (1 << (int)kind)) != 0;
+        bool Known(K kind) => ((settings.seenMonsters | (Live ? S.hunted | Self.photographed | Self.woundedSpecies : 0)) & (1 << (int)kind)) != 0;
         void ObserveMonsters()
         {
             if (now<nextObservation) return;
@@ -168,7 +168,8 @@ namespace Ridge
 
         void Bestiary()
         {
-            Panel("Field guide   /   Night visitors");
+            Panel("Research journal");
+            if(Live)Text(Field.Count(S.mounted)+" / 16 MOUNTED",495,94,17,Amber);
             int total=Almanac.Book.Length + (Known(K.Longman) ? 2 : Known(K.HollowKing) ? 1 : 0);
             leaf=(leaf+total+(k.wheel<0?1:k.wheel>0?-1:0))%total;
             for(int i=0;i<5;i++)
@@ -190,22 +191,38 @@ namespace Ridge
             }
             else
             {
+            int bit=1<<(int)e.kind;
+            bool photo=Live && (Self.photographed&bit)!=0;
+            bool trail=Live && (Self.tracked&bit)!=0;
+            bool escaped=Live && (Self.survived&bit)!=0;
+            bool wounded=Live && (Self.woundedSpecies&bit)!=0;
+            bool killed=Live && (S.hunted&bit)!=0;
             if (!plates.TryGetValue(e.kind,out var plate)) plates[e.kind]=plate=Portrait(e.kind);
             for(int y=0;y<100;y++)
                 for(int x=0;x<88;)
                 {
                     int color=plate[x,y], begin=x++;
                     while(x<88 && plate[x,y]==color) x++;
-                    if(color!=0) Rect(226+begin*3,260+y*3,(x-begin)*3,3,color);
+                    if(color!=0)
+                    {
+                        int ink=photo?color:Geo.Blend(0x362e21,0xc5b38a,((color>>8)&255)*.0026f);
+                        Rect(226+begin*3,260+y*3,(x-begin)*3,photo?3:y%3==0?1:3,ink);
+                    }
                 }
-            Text(Almanac.Names[e.region].ToUpperInvariant()+"   /   NIGHT "+e.night+"+",529,278,18,Almanac.Ink[e.region]);
-            Text(e.Name.ToUpperInvariant(),529,305,31);
-            Text("IDENTIFICATION",529,354,16,Amber);
-            Text(e.sign,529,376,21);
-            Text("BEHAVIOR",529,418,16,Amber);
-            Text(e.danger,529,440,21);
-            Text("SURVIVAL",529,482,16,Amber);
-            Text(e.counter,529,504,21);
+            Text(e.Name.ToUpperInvariant(),525,269,27,Paper);
+            Text(photo?"PHOTO":"SKETCH",962,273,17,Amber);
+            Text(photo?e.sign:"Photograph it for a detailed plate.",525,304,18,photo?Paper:Ghost);
+            Text(trail?Almanac.Names[e.region]+"   /   Night "+e.night+"+":"Follow fresh tracks to learn its range.",525,336,18,trail?Sea:Ghost);
+            Text(escaped?e.danger:"Survive an encounter until dawn for tactics.",525,368,18,escaped?Paper:Ghost);
+            Text(wounded?e.counter:"Injure it to discover a weakness.",525,400,18,wounded?Sea:Ghost);
+            Rect(525,435,505,1,0x6d7258);
+            if(killed)
+            {
+                Text(Field.Note(e.kind),525,449,17,Paper);
+                Text((S.mounted&bit)!=0?"ON DISPLAY   /   HUNTING LODGE":"MOUNT   /   SELECT TROPHY AT WORKBENCH",525,492,17,Amber);
+                Text("1 trophy + 1 hardwood + 1 soul fragment",525,521,18);
+            }
+            else Text("Kill it for field notes and a trophy recipe.",525,458,18,Ghost);
             }
             if(Button("< Previous",212,589,176)) leaf=(leaf+total-1)%total;
             if(Button("Controls",406,589,155)) leaf=-1;

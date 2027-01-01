@@ -7,7 +7,45 @@ namespace Ridge
 {
     public partial class Game
     {
-        bool regionalMap;
+        bool regionalMap,fieldLog;
+        void FieldLog()
+        {
+            var w=session.Land;
+            void Pin(Vector3 target)
+            {
+                if(settings.pinSeed!=S.seed){settings.pinSeed=S.seed;settings.pinned=new bool[3];}
+                settings.pins[settings.pinIndex]=target;
+                settings.pinned[settings.pinIndex]=true;
+                Codec.Save(config,settings);
+                fieldLog=false;
+                page=Page.Play;
+            }
+            Text("LOCATION",212,158,17,Amber);Text("REGION",456,158,17,Amber);Text("SUPPLIES",614,158,17,Amber);
+            for(int i=0;i<w.Stops.Length;i++)
+            {
+                int y=186+37*i,r=Math.Min(i/2,4);
+                var p=w.Stops[i];
+                if(Button(Field.Places[i]+"  "+(int)D(Self.p,p)+"m",212,y,231,34,false,17))Pin(p);
+                Text(Almanac.Names[r],456,y+7,17,Almanac.Ink[r]);
+                bool found=(Self.searched&(1<<i))!=0;
+                Text(found?"Searched":i==0?"Herb + camera":i==6?"Reed + bass":Catalog.Name(Field.Finds[i]),614,y+7,17,found?Ghost:Paper);
+            }
+            Rect(755,154,1,444,0x48544c);
+            Text("AFTER DARK",778,158,17,Amber);
+            int row=0;
+            for(int i=0;i<Field.Events.Length;i++)
+            {
+                if(!S.Happening(i))continue;
+                int y=187+row++*58;
+                if(Button(Field.Events[i],778,y,287,33,true,18))Pin(i==2?w.Train(S.clock):w.EventPoint(i));
+                Text(Field.Places[Field.Host[i]],792,y+34,16,Ghost);
+            }
+            if(row==0)Text(S.Night?"Quiet for now":"Return after dusk",778,199,19,Ghost);
+            Text("LODGE   /   "+Field.Count(S.mounted)+" OF 16",778,435,20,Amber);
+            Text("Hunt each species. Select its\ntrophy beside a workbench\nwith hardwood and a soul\nfragment to mount it.",778,465,18);
+            if(Button("RESEARCH JOURNAL",778,555,287,36,false,18)){leaf=0;Open(Page.Guide);}
+            Text("Select a location or night event to set pin "+(settings.pinIndex+1)+" and return to play.",212,613,18,Sea);
+        }
         void MapScreen()
         {
             if (!Live)
@@ -15,9 +53,11 @@ namespace Ridge
                 page = Page.Title;
                 return;
             }
-            Panel(Almanac.Names[Almanac.Region(Self.p,S.seed)] + "   /   North up");
+            Panel(fieldLog?"Field log":Almanac.Names[Almanac.Region(Self.p,S.seed)]);
+            if(Button(fieldLog?"MAP":"FIELD LOG",574,80,173,42,fieldLog,20)) fieldLog=!fieldLog;
             if (Button(regionalMap ? "LOCAL MAP" : "REGIONS",761,80,166,42,regionalMap,20))
-                regionalMap = !regionalMap;
+                {regionalMap = !regionalMap;fieldLog=false;}
+            if(fieldLog){FieldLog();return;}
             var origin = regionalMap ? Vector3.Zero : Self.p;
             var w = session.Land;
             const int u = 523, v = 396;
@@ -47,6 +87,12 @@ namespace Ridge
                 Rect(u - 308, v + j * 72, 616, 1, Paper, 43);
             for (int j = -4; j <= 4; j++)
                 Rect(u + j * 72, v - 228, 1, 456, Paper, 43);
+            foreach(var site in w.Stops)
+            {
+                int x=X(site),y=Y(site);
+                if(x<224 || x>815 || y<181 || y>610)continue;
+                Rect(x-5,y-5,10,10,Dark);Rect(x-3,y-3,6,6,Sea);
+            }
             if (regionalMap)
             {
                 int local = Almanac.Region(Self.p,S.seed);

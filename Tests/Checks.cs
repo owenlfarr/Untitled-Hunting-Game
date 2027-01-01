@@ -103,6 +103,7 @@ namespace Ridge
             try
             {
                 WatersAndHotbar(root);
+                FieldDlcChecks(root);
                 RidgelineChecks(root);
                 ReleaseScenarios();
                 FieldChecks();

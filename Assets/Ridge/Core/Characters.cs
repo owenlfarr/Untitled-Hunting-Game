@@ -469,6 +469,17 @@ namespace Ridge
                     g.Ball(V(.097f, .059f, .034f), .02f, .02f, .02f, Coal);
                 }
             }
+            else if (item == I.Camera)
+            {
+                g.Box(Vector3.Zero,.285f,.182f,.11f,Ink);
+                g.Box(Up*.076f,.29f,.041f,.114f,Iron);
+                g.Box(Up*.107f,.094f,.052f,.089f,Ink);
+                g.Box(V(0,.105f,-.046f),.062f,.033f,.005f,Glass);
+                for(int j=0;j<5;j++)
+                    g.Tube(V(0,0,.055f+j*.019f),V(0,0,.075f+j*.019f),.069f,.067f,j%2==0?Iron:Ink,12);
+                g.Tube(V(0,0,.15f),V(0,0,.155f),.055f,.055f,Glass,12);
+                g.Tube(V(.094f,.094f,0),V(.094f,.11f,0),.023f,.023f,Honey,9);
+            }
             else if (item == I.Lamp || item == I.Glass)
             {
                 for (int i = item == I.Glass ? -1 : 0; i <= 1; i += 2)

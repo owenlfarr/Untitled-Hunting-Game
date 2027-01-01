@@ -241,7 +241,7 @@ namespace Ridge
                 I.Soul=>"Monster drop / trophy mounts.",
                 I.Resin=>"Check trees near monsters.\nUse for a steel axe.",
                 I.Salve=>"Use to heal serious wounds.",
-                I.Elixir=>"Use for healing and stamina.",
+                I.Elixir=>"Use for healing and warmth.",
                 I.Nightfish=>"Fish after dark. Eat to\nrecover stamina faster.",
                 I.StarMetal=>"Falling star / yields 6 iron.",
                 I.Marshfish=>"Sunken village / fillets.",

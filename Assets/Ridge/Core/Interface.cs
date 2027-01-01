@@ -333,6 +333,16 @@ namespace Ridge
             var h = Self;
             if (zoom && !vr && h.held == I.Rifle)
                 Scope();
+            if (h.held==I.Camera && zoom)
+            {
+                for(int x=-1;x<=1;x+=2) for(int y=-1;y<=1;y+=2)
+                {
+                    Rect(640+x*280-(x>0?55:0),360+y*180,55,3,Paper);
+                    Rect(640+x*280,360+y*180-(y>0?55:0),3,55,Paper);
+                }
+                Rect(635,359,11,2,Paper);Rect(639,355,2,11,Paper);
+                Text("FILM   "+h.bag[I.Film],640,505,20,Amber,255,true);
+            }
             if (h.held == I.Glass && (zoom || vr && h.aiming)) BinocularMask();
             float seconds = (S.Night ? S.NightEnd : 360) - S.clock;
             string phase = S.BloodMoon ? "RED " : S.Night ? "NIGHT " : "DAY ";
@@ -416,6 +426,8 @@ namespace Ridge
                 return;
             }
             string eq = Catalog.Name(h.held).ToUpperInvariant();
+            if(h.held==I.Camera) eq+="  "+h.bag[I.Film];
+            if(!vr && !zoom && S.day==1 && S.clock<90) Text("M   /   FIELD LOG",44,475,17,Amber);
             if (h.held == I.Bow)
                 eq += "   " + h.bag[I.Arrow];
             if (h.held == I.Rifle)
@@ -635,7 +647,7 @@ namespace Ridge
         {
             if (leaf >= 0) { Bestiary(); return; }
             Panel("Field guide");
-            if (Button("Open illustrated bestiary", 211, 599, 370))
+            if (Button("Open research journal", 211, 599, 370))
                 leaf = Live ? Almanac.First(Almanac.Region(Self.p,S.seed)) : 0;
             string[] pc = { "WASD  Move    Shift  Run    Ctrl  Crouch    Space  Jump", "E  Interact / revive    LMB  Attack    RMB  Aim    R  Reload", "1-6  Use slot / assign in pack    Wheel  Tools    F  Light    V  Talk    Esc  Pause", "Tab  Pack    C  Craft    B  Build    R  Rotate    LMB  Place", "H  Heal   G  Eat   T  Drink   J  Repair   U  Upgrade   Axe  Dismantle   M  Map" };
             string[] xr = { "Left stick moves. Right turns. Menu opens map and saves.", "Grip and pull to grab. Swing to chop. Hold trigger to dismantle.", "B pack   X build   Y craft   A light / rotate   Main trigger places", "Raise your off wrist and look at it. Press A to cycle the watch.", "Draw with off grip. Grip belt ammo and insert into gun.", "Release grips and triggers. Hands close + Y swaps hands." };

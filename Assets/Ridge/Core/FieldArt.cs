@@ -161,6 +161,24 @@ namespace Ridge
             g.Box(V(0,.46f,3.52f),1.8f,.93f,.66f,0xad783c);
             return g;
         }
+        Geo Rails(Vector3 end)
+        {
+            var g=new Geo();
+            Vector3 Ground(int dx)=>land.Ground(end+Vector3.UnitX*dx)-end;
+            var p=Ground(-5);
+            for(int i=-4;i<=59;i++)
+            {
+                var q=Ground(i);
+                g.Box(q+Up*.05f,.29f,.15f,2.6f,0x624734);
+                for(int j=-1;j<=1;j+=2)
+                {
+                    var off=V(0,.15f,j*.98f);
+                    g.Tube(p+off,q+off,.089f,.089f,0x716969,5);
+                }
+                p=q;
+            }
+            return g;
+        }
         bool FieldScene()
         {
             if(title)return false;
@@ -177,6 +195,11 @@ namespace Ridge
                 if(D(p,eye)>165)continue;
                 int k=i;
                 Put(Get("outpost"+i,()=>Landmark(k)),p);
+                if(i==5)
+                {
+                    var end=land.EventPoint(2);
+                    Put(Get("rail"+land.seed,()=>Rails(end)),end);
+                }
                 if(i==1 && D(p,eye)<24)
                 {
                     int index=0;
@@ -190,7 +213,7 @@ namespace Ridge
                         Put(Get("mount"+key,()=>Art.Animal(key).head),q,PI,.59f);
                     }
                 }
-                if(state.Night && D(p,eye)<40)
+                if(state.Night && D(p,eye)<40 && !state.players.Exists(h=>D(h.p,eye)<.45f && (h.picked&(1<<k))!=0))
                 {
                     var flower=land.Moon(i);
                     Rod(flower,flower+Up*.56f,.034f,0x729a49);

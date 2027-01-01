@@ -11,6 +11,26 @@ namespace Ridge
         public static readonly string[] Events={"Lost caravan","Distant gunshot","Midnight train","Missing camper","The bell","Falling star","Black market"};
         public static readonly int[] Host={1,2,5,6,7,3,10};
         public static I Trophy(K k)=>I.HollowTrophy+((int)k-(int)K.Hollow);
+        public static string Note(K kind)=>kind switch
+        {
+            K.Hollow=>"Its deerskin splits neatly along the spine.",
+            K.Whistler=>"Even in rain, the palms leave scorch marks.",
+            K.Watcher=>"Moss grows on the soles of both feet.",
+            K.Mimic=>"Its throat holds a second set of vocal folds.",
+            K.Burrower=>"It grows mineral plates exactly like local ore.",
+            K.Silbon=>"The sack rattles long after the whistle stops.",
+            K.Mothman=>"Red eyeshine remains on the film.",
+            K.Wendigo=>"Its antlers have worn grooves in low branches.",
+            K.Wechuge=>"Its tusks bear fine scratches from splitting rock.",
+            K.Raker=>"Claw marks come in pairs, a leap apart.",
+            K.Bellwether=>"Its rib cage resonates like a hollow drum.",
+            K.Widow=>"Fine threads still tremble across the trail.",
+            K.Warden=>"Its shoulders are embedded with old nails.",
+            K.Tempest=>"Lightning leaves glass beads among its feathers.",
+            K.HollowKing=>"Its crown has a tine for every blood moon.",
+            K.Hidebehind=>"It folds thin enough to vanish behind a sapling.",
+            _=>"A rare sighting."
+        };
         public static int Count(int flags)
         {
             int n=0;
@@ -38,11 +58,14 @@ namespace Ridge
                         var q=center+Dir(i*2.6f+j*2.4f)*(44+j*.72f);
                         if(Almanac.Region(q,seed)!=region)continue;
                         float bank=Shore(q.X,q.Z);
-                        if(bank<4)continue;
+                        if(bank<4 || Shore(q.X,q.Z-7)<2 || Shore(q.X+5,q.Z)<1)continue;
                         bool clear=true;
                         for(int k=0;k<i;k++) if(D(stops[k],q)<48) clear=false;
                         if(!clear || Sites.Exists(t=>D(t.pos,q)<14))continue;
                         float score=Slope(q.X,q.Z)*60+(region==3 ? bank*.28f : j*.02f);
+                        if(i==5 && score<best)
+                            for(int dx=0;dx<=56;dx+=7)
+                                score+=Slope(q.X+dx,q.Z-7)*8+(Shore(q.X+dx,q.Z-7)<3?40:0);
                         if(score>=best)continue;
                         best=score;
                         stops[i]=Point(q.X,q.Z);
@@ -53,14 +76,23 @@ namespace Ridge
                 return stops;
             }
         }
-        public Vector3 EventPoint(int i)=>Ground(Stops[Field.Host[i]]-Vector3.UnitZ*7);
+        Vector3[] events,flowers;
+        public Vector3 EventPoint(int i)
+        {
+            if(events==null)events=Array.ConvertAll(Field.Host,j=>Ground(Stops[j]-Vector3.UnitZ*7));
+            return events[i];
+        }
         public Vector3 Train(float clock)
         {
             var p=EventPoint(2);
             float u=Sat((clock-490)/32);
             return Ground(p+Vector3.UnitX*(Ease(u)*52));
         }
-        public Vector3 Moon(int i)=>Ground(Stops[i]+Vector3.UnitX*5);
+        public Vector3 Moon(int i)
+        {
+            if(flowers==null)flowers=Array.ConvertAll(Stops,p=>Ground(p+Vector3.UnitX*5));
+            return flowers[i];
+        }
         public Vector3 Cap(Spot cave)=>Chamber(cave,0,10);
     }
     public partial class Hunter
@@ -80,14 +112,14 @@ namespace Ridge
             if(!Night || nightDay!=day || (claimed&(1<<e))!=0)return false;
             if(e==2)return clock>=460 && clock<522;
             if(e==4)return clock>=420;
-            return e==((day-1)%5 switch {0=>0,1=>1,2=>3,3=>5,_=>6}) ||
-                e==((day+1)%5 switch {0=>0,1=>1,2=>3,3=>5,_=>6});
+            return e==(((day-1)%5) switch {0=>0,1=>1,2=>3,3=>5,_=>6}) ||
+                e==(((day+1)%5) switch {0=>0,1=>1,2=>3,3=>5,_=>6});
         }
         public string FieldPrompt(Hunter h,Wilderness w,out int code,out int index)
         {
             code=0; index=0;
             if(h.Riding || h.climbing)return null;
-            if(h.onTrain){code=6;return "Loot the mail car and dismount";}
+            if(h.onTrain){code=6;return clock<490?"Dismount / Loot unlocks on departure":"Loot mail car and dismount";}
             if(h.inCrypt)
             {
                 code=7;
@@ -155,7 +187,7 @@ namespace Ridge
                     if(h.online && h.Alive && (i==1 || i==3 || i==4 || i==2))
                     {
                         if(D(h.p,p)>90) s.Sound(cue,h.Eye+Safe(p-h.p)*39,h.id);
-                        h.Say(Field.Events[i]+" / "+Field.Places[Field.Host[i]]+" / Regions map",5);
+                        h.Say((i==3?"Help! Over here!":Field.Events[i])+" / "+Field.Places[Field.Host[i]]+" / M - Field log",5);
                     }
             }
             foreach(var h in s.players)
@@ -183,7 +215,14 @@ namespace Ridge
         void ExcursionMove(Hunter h,Controls c,float dt)
         {
             h.fall=0;
-            if(h.onTrain) { h.p=land.Train(s.clock)+Up*1.02f; return; }
+            if(h.onTrain)
+            {
+                var p=land.Train(s.clock);
+                h.p=p+Up*1.12f;
+                var exit=land.Ground(p-Vector3.UnitZ*2.1f);
+                if(exit.Y>.4f && Abs(exit.Y-p.Y)<1.3f) h.trainExit=exit;
+                return;
+            }
             var basePt=land.EventPoint(4)-Up*16;
             var q=h.p+(Dir(c.yaw)*c.forward+Dir(c.yaw+PI/2)*c.side)*dt*3.4f-basePt;
             h.p=basePt+V(Clip(q.X,-2.5f,2.5f),0,Clip(q.Z,-3.5f,3.5f));
@@ -205,7 +244,7 @@ namespace Ridge
             if(code==6)
             {
                 ReturnFromTrip(h);
-                if(s.Happening(2)){s.claimed|=4; Grant(h,I.Iron,7);Grant(h,I.Silver,4);Grant(h,I.Shell,8);}
+                if(s.clock>=490 && s.Happening(2)){s.claimed|=4; Grant(h,I.Iron,7);Grant(h,I.Silver,4);Grant(h,I.Shell,8);}
                 return true;
             }
             if(code==7)
@@ -242,7 +281,9 @@ namespace Ridge
             if((s.hunted&bit)==0 || (s.mounted&bit)!=0)return;
             if(!h.bag.Pay(new[]{(int)Field.Trophy(kind),1,(int)I.Soul,1,(int)I.Hardwood,1}))
             {h.Say("Need trophy, soul fragment and hardwood");return;}
-            s.mounted|=bit; h.Say("Hunting lodge / "+Field.Count(s.mounted)+" of 16 trophies");
+            s.mounted|=bit; int total=Field.Count(s.mounted);
+            foreach(var hunter in s.players) if(hunter.online)
+                hunter.Say(total==16?"Hunt complete / All 16 trophies on display":"Hunting lodge / "+total+" of 16 trophies",5);
         }
         void Photograph(Hunter h)
         {

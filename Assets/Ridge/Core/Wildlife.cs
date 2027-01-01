@@ -684,7 +684,13 @@ namespace Ridge
             a.gait += dt * Abs(velocity) * 2.69f;
             if ((int)(old / 6) != (int)(a.gait / 6))
             {
-                if (a.kind==K.Mothman || a.kind==K.Tempest || a.leap>0) return;
+                if (a.kind==K.Mothman || a.kind==K.Tempest)
+                {
+                    if(d<38 && s.tracks.Count<100 && (int)(a.gait/6)%4==0)
+                        s.tracks.Add(new Trail {species=a.kind,p=land.Ground(a.p),yaw=a.yaw});
+                    return;
+                }
+                if(a.leap>0) return;
                 if (a.kind == K.HollowKing && d < 38) LocalCue(Sfx.impact, a.p, .27f);
                 else if (d < 18 && (a.kind == K.Moose || a.kind == K.BrownBear || a.kind == K.Warden || a.kind == K.Wechuge))
                     LocalCue(Sfx.thud, a.p, .25f);
