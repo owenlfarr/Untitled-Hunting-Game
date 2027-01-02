@@ -359,6 +359,11 @@ namespace Ridge
             {
                 sim = new Simulation(seed != 0 ? seed : new Random().Next(1, 9999999));
                 sim.s.creative = creative;
+                if (creative)
+                {
+                    sim.s.day = 100;
+                    sim.s.clock = 360; // Start of the Blood Moon, before the first checkpoint.
+                }
                 if(!ranked)
                 {
                     string mode=creative ? "Creative" : "Survival";

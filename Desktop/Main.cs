@@ -157,6 +157,8 @@ namespace Ridge
                 CloseWindow();
                 return;
             }
+            if (args.Length > 0 && args[0] == "--creative")
+                game.Start(false, creative: true);
             using var mixer = new Soundstage(game, review);
             bool capture = false;
             int frame = 0;

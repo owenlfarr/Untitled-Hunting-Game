@@ -235,6 +235,24 @@ namespace Ridge
                     again.Start("Oak", false, false);
                     Expect(again.Me.bag[I.Wood] == 2 && again.State.day == 1 && again.scores.Count == 1, "wipe reset with no equipment carried");
                 }
+                var sandbox = Path.Combine(root, "creative-start");
+                using (var play = new Game(sandbox))
+                {
+                    play.Start(false, seed: 5426, creative: true);
+                    Expect(play.Live && play.S.creative && play.Self.invulnerable && play.S.day == 100 &&
+                        play.S.clock == 360 && play.S.BloodMoon, "new Creative world starts on night 100");
+                    play.Step(new Keys(), .05f);
+                    Expect(play.S.day == 100 && play.S.clock > 360 && play.S.Night, "Creative night advances normally");
+                    play.S.day = 101;
+                    play.S.clock = 72;
+                    play.session.Checkpoint();
+                }
+                using (var saved = new Session(sandbox))
+                {
+                    saved.Start("Oak", false, true);
+                    Expect(saved.State.creative && saved.State.day == 101 && saved.State.clock == 72,
+                        "loading a Creative world preserves its saved time");
+                }
                 Network(root);
                 using (var g = new Game(Path.Combine(root, "ui")))
                 {
