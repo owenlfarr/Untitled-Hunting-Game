@@ -103,7 +103,7 @@ namespace Ridge
                     if(!Facade(V(0,1.8f,0)) && !Facade(plan.clue+V(0,-.39f,.4f)) &&
                        !Facade(plan.station+V(0,-.21f,.4f)) && !Facade(V(0,2.5f,side*.64f)))continue;
                     h.discoveries.Add(i);
-                    if(h.notice<=0)h.Say("Discovered   /   "+Field.Places[kind]+"\n"+Expedition.All[kind].first+"   /   Field log",5);
+                    if(h.notice<=0)h.Say("Discovered   /   "+Field.Places[kind]+"\n"+(kind>=Field.Fletcher?"Crafting bench":Expedition.All[kind].first)+"   /   Field log",5);
                     s.Sound(Sfx.chime,h.Eye,h.id);
                 }
                 foreach(var place in land.Near(h.p,52))
@@ -117,6 +117,41 @@ namespace Ridge
             }
         }
 
+        // One real, shared container per location. A new day can restock
+        // an empty container but must never replace anything the party stored.
+        void StockSite(int i)
+        {
+            int key=Field.CacheId(i),kind=Wilderness.KindAt(i);
+            if(s.spent.TryGetValue(key,out int last) && last==s.day)return;
+            var crate=s.structures.Find(b=>b.site==key && b.kind==B.Chest);
+            if(crate==null)
+            {
+                crate=new Piece{kind=B.Chest,hp=110,site=key,p=land.SupplyPoint(i),box=new Bag()};
+                s.structures.Add(crate);
+            }
+            s.spent[key]=s.day;
+            var bag=crate.box;
+            if(bag.Slots>0)return;
+            bag.Give(Field.Finds[kind],kind>=11?1:2);
+            bag.Give(kind%2==0?I.Water:I.Wrap);
+            switch(kind)
+            {
+                case 0: bag.Give(I.Camera);bag.Give(I.Film,6);break;
+                case 1: bag.Give(I.Jerky,2);break;
+                case 2: bag.Give(I.Froststone);break;
+                case 3: bag.Give(I.Film,3);break;
+                case 4: bag.Give(I.Ore,2);break;
+                case 5: bag.Give(I.Cloth,2);break;
+                case 6: bag.Give(I.Marshfish);break;
+                case 7: bag.Give(I.Salve);break;
+                case 8: bag.Give(I.Elixir);break;
+                case 9: bag.Give(I.Ghostcap);break;
+                case 10: bag.Give(I.Battery);break;
+                case 11: bag.Give(I.Crystal);break;
+                case 12: bag.Give(I.Scrap,3);break;
+                case 13: bag.Give(I.Silver);break;
+            }
+        }
         void WorkSite(Hunter h,int i,bool clue)
         {
             int kind=Wilderness.KindAt(i);
@@ -138,36 +173,24 @@ namespace Ridge
             int dropsBefore=s.drops.Count;
             bool first=(h.recordsRead&(1<<kind))==0;
             h.recordsRead|=1<<kind;
-            Grant(h,Field.Finds[kind],kind==11?1:3);
-            if(kind>=2 && kind<=10 && kind!=6)
-            {
-                Grant(h,I.Scrap,3);
-                Grant(h,kind%2==0?I.Water:I.Wrap,2);
-            }
+            StockSite(i);
             switch(kind)
             {
-                case 0: if(h.bag[I.Camera]==0)Grant(h,I.Camera,1);Grant(h,I.Film,6);h.hp=Min(100,h.hp+25);break;
-                case 1: Grant(h,I.Jerky,3);h.food=Min(100,h.food+40);break;
-                case 2: Grant(h,I.Froststone,1);h.warm=100;break;
-                case 3: Grant(h,I.Film,4);if(first)Grant(h,I.Glass,1);h.cell=100;break;
-                case 4: Grant(h,I.Ore,6);Grant(h,I.Sulfur,3);break;
-                case 5: Grant(h,I.Cloth,4);Grant(h,I.Fiber,6);break;
-                case 6: Grant(h,I.Marshfish,2);h.water=100;break;
-                case 7: Grant(h,I.Salve,1);h.hp=Min(100,h.hp+40);break;
-                case 8: Grant(h,I.Elixir,1);s.Sound(Sfx.chime,land.Stops[i]);break;
-                case 9: Grant(h,I.Ghostcap,2);break;
-                case 10: Grant(h,I.Battery,2);h.cell=100;break;
-                case 11: Grant(h,I.Crystal,2);break;
-                case 12: Grant(h,I.Scrap,8);Grant(h,I.Hardwood,3);break;
-                case 13: Grant(h,I.Scrap,6);Grant(h,I.Silver,2);break;
+                case 0: h.hp=Min(100,h.hp+25);break;
+                case 1: h.food=Min(100,h.food+40);break;
+                case 2: h.warm=100;break;
+                case 3: case 10: h.cell=100;break;
+                case 6: h.water=100;break;
+                case 7: h.hp=Min(100,h.hp+40);break;
+                case 8: s.Sound(Sfx.chime,land.Stops[i]);break;
             }
             s.Sound(kind==6?Sfx.splash:kind==4 || kind==12?Sfx.creak:kind==3 || kind>=10?Sfx.chime:Sfx.latch,land.ConsolePoint(i,false));
-            h.Say(entry.action+"   /   Complete\n"+Catalog.Name(Field.Finds[kind])+" and field supplies",5);
+            h.Say(entry.action+"   /   Complete\nOpen the shared supply crate",5);
             const int linked=(1<<11)|(1<<12)|(1<<13);
             if(first && (linked&(1<<kind))!=0 && (h.recordsRead&linked)==linked)
             {
-                Grant(h,I.Diamond,3);
-                h.Say("MERIDIAN   /   ALL THREE RECORDS RECOVERED\nRecovered three industrial diamonds",7);
+                Grant(h,I.StarMetal,1);
+                h.Say("MERIDIAN   /   ALL THREE RECORDS RECOVERED\nRecovered a fragment of star metal",7);
             }
             if(s.drops.Count>dropsBefore)h.Say(h.message+"\nPack full   /   Check the ground",7);
         }

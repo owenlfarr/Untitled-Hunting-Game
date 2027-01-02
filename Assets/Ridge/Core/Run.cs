@@ -21,12 +21,13 @@ namespace Ridge
         {
             return Abs(yaw) < 100000 && Abs(pitch) < 1.6f && Abs(side) <= 1.01f && Abs(forward) <= 1.01f &&
               Abs(aimY) < 100000 && Abs(aimP) < 1.6f && hand.Length() < 3 && off.Length() < 3 && eye.Length() < 3 &&
-              bladeFrom.LengthSquared() < 16 && bladeTo.LengthSquared() < 16 && Abs(climb) <= 1 && draw >= 0 && draw <= 1 && rot >= 0 && rot < 4 && arg >= 0 && arg < 100;
+              bladeFrom.LengthSquared() < 16 && bladeTo.LengthSquared() < 16 && Abs(climb) <= 1 && draw >= 0 && draw <= 1 && rot >= 0 && rot < 4 && arg >= 0 && arg < (int)I.Count;
         }
     }
     public partial class Hunter
     {
         public string name; public int id;
+        internal Piece activeContainer;
         public bool online = true, light, dead, vr, left, moving, aiming, menu, climbing, sheltered;
         public Vector3 ladder, landing;
         public float glideSpeed, glideYaw, bank, bowDraw;
@@ -43,7 +44,7 @@ namespace Ridge
         public string message = "", cause = "";
         public float bite, drip, web; public Vector3 bobber, strike;
         public Bag bag = new Bag();
-        public int rounds, shells;
+        public int rounds, shells, trailRounds, leverRounds, breakShell, bolt;
         public I held = I.Axe;
         public bool Alive => !dead && hp > 0;
         internal Hunter PresentationCopy() => (Hunter)MemberwiseClone();
@@ -76,7 +77,7 @@ namespace Ridge
         internal Spot coverTree;
         internal float seekCoverAt, peekUntil, cornerUntil;
         internal Vector3 corner,peekOffset;
-        public float leap, recovery, air, windup;
+        public float leap, recovery, air, bank, windup, snagged;
         public Vector3 aim;
         public float Lift => kind == K.Mothman || kind == K.Tempest ? air : leap > 0 ? Sin(PI * Sat(leap / .64f)) * 1.12f : 0;
         public int id; public K kind; public Vector3 p, home;
@@ -154,7 +155,7 @@ namespace Ridge
     }
     public class Cue
     {
-        public K voiceKind; public bool falseSeam;
+        public K voiceKind; public bool falseSeam, bolt;
         public int id, listener, actor; public I tool; public Sfx sound; public Vector3 p; public float at;
         // Use the same attenuation on both platforms. A gunshot carries much
         // farther than a tool hit or footstep. Leave room for concurrent cues.
@@ -206,7 +207,7 @@ namespace Ridge
         public bool Night => clock >= 360;
         public float Light => Min(Ease(Sat((clock + 22) / 51)) + Ease(Sat((clock - (NightEnd - 25)) / 47)), 1 - Ease(Sat((clock - 305) / 77)) + Ease(Sat((clock - (NightEnd - 25)) / 47)));
         public bool Wet => Weather == Sky.Storm || Weather == Sky.Rain || Weather == Sky.Hurricane || Weather == Sky.Hail;
-        public void Sound(Sfx s, Vector3 p, int listener = 0, Hunter actor = null, K voiceKind=K.Buck, bool falseSeam=false)
+        public void Sound(Sfx s, Vector3 p, int listener = 0, Hunter actor = null, K voiceKind=K.Buck, bool falseSeam=false, bool bolt=false)
         {
             // One harvest can grant several materials in a single tick.
             if (s == Sfx.pick && sounds.Count > 0)
@@ -214,7 +215,7 @@ namespace Ridge
                 var prev = sounds[sounds.Count-1];
                 if (prev.sound==s && prev.at==elapsed && prev.p==p) return;
             }
-            sounds.Add(new Cue { voiceKind=voiceKind, falseSeam=falseSeam, id = serial++, sound = s, p = p, at = elapsed, listener = listener, actor = actor?.id ?? 0, tool = actor?.held ?? I.None });
+            sounds.Add(new Cue { bolt=bolt, voiceKind=voiceKind, falseSeam=falseSeam, id = serial++, sound = s, p = p, at = elapsed, listener = listener, actor = actor?.id ?? 0, tool = actor?.held ?? I.None });
         }
         public Hunter Find(int id)
         {
@@ -243,11 +244,19 @@ namespace Ridge
         {
             var field=FieldPrompt(h,w,out _,out _);
             if(field!=null) return field;
-            if(h.held==I.Camera) return "RMB aim   /   Click shutter   /   Film "+h.bag[I.Film];
             if(h.Riding) return h.vr ? "Zipline  /  Grip to reverse" : "Zipline  /  E to reverse";
             if (w.Below(h.p) && w.VeinTarget(this,h,out var mineral,true))
-                return mineral.Rarity + " " + Catalog.Name(mineral.item) + (h.held==I.Pickaxe ? "  /  Swing to mine" : "  /  Needs pickaxe");
+                return mineral.Rarity + " " + Catalog.Name(mineral.item) + (Catalog.HardOre(mineral.item) && h.held!=I.IronPick ? " / Needs iron pickaxe" : Catalog.Pick(h.held) ? "  /  Swing to mine" : "  /  Needs pickaxe");
             if (FacingTrader(h)) return traveller.Offer;
+            var focus=Look(h,w);
+            // Show the same usable object that Use would choose, even with a tool in hand.
+            if(focus.mate!=null)return h.vr?"Hold to revive "+focus.mate.name:focus.label;
+            if(focus.piece!=null && (focus.piece.Door || Catalog.Loose(focus.piece.kind)))
+            {
+                if(h.vr && focus.piece.Door)return "Pull to "+(focus.piece.open?"close":"open");
+                return h.vr?"Pull / "+focus.label:focus.label;
+            }
+            if(h.held==I.Camera) return (h.vr?"Aim and squeeze / Film ":"RMB aim   /   Click shutter   /   Film ")+h.bag[I.Film];
             var wall = h.vr ? null : Target(h);
             if (wall != null && wall.kind == B.Wall && wall.site == 0)
                 return wall.Indestructible ? "Iron wall  /  Unbreakable" :
@@ -266,21 +275,14 @@ namespace Ridge
             if (h.held == I.Rod)
                 return h.bite == 0 ? (h.vr ? "Hold trigger and flick rod forward" : "Cast into water") :
                     elapsed < h.bite ? "Wait for a bite" : h.vr ? "BITE! Grip and turn the reel" : "BITE! Reel in";
-            var focus = Look(h, w);
             if (h.vr)
             {
-                if (focus.mate != null)
-                    return "Hold to revive " + focus.mate.name;
                 if (focus.s.id != 0 && focus.s.Tree)
                     return "Swing axe at " + focus.s.kind;
-                if (focus.s.id != 0 && (focus.s.kind==Node.Rock && h.held==I.Pickaxe ||
+                if (focus.s.id != 0 && (focus.s.kind==Node.Rock && Catalog.Pick(h.held) ||
                     (focus.s.kind==Node.Berry || focus.s.kind==Node.Fiber) && h.held==I.Sickle)) return "Swing to harvest";
                 if (focus.s.id != 0 && !focus.s.Site)
                     return "Pull to collect " + focus.s.kind;
-                if (focus.piece?.Door == true)
-                    return "Pull to " + (focus.piece.open ? "close" : "open");
-                if (focus.piece?.kind == B.Chest)
-                    return "Pull to open cache";
             }
             return focus.label;
         }
@@ -288,72 +290,52 @@ namespace Ridge
         {
             if (h.climbing)
                 return new Focus { label = h.freeLadder ? (h.vr?"Grab and pull rungs / Strafe off at floors":"Move into ladder to climb / Strafe off at floors") : h.vr ? "Pull rungs  /  Grip" : "W S  /  climb     Space  /  release", ladder = true };
+            var f = new Focus();
+            float best=3.37f;
+            Vector3 org=h.p;
             foreach(var tower in w.Near(h.p,5))
                 if(tower.kind==Node.CellTower && Abs(h.p.Y-tower.pos.Y-tower.Platform)<1.5f)
                     for(int i=0;i<2;i++)
                     {
-                        var point=tower.GliderPoint(i);
-                        if(!Gone(Spot.TowerGliderId(i)) && (h.vr?Vector3.Distance(h.p+h.hand,point+Up*.3f)<.7f:
-                            D(h.p,point)<1.25f && Vector3.Dot(Dir(h.yaw),Safe(point-h.p))>-.1f))
-                            return new Focus{s=tower,glider=i+1,label="Take hang glider"};
+                        float score=AimBox(h,tower.GliderPoint(i)+Up*.27f,V(.49f,.32f,.44f));
+                        if(score>=best || Gone(Spot.TowerGliderId(i)))continue;
+                        best=score;f=new Focus{s=tower,glider=i+1,label="Take hang glider"};
                     }
-            var f = new Focus();
-            float best = 3.82f;
-            Vector3 dir = Dir(h.yaw);
-            Vector3 org = h.p;
-            float Score(Vector3 p, float reach = .1f)
-            {
-                var dv = p - org;
-                dv.Y = 0;
-                float dist = dv.Length();
-                float dot = Vector3.Dot(dir, Safe(dv));
-                if (!h.vr && h.pitch > -.23f && dot < .92f && reach < .41f && dist > 1.55f)
-                    return 999;
-                if (h.vr)
+            foreach(var m in players)
+                if(m!=h && m.online && !m.dead && m.hp<=0)
                 {
-                    float fromHand = Vector3.Distance(h.hand + org, p + Up * .65f);
-                    if (fromHand < .92f)
-                        return fromHand - .5f;
+                    float score=AimBox(h,m.p+Up*.49f,V(.41f,.51f,.49f),2.8f);
+                    if(score>=best)continue;
+                    best=score;f=new Focus{mate=m,label="Revive "+m.name};
                 }
-                if (dist > 2.95f + reach || Abs(p.Y - org.Y) > 3.1f || dot < .56f && dist > 1.1f)
-                    return 999;
-                return dist + 1.5f * (1 - dot) - reach;
-            }
-            foreach (var m in players)
-                if (m != h && m.online && !m.dead && m.hp <= 0 && D(h.p, m.p) < 2.8f)
-                    return new Focus { mate = m, label = "Revive " + m.name };
-            foreach (var a in drops)
+            foreach(var a in drops)
             {
-                float q = Score(a.p, .36f);
-                if (q < best)
-                {
-                    best = q;
-                    f = new Focus { loot = a, label = a.carcass ? "Dress game" : "Take " + a.count + " " + Catalog.Name(a.item) };
-                }
+                float score=AimBox(h,a.p+Up*.22f,a.carcass?V(.51f,.41f,.51f):new Vector3(.26f));
+                if(score>=best)continue;
+                best=score;
+                f=new Focus {loot=a,label=a.carcass?"Dress game":"Take "+a.count+" "+Catalog.Name(a.item)};
             }
             foreach (var b in structures)
             {
                 var part = b.kind;
-                if (Catalog.Deck(part) || part == B.Roof || part == B.Ramp)
-                    continue;
-                float q = Score(b.p, Catalog.Edge(part) ? .19f : .36f);
-                if (Catalog.Loose(part))
+                if(part==B.Chest && b.site<=Field.CacheId(0))
                 {
-                    var delta = b.p + Up * .56f - h.Eye;
-                    float distance = delta.Length();
-                    float align = Vector3.Dot(Safe(delta), Dir(h.yaw, h.pitch));
-                    if (distance < 3.55f && (align > .8f || D(h.p, b.p) < 1.25f || h.vr && q < 3))
-                        q = distance * (1 - align) - .88f;
+                    int stop=Field.CacheId(0)-b.site;
+                    if(stop>=w.Stops.Length || !h.suppliedSites.Contains(stop) ||
+                        Vector3.DistanceSquared(h.Eye,b.p)>36 ||
+                        !Wilderness.Plan(stop).OpenLine(h.Eye-w.Stops[stop],Wilderness.Plan(stop).station))continue;
                 }
-                if (Abs(b.p.Y - org.Y) > (part==B.Lantern && b.mounted ? 3.6f : 2) && part != B.Stand) continue;
-                if (b.Door && q < 4)
-                    q -= .65f;
-                if (part == B.Stand && D(h.p, b.p - Dir(b.rot * PI / 2) * 1.56f) < 1.76f)
-                    q = -1;
+                if (part==B.Ramp || part==B.Ladder || b.hp<=0)continue;
+                float q=PartHit(h,b);
+                if(b.Slab)
+                {
+                    if(q<best){best=q;f=new Focus();}
+                    continue;
+                }
                 if (q < best)
                 {
                     best = q;
-                    string t = part == B.ZipPost ? "Zipline post" : part == B.Furnace ? "Open furnace / "+b.ironReady+" iron ready" :
+                    string t = Catalog.Trap(part) ? b.TrapHint : part == B.ZipPost ? "Zipline post" : part == B.Furnace ? "Open furnace / "+b.ironReady+" iron ready" :
                         Catalog.Bed(part) ? h.held != I.Sickle ? "Equip a sickle to farm" : b.fuel == 0 ? "Sow " + Catalog.Name(Catalog.Crop(part)) : b.fuel >= 180 ? "Harvest " + Catalog.Name(Catalog.Crop(part)) : "Water bed / " + (int)(b.fuel / 1.8f) + "%" :
                   part == B.Lantern ? (b.open ? "Light lantern" : "Extinguish lantern") :
                   part == B.Wicket || part == B.Gate ? b.open ? "Close gate" : "Open gate" :
@@ -366,7 +348,7 @@ namespace Ridge
             if (w.Below(org))
             {
                 var cave = w.CaveAt(org);
-                if (!Gone(cave.id) && D(org,w.Chamber(cave,0,28))<2.65f && best>0)
+                if (!Gone(cave.id) && AimBox(h,w.Chamber(cave,0,28)+Up*.69f,V(1.47f,.85f,1.47f),2.65f)<best)
                     return new Focus { s=cave, label="Search the bone cairn" };
                 return f;
             }
@@ -374,9 +356,14 @@ namespace Ridge
             {
                 if (!s.Site && Gone(s.id))
                     continue;
+                if(s.Hut)
+                {
+                    float wall=CabinHit(h,s.pos);
+                    if(wall<best){best=wall;f=new Focus();}
+                }
                 if (s.kind == Node.Stash || s.HighTower)
                     continue;
-                if ((s.kind == Node.Tower || s.Summit) && D(org, s.pos - V(0, 0, 1.79f)) < 2.04f && (org.Y < s.pos.Y+1.4f || Abs(org.Y-s.pos.Y-s.Platform)<1) && best >= 0)
+                if ((s.kind == Node.Tower || s.Summit) && D(org, s.pos - V(0, 0, 1.79f)) < 2.04f && (org.Y < s.pos.Y+1.4f || Abs(org.Y-s.pos.Y-s.Platform)<1) && best>3.35f && Vector3.Dot(Dir(h.yaw),s.pos-org)>0)
                 {
                     best = -.5f;
                     f = new Focus { s = s, ladder = true, label = "Walk into ladder / Climb" };
@@ -384,34 +371,43 @@ namespace Ridge
                 }
                 if (s.kind == Node.Cave || s.kind >= Node.Mill && Gone(s.id)) continue;
                 var mark = s.Site ? s.pos + V(.15f, .09f, -1) : s.pos;
-                float q = Score(mark, s.Site ? .15f : s.Radius);
+                var size=s.Site ? s.Cache ? V(.31f,.21f,.39f) : V(.81f,1.04f,.72f) :
+                    s.Tree ? V(s.Radius+.07f,1.68f,s.Radius+.07f) :
+                    s.kind==Node.Log ? V(.56f,.27f,.83f) :
+                    s.kind==Node.Sticks ? V(.44f,.16f,.49f) :
+                    s.kind==Node.Rock ? V(s.Radius,.38f*s.scale,s.Radius) : V(.36f,.39f,.36f);
+                if(!s.Site || !s.Cache)mark.Y+=size.Y;
+                float q=AimBox(h,mark,size);
                 if (s.Site && s.Cache)
                 {
-                    if (D(mark, org) > 1.85f || h.pitch > -.22f && s.kind != Node.Tower)
+                    if (D(mark, org) > 1.85f || !h.vr && h.pitch > -.22f && s.kind != Node.Tower)
                         continue;
                     q += .25f;
                 }
                 if (q >= best)
                     continue;
-                string label = s.kind == Node.Kiln && h.bag[I.Rock]>=3 ? "Smelt 3 stone for 8 scrap" : s.Site ? (s.Cache || Gone(s.id) ? "Read note" : "Search " + s.kind) : s.Tree ? "Chop " + s.kind : s.kind == Node.Rock ? (h.held == I.Pickaxe ? "Swing to mine ore" : "Gather stone") : s.kind == Node.Berry ? "Pick berries" : s.kind == Node.Fiber ? "Gather fiber" : "Collect " + s.kind;
+                string label = s.kind == Node.Kiln && h.bag[I.Rock]>=3 ? "Smelt 3 stone for 3 scrap" : s.Site ? (s.Cache || Gone(s.id) ? "Read note" : "Search " + s.kind) : s.Tree ? "Chop " + s.kind : s.kind == Node.Rock ? (Catalog.Pick(h.held) ? "Swing to break stone" : "Gather stone") : s.kind == Node.Berry ? "Pick berries" : s.kind == Node.Fiber ? "Gather fiber" : "Collect " + s.kind;
                 best = q;
                 f = new Focus { s = s, label = label };
             }
-            if (best >= 3.4f && w.Shore(org.X, org.Z) < 2.4f)
+            if (best > 3.35f && w.Shore(org.X, org.Z) < 2.4f &&
+                (h.vr ? w.Shore(org.X+h.hand.X,org.Z+h.hand.Z)<.35f :
+                    h.pitch<-.12f && w.Shore(org.X+Sin(h.yaw)*2,org.Z+Cos(h.yaw)*2)<.35f))
                 f = new Focus { creek = true, label = "Collect water" };
             return f;
         }
         public Piece CacheFocus(Hunter h,Wilderness w)
         {
-            if(!h.vr || !h.menu)return Look(h,w).piece;
-            Piece best=null;float distance=3.6f;
-            foreach(var f in structures)
-            {
-                if(f.kind!=B.Chest || f.box==null || f.hp<=0)continue;
-                float d=Vector3.Distance(f.p,h.p);
-                if(d<distance){best=f;distance=d;}
-            }
-            return best;
+            return ContainerFocus(h,w,B.Chest);
+        }
+        internal Piece ContainerFocus(Hunter h,Wilderness w,B kind)
+        {
+            var panel=h.activeContainer;
+            if(h.menu && panel!=null)
+                return panel.kind==kind && panel.hp>0 && Vector3.Distance(panel.p,h.p)<3.95f &&
+                    structures.Contains(panel) ? panel : null;
+            var hit=Look(h,w).piece;
+            return hit?.kind==kind ? hit : null;
         }
         public Piece Preview(Hunter h, Wilderness w, B b, int r, out string error)
         {

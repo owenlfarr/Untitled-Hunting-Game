@@ -24,7 +24,7 @@ namespace Ridge
         }
         public readonly Vector3[] Stops=new Vector3[StopCount];
         public static int KindAt(int index)=>index%Field.Places.Length;
-        internal static float Extent(int kind)=>kind==3 || kind>=11?26:18;
+        internal static float Extent(int kind)=>kind==3 || kind>=11 && kind<Field.Fletcher?26:18;
         internal static MonumentPlan Plan(int i)=>MonumentPlan.For(KindAt(i));
         public Vector3 Entrance(int i)=>Stops[i]-Vector3.UnitZ*(Extent(KindAt(i))+3);
         public Vector3 Moon(int i)=>Entrance(i)+Vector3.UnitX*5;
@@ -106,7 +106,7 @@ namespace Ridge
             for(int i=0;i<Stops.Length;i++)
             {
                 int kind=KindAt(i), ring=i/Field.Places.Length;
-                int biome=kind<11?Math.Min(kind/2,4):kind==12?0:2;
+                int biome=Field.RegionFor(kind);
                 float r=Extent(kind);
                 var target=Almanac.Anchor(biome,seed);
                 if(ring>0)

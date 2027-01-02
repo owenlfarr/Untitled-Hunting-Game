@@ -42,7 +42,7 @@ namespace Ridge
             Expect(corner.p.X==.75f && corner.p.Z==3.75f && !corner.Covers(corner.p-Vector3.UnitX), "quarter footprint");
             var gate=Preview(B.Wicket);
             Expect(gate.p.Z==3 && gate.p.X==.75f && gate.Blocks(gate.p) && !gate.Blocks(gate.p+Vector3.UnitX*1.2f),"short gate edge");
-            s.structures.Add(gate);
+            s.structures.Add(gate);h.pitch=-.58f;
             Use(); Tick(22);
             Expect(gate.open && !gate.Blocks(gate.p),"short gate swings clear");
             h.p.Z=2.85f;
@@ -63,7 +63,7 @@ namespace Ridge
             {
                 var bed=new Piece{kind=kind,p=w.Point(0,1.4f),hp=80};
                 s.structures.Add(bed);
-                h.held=I.Sickle; h.bag[I.Sickle]=1;
+                h.held=I.Sickle; h.bag[I.Sickle]=1; h.pitch=c.pitch=-.8f;
                 Use(); Expect(bed.fuel>0,"plant "+kind);
                 bed.fuel=179.99f;
                 Tick(2); Use();
@@ -84,8 +84,11 @@ namespace Ridge
             for(int r=0;r<5;r++)
             {
                 var p=Almanac.Anchor(r,7524);
-                Expect(Almanac.Region(p,7524)==r && Enumerable.Range(0,50).All(n=>
-                    Almanac.Book.Any(e=>e.kind==Almanac.Choose(r,14,n,n/50f) && e.region==r)),"exclusive habitat "+r);
+                Expect(Almanac.Region(p,7524)==r,"map anchor "+r);
+                int night=1+r*3;
+                var species=Enumerable.Range(0,64).Select(n=>Almanac.Choose(night,1,n/64f)).ToHashSet();
+                Expect(species.SetEquals(Almanac.Book.Where(e=>e.night<=night).Select(e=>e.kind)),
+                    "worldwide pool respects night unlocks "+night);
             }
             {
                 var regional=new Simulation(7524);
@@ -105,8 +108,8 @@ namespace Ridge
                         regional.Tick(.025f);
                     }
                     Expect(state.animals.Count==1 && state.animals.All(a => a.territory==region+1 &&
-                        Almanac.Region(a.p,state.seed)==region && Almanac.Book.Any(e=>e.region==region && e.kind==a.kind)),
-                        "director enforces regional spawns " + region);
+                        Almanac.Book.Any(e=>e.kind==a.kind)),
+                        "director spawns in every region " + region);
                 }
             }
             var deer=sim.AddAnimal(K.Hollow,w.Point(0,3));

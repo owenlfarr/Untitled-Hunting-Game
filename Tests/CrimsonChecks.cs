@@ -67,7 +67,7 @@ namespace Ridge
             var cell=w.Sites.Single(z=>z.kind==Node.CellTower);
             for(int i=0;i<2;i++)
             {
-                h.p=cell.GliderPoint(i)-Vector3.UnitZ*.7f;h.yaw=0;c.yaw=0;
+                h.p=cell.GliderPoint(i)-Vector3.UnitZ*.7f;h.pitch=-1.08f;h.yaw=0;c.yaw=0;
                 sim.Do(h,new Controls{action=Act.Use});
                 Expect(h.bag[I.Glider]==i+1 && s.Gone(Spot.TowerGliderId(i)),"one of two cell tower gliders collected "+i+" / "+h.message);
             }

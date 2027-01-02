@@ -433,10 +433,8 @@ namespace Ridge
             if(!vr && !zoom && S.day==1 && S.clock<90) Text("M   /   FIELD LOG",44,475,17,Amber);
             if (h.held == I.Bow)
                 eq += "   " + h.bag[I.Arrow];
-            if (h.held == I.Rifle)
-                eq += "   " + h.rounds + "/" + h.bag[I.Round];
-            if (h.held == I.Shotgun)
-                eq += "   " + h.shells + "/" + h.bag[I.Shell];
+            if (Catalog.Ranged(h.held))
+                eq += "   " + Belt.Loaded(h) + "/" + Belt.Count(h);
             Rect(982, 610, 265, 79, Dark, 181);
             Text(h.reload > 0 ? "RELOADING" : eq, 1002, 622, 22, Paper);
             Text((h.light ? "LIGHT ON " : "LIGHT OFF ") + (int)h.cell + "%", 1002, 654, 17, Amber);
@@ -460,7 +458,7 @@ namespace Ridge
                 string hint = zoom ? null : vr && vrRideFrom!=0 ? "Hold the gold bar with both hands" : S.Hint(h, session.Land);
                 if (hint != null)
                 {
-                    var t = (hint.StartsWith("[U]") || hint.StartsWith("RMB aim") || hint.StartsWith("Iron wall") ? "" : h.held == I.Rod && !S.FacingTrader(h) && S.FieldPrompt(h,session.Land,out _,out _)==null ? (vr ? "" : "[LMB]   ") : h.climbing || hint.StartsWith("Swing") ? "" : vr ? "GRIP   " : "[E]   ") + hint;
+                    var t = (hint.StartsWith("[U]") || hint.StartsWith("RMB aim") || hint.StartsWith("Iron wall") ? "" : h.held == I.Rod && (hint.StartsWith("Cast ") || hint.StartsWith("Wait for a bite") || hint.Contains("Reel in")) ? (vr ? "" : "[LMB]   ") : h.climbing || hint.StartsWith("Swing") ? "" : vr ? "GRIP   " : "[E]   ") + hint;
                     float w = t.Length * 10.9f + 40;
                     Rect(640 - w * .5f, 492, w, 44, Dark, 215);
                     Text(t, 640, 503, 22, Paper, 255, true);

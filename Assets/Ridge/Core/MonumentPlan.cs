@@ -31,7 +31,31 @@ namespace Ridge
         internal static MonumentPlan For(int kind)=>plans[kind].Value;
         MonumentPlan(int kind)
         {
-            if(kind==3 || kind>=11)Industrial(kind);
+            if(kind>=Field.Fletcher)
+            {
+                Workshops(kind);
+                bool smith=kind==Field.Forge;
+                station=clue=V(0,1.03f,.42f);
+                Solid(0,.95f,2.14f,.95f,.98f,smith?0x673e30:0x997046);
+                Box(0,1.01f,.48f,.72f,.1f,.12f,0xd59444);
+                if(smith)
+                {
+                    Solid(0,1.44f,1.15f,.96f,5.8f,0x554949);
+                    Box(0,1.39f,.94f,1,.77f,.17f,0x281c21);
+                    for(int j=0;j<5;j++)Box(0,1.1f+.12f*j,.81f,.97f,.04f,.08f,0x49414a);
+                    Box(-.68f,1.06f,.78f,.34f,.19f,.34f,0x333128);
+                    Box(-.68f,1.21f,.78f,.65f,.13f,.33f,0x474957);
+                    g.Tube(V(-.41f,1.21f,.78f),V(-.14f,1.21f,.78f),.082f,0,0x333128,6);
+                }
+                else for(int k=0;k<9;k++)
+                {
+                    float x=-.78f+.19f*k;
+                    var a=V(x,1,.98f); var b=a+V(.12f,.68f+.09f*(k%3),.15f);
+                    g.Tube(a,b,.018f,.018f,0x875836,5);
+                    g.Box(b,.061f,.174f,.044f,k%2==0?0xb9462c:0xe4d4af);
+                }
+            }
+            else if(kind==3 || kind>=11)Industrial(kind);
             else if(kind<6)Frontier(kind);
             else Historic(kind);
             foreach(var v in g.pos)highest=Max(highest,v.Y);
@@ -67,15 +91,8 @@ namespace Ridge
         void Station(float x,float z,int color)
         {
             station=V(x,.83f,z-.4f);
-            Solid(x,z,1.2f,.72f,.86f,0x343537);
-            Box(x,.89f,z,1.26f,.12f,.78f,color);
-            for(int j=-1;j<=1;j+=2)
-            {
-                Box(x+j*.46f,.46f,z,.091f,.91f,.76f,0x8e8371);
-                Box(x+j*.31f,.72f,z-.394f,.13f,.24f,.075f,0xc19554);
-            }
-            Box(x,.45f,z-.389f,.45f,.25f,.063f,0x1e2428);
-            Box(x,.45f,z-.436f,.28f,.065f,.05f,0xdac598);
+            // The networked chest supplies its own moving lid and collision.
+            Box(x,.055f,z,1.7f,.05f,1.03f,color);
         }
         internal bool Occupied(Vector3 feet,float height=1.69f,float radius=.26f)
         {

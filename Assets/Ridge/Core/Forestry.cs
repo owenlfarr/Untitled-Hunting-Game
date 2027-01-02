@@ -204,7 +204,52 @@ namespace Ridge
         {
             var g = new Geo();
             void Box(float x, float y, float z, float w, float h, float d, int c) => g.Box(V(x, y, z), w, h, d, c);
-            if (b == B.HalfFloor || b == B.QuarterFloor)
+            if(b==B.FishPot)
+            {
+                for(int n=0;n<12;n++)
+                {
+                    var a=Dir(n*Turn/12);var d=Dir((n+1)*Turn/12);
+                    g.Tube(a*.36f,a*.25f+Up*.56f,.021f,.016f,Honey,5);
+                    for(int j=0;j<4;j++)
+                    {
+                        float radius=.36f-.035f*j;
+                        g.Tube(a*radius+Up*(j*.18f),d*radius+Up*(j*.18f),.025f,.025f,Bark,5);
+                    }
+                }
+                g.Tube(Up*.54f,Up*.35f,.24f,.07f,Moss,12,false);
+                Box(.32f,.44f,0,.075f,.63f,.075f,Bark);
+                Box(.32f,.72f,0,.13f,.08f,.12f,Rust);
+            }
+            else if(b==B.Loop)
+            {
+                Box(-.32f,.4f,0,.079f,.86f,.08f,Bark);Box(-.085f,.78f,0,.55f,.069f,.08f,Honey);
+                Vector3 Noose(float a)=>V(.09f+.234f*Cos(a),.37f+.294f*Sin(a),0);
+                for(int i=0;i<12;i++)g.Tube(Noose(i*Turn/12),Noose((i+1)*Turn/12),.014f,.014f,Bone,5);
+                Box(.09f,.715f,0,.03f,.14f,.03f,Bone);
+                Box(.09f,.042f,0,.44f,.06f,.37f,Honey);
+            }
+            else if(b==B.SpikeMat)
+            {
+                for(int k=-1;k<=1;k++)
+                {
+                    Box(0,.061f,k*.34f,1.46f,.122f,.29f,Bark);
+                    for(int j=-2;j<=2;j++)
+                    {
+                        var foot=V(j*.284f,.1f,k*.34f);
+                        g.Tube(foot,foot+V(.055f,.31f,.07f),.085f,0,Honey,5);
+                    }
+                }
+            }
+            else if(b==B.Tripwire)
+            {
+                for(int side=-1;side<=1;side+=2)
+                {
+                    Box(side,.36f,0,.09f,.72f,.09f,Bark);
+                    Box(side,.61f,0,.1f,.074f,.1f,Rust);
+                }
+                for(int j=0;j<3;j++)Box(.74f+j*.068f,.23f,0,.052f,.175f,.052f,Iron);
+            }
+            else if (b == B.HalfFloor || b == B.QuarterFloor)
             {
                 float width = b == B.QuarterFloor ? 1.5f : 3;
                 for (int j = 0; j < 8; j++)
@@ -408,27 +453,150 @@ namespace Ridge
             g.Box(V(2.57f,.95f,-.12f),.31f,.077f,.103f,Iron);
             return g;
         }
-        public static Geo FoldedWings()
+        // The moth's wrist flexes about Y, the bird's about Z. The shared
+        // seam lies directly on the hinge axis so the panels stay joined.
+        static Geo MothWing(int side,bool outer)
         {
-            var g = new Geo();
-            g.Join(Wing(),TR(V(.14f,1.6f,-.07f),.47f));
-            g.Join(Wing(),TR(V(-.14f,1.6f,-.07f),PI-.47f));
+            var g=new Geo();
+            Vector3 P(float x,float y,float z)=>V(side*x,y,z);
+            var hub=outer?P(-.035f,.08f,0):P(-.045f,0,0);
+            var edge=outer?new[]{
+                P(0,.77f,0),P(.43f,1.02f,-.04f),P(.97f,1.1f,-.12f),
+                P(1.26f,.88f,-.22f),P(1.12f,.58f,-.17f),P(1.06f,.28f,-.09f),
+                P(.84f,.09f,-.015f),P(.64f,-.01f,.02f),P(.89f,-.27f,-.05f),
+                P(.72f,-.55f,-.115f),P(.55f,-.68f,-.1f),P(.38f,-1.17f,-.21f),
+                P(.23f,-.77f,-.096f),P(0,-.69f,0)
+            }:new[]{
+                P(.16f,.314f,-.054f),P(.56f,.621f,-.106f),P(.93f,.77f,-.19f),
+                P(.93f,.28f,-.19f),P(.93f,-.13f,-.19f),P(.93f,-.69f,-.19f),
+                P(.71f,-.79f,-.156f),P(.5f,-.68f,-.134f),P(.22f,-.52f,-.068f)
+            };
+            for(int i=1;i<edge.Length;i++)
+            {
+                var a=edge[i-1];var b=edge[i];
+                var innerA=Vector3.Lerp(hub,a,.82f);var innerB=Vector3.Lerp(hub,b,.82f);
+                g.Tri(hub,innerA,innerB,i%2==0?0x322737:0x251e2c);
+                g.Quad(innerA,innerB,b,a,i%3==0?0x915942:0x533745);
+                g.Tube(hub,b,.021f,.007f,0x594152,4,false);
+                g.Tube(a,b,.016f,.012f,0x181219,4,false);
+            }
+            if(outer)
+            {
+                // Paired eyespots are visible from either side of the membrane.
+                var eye=P(.61f,.553f,-.076f);
+                g.Ball(eye,.246f,.226f,.083f,0xb4764d,10,4);
+                g.Ball(eye,.184f,.179f,.099f,0x170f1c,9,4);
+                g.Ball(eye+Up*.023f,.078f,.104f,.117f,0xb53624,7,4);
+                g.Ball(P(.38f,-.36f,-.04f),.101f,.125f,.072f,0xa5644b);
+            }
+            else g.Tube(hub,P(.93f,0,-.19f),.071f,.044f,0x392836,6);
             return g;
         }
-        public static Geo Wing()
+        static Geo StormWing(int side,bool outer)
         {
-            var g = new Geo();
-            var hub = V(0,0,0);
-            var last = V(.21f,.68f,-.16f);
-            for(int i=0;i<=14;i++)
+            var g=new Geo();
+            Vector3 P(float x,float y,float z)=>V(x*side,y,z);
+            var joint=P(1,0,0);
+            g.Tube(Vector3.Zero,P(outer?.84f:1,.02f,outer?.115f:0),.124f,.064f,0x293449,6);
+            for(int layer=0;layer<2;layer++)
             {
-                float t = i*PI/14;
-                var tip = V(.4f + Sin(t)*1.51f,.02f+Cos(t)*1.13f-.11f*(i%2),-.28f-.14f*Sin(t*3));
-                g.Tri(hub,last,tip,i%2==0 ? 0x291f2d : 0x19171f);
-                g.Tube(hub,tip,.041f,.006f,0x524249);
-                last = tip;
+                for(int i=0;i<9;i++)
+                {
+                    float t=i/8f;
+                    float length=layer==0?1:.57f;
+                    var start=outer?P(.71f*t,.067f*layer,.106f*t):joint*t+Up*(.065f*layer);
+                    var end=start+(outer?P(.26f+.61f*t,.13f*t-.14f,-.99f+.98f*t*t):
+                        P(.085f+.17f*t,-.19f+.051f*Sin(t*PI),-.71f-.26f*t))*length;
+                    var width=outer?P(.136f*(1-t),.012f,-.151f*t):P(.132f,.01f,0);
+                    var a=Vector3.Lerp(start,end,.58f)+Up*.031f;
+                    var b=Vector3.Lerp(start,end,.81f);
+                    int ink=layer==0 ? (i%2==1?0x192337:0x263855) : (i%2==1?0x3b5269:0x49667e);
+                    g.Quad(start-width*.73f,start+width*.73f,a+width,a-width,ink);
+                    g.Quad(a-width,a+width,b+width*.74f,b-width*.74f,layer==0?0x56768f:0x233049);
+                    g.Tri(b-width*.74f,b+width*.74f,end,layer==0 && i%3!=0?0xb4e6ed:ink);
+                    g.Tube(start+Up*.018f,b,.017f,.004f,0x829daa,4,false);
+                }
             }
-            g.Ball(V(1.24f,.45f,-.18f),.21f,.26f,.032f,0x7f4835);
+            return g;
+        }
+        static Rig FlyingHorror(Rig r,bool moth)
+        {
+            r.neck=V(0,1.726f,.167f);r.shoulder=V(.206f,1.454f,.028f);r.hip=V(.102f,.943f,-.082f);
+            r.wingBase=V(.192f,1.57f,-.082f);
+            r.wingJoint=moth?V(.93f,0,-.19f):Vector3.UnitX;
+            r.portWing=moth?MothWing(-1,false):StormWing(-1,false);
+            r.starboardWing=moth?MothWing(1,false):StormWing(1,false);
+            r.portTip=moth?MothWing(-1,true):StormWing(-1,true);
+            r.starboardTip=moth?MothWing(1,true):StormWing(1,true);
+            r.gaze=moth?V(.105f,.116f,.228f):V(.097f,.125f,.181f);
+            int fur=moth?0x251e29:0x283950,ruff=moth?0x48333e:0x608298;
+            var g=r.core;var h=r.head;
+            g.Tube(V(0,.794f,-.18f),V(0,1.52f,0),.113f,.268f,fur,8);
+            g.Ball(V(0,1.47f,0),.298f,.369f,.251f,fur,8,5,.18f);
+            g.Tube(Up*1.47f,r.neck,.174f,.144f,ruff,7);
+            h.Ball(V(0,.09f,.019f),.211f,.224f,.181f,fur,9,5,.12f);
+            if(!moth)
+            {
+                h.Tube(V(0,.11f,.124f),V(0,.051f,.349f),.101f,.047f,0x788391,6);
+                h.Tube(V(0,.05f,.349f),V(0,-.06f,.33f),.048f,.004f,Ink,5);
+            }
+            for(int s=-1;s<=1;s+=2)
+            {
+                if(moth)
+                {
+                    h.Ball(V(s*.105f,.116f,.149f),.104f,.112f,.078f,0x780e17,8,4);
+                    var antenna=V(s*.27f,.487f,-.035f);
+                    h.Tube(V(s*.044f,.194f,0),antenna,.026f,.006f,0x231923,5);
+                    for(int j=0;j<6;j++)
+                    {
+                        var p=Vector3.Lerp(antenna,V(s*.044f,.194f,0),j*.105f);
+                        h.Tube(p,p+V(s*.087f,-.018f,-.028f),.012f,0,ruff,4);
+                    }
+                }
+                else
+                {
+                    h.Tube(V(.044f*s,.17f,.18f),V(.286f*s,.267f,-.125f),.048f,.068f,0xb5d8df,5);
+                    for(int j=0;j<4;j++)
+                        h.Tube(V(s*.094f,.187f,.004f),V(s*(.174f+j*.063f),.574f-j*.105f,-.26f),.079f,0,j==0?0xc3f7ff:ruff,5);
+                }
+                for(int j=0;j<6;j++)
+                {
+                    var a=V(s*(.065f+.038f*j),1.757f-.037f*j,.158f);
+                    g.Tube(a,a+V(-s*.05f,-.327f-.06f*Sin(j),.11f),.085f,0,j%2==0?ruff:fur,5);
+                }
+                var arm=s<0?r.left:r.right;
+                var leg=s<0?r.hindL:r.hindR;
+                var elbow=V(s*.109f,-.411f,-.094f);
+                var claw=V(s*.095f,-.805f,.18f);
+                arm.Tube(Vector3.Zero,elbow,.074f,.043f,fur);
+                arm.Tube(elbow,claw,.058f,.035f,ruff);
+                var knee=V(s*.08f,-.39f,.123f);
+                var ankle=V(s*.042f,-.714f,-.089f);
+                leg.Tube(Vector3.Zero,knee,.102f,.052f,fur);
+                leg.Tube(knee,ankle,.047f,.033f,ruff);
+                for(int j=-1;j<=1;j++)
+                {
+                    arm.Tube(claw,claw+V(j*.064f,-.189f,.112f),.021f,0,moth?0x896357:Bone,5);
+                    leg.Tube(ankle,ankle+V(j*.047f,-.181f,.127f),.028f,0,Bone,5);
+                }
+                for(int n=0;n<4;n++)
+                {
+                    var end=V(s*(.066f+n*.081f),-.79f+.11f*n,-.85f+.078f*n);
+                    r.extra.Tube(V(s*n*.035f,0,0),end,.094f,.014f,n%2==0?fur:ruff,5);
+                }
+            }
+            return r;
+        }
+        public static Geo FoldedWings(Rig r)
+        {
+            var g=new Geo();
+            for(int s=-1;s<=1;s+=2)
+            {
+                var side=V(s,1,1);
+                var pose=TR(r.wingBase*side,.42f*s);
+                g.Join(s<0?r.portWing:r.starboardWing,pose);
+                g.Join(s<0?r.portTip:r.starboardTip,TR(r.wingJoint*side,.34f*s)*pose);
+            }
             return g;
         }
         public static Geo Leaf(bool door)

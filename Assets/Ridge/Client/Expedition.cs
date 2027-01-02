@@ -56,6 +56,7 @@ namespace Ridge.UnityClient
             k.craft = Tap(KeyCode.C);
             k.build = Tap(KeyCode.B);
             k.interact = Tap(KeyCode.E);
+            k.devNight = Tap(KeyCode.L);
             k.light = Tap(KeyCode.F);
             k.reload = Tap(KeyCode.R);
             k.ptt = Hold(KeyCode.V);
@@ -359,16 +360,19 @@ namespace Ridge.UnityClient
             handPose = stable;
             k.fingers = Curl(main);
             k.supportCurl = Curl(off);
-            bool on = Get(main, CommonUsages.triggerButton);
+            // Hysteresis lets a continuous trigger or grip work without a button binding.
+            bool on = main.TryGetFeatureValue(CommonUsages.trigger,out float pressure)
+                ? pressure>(trigger?.24f:.66f) : Get(main, CommonUsages.triggerButton);
             bool prior = trigger;
             k.click = Edge(on, ref trigger);
             k.held = on;
             k.attackUp = prior && !on;
             k.hand = N(Vector3.ClampMagnitude(mainPosition,2.99f));
             k.other = N(Vector3.ClampMagnitude(other,2.99f));
-            bool grab = Get(main, CommonUsages.gripButton), two = Get(off, CommonUsages.gripButton);
-            main.TryGetFeatureValue(CommonUsages.grip, out k.squeeze);
-            off.TryGetFeatureValue(CommonUsages.grip, out k.auxSqueeze);
+            bool grab = main.TryGetFeatureValue(CommonUsages.grip, out k.squeeze)
+                ? k.squeeze>(grip?.30f:.62f) : Get(main, CommonUsages.gripButton);
+            bool two = off.TryGetFeatureValue(CommonUsages.grip, out k.auxSqueeze)
+                ? k.auxSqueeze>(aux?.30f:.62f) : Get(off, CommonUsages.gripButton);
             if(grab) k.squeeze=Mathf.Max(.5f,k.squeeze);
             if(two) k.auxSqueeze=Mathf.Max(.5f,k.auxSqueeze);
             k.grip = grab;
@@ -399,7 +403,7 @@ namespace Ridge.UnityClient
             {
                 holding = armed = nocked = removing = rungMain = rungOther = false;
             }
-            if (!g.Captured || g.plan >= 0 || g.Self == null || g.Self.climbing || !Catalog.Gun(g.Self.held))
+            if (!g.Captured || g.plan >= 0 || g.Self == null || g.Self.climbing || !Catalog.Ranged(g.Self.held))
                 ammoBelt.Reset();
             if (!g.Captured || g.plan>=0 || g.Self?.held != I.Rod || g.Self.climbing || !tracked || !hands || Mathf.Abs(turn)>9)
                 rodMotion.Reset();
@@ -408,10 +412,11 @@ namespace Ridge.UnityClient
                 // Keep the main trigger's rising edge. Selecting a blueprint
                 // and holding the trigger must not place it automatically.
                 holding = false;
+                k.click |= k.interact && !panelGrab && Tracked(main);
                 if (k.click && !k.back && !k.tab && Tracked(main) && g.Self?.climbing == false)
                     main.SendHapticImpulse(0, .43f, .081f);
                 k.interact = false;
-                k.reload = k.light;
+                k.reload = k.light || auxDown && !k.openPack;
                 k.light = false;
                 k.back |= k.tab;
                 k.tab = false;
@@ -553,7 +558,8 @@ namespace Ridge.UnityClient
                     bool handle = focus.piece?.kind == B.Chest || focus.piece?.Door == true ||
                         focus.piece?.kind==B.Furnace || focus.piece?.kind==B.Bench ||
                         focus.piece?.kind==B.ZipPost || focus.piece?.kind==B.Lantern ||
-                        focus.piece?.kind==B.Catcher || focus.piece?.kind==B.Fire;
+                        focus.piece?.kind==B.Catcher || focus.piece?.kind==B.Fire ||
+                        focus.piece!=null && (Catalog.Trap(focus.piece.kind) || Catalog.Bed(focus.piece.kind));
                     bool pickup = focus.s.id != 0 && !focus.s.Tree;
                     bool loot=focus.loot!=null;
                     if (!grab || !valid)
@@ -563,7 +569,10 @@ namespace Ridge.UnityClient
                         var contact=field?U(fieldPoint-g.Self.p):loot?U(focus.loot.p-g.Self.p)+Vector3.up*.25f:
                             handle?U(focus.piece.p-g.Self.p)+Vector3.up*(focus.piece.Door?1.2f:focus.piece.kind==B.ZipPost?1.35f:.65f):
                             pickup?U((focus.glider>0?focus.s.GliderPoint(focus.glider-1):focus.s.pos)-g.Self.p)+Vector3.up*.35f:U(focus.mate.p-g.Self.p)+Vector3.up*.6f;
-                        holding=Vector3.Distance(mainPosition,contact)<(pickup ? .65f : handle ? .75f : .52f);
+                        // Allow a tracked pull along the pointer for low or overhead objects.
+                        // The host verifies the same hand ray before granting anything.
+                        holding=Vector3.Distance(mainPosition,contact)<(pickup ? .65f : handle ? .75f : .52f) ||
+                            Vector3.Dot(handPose*Vector3.forward,(contact-mainPosition).normalized)>.5f || handle;
                         k.interact=false;
                         heldField=field;heldLoot=loot&&!field;
                         grabAt = mainPosition;
@@ -594,9 +603,9 @@ namespace Ridge.UnityClient
                     if (Catalog.Melee(tool))
                     {
                         k.click = k.held = false;
-                        bool thrust = tool == I.Spear || tool == I.Knife;
-                        bool chop = Catalog.Axe(tool) || tool == I.Pickaxe;
-                        var tip = chop ? mainPosition + handPose * (tool == I.Pickaxe ?
+                        bool thrust = Catalog.Spear(tool) || tool == I.Knife;
+                        bool chop = Catalog.Axe(tool) || Catalog.Pick(tool);
+                        var tip = chop ? mainPosition + handPose * (Catalog.Pick(tool) ?
                             new Vector3(0,.33f,.41f) : new Vector3(0,.405f,.25f)) : mainPosition;
                         var travel = tip - priorBlade;
                         bool stableTrack = valid && tool == priorTool && travel.sqrMagnitude < .24f;
@@ -684,7 +693,7 @@ namespace Ridge.UnityClient
                     }
                     else
                         nocked = false;
-                    if (Catalog.Gun(tool))
+                    if (Catalog.Ranged(tool))
                     {
                         float gap = Vector3.Distance(mainPosition, other);
                         var port = N(mainPosition + stable * U(Belt.Socket(tool)));
@@ -693,12 +702,12 @@ namespace Ridge.UnityClient
                         else if (k.ammo && auxDown) off.SendHapticImpulse(0,.23f,.04f);
                         if (two && gap > .215f && !handling)
                             handPose = Quaternion.LookRotation(other - mainPosition, Vector3.up);
-                        if (k.click && g.Self.cool <= 0 && (tool == I.Rifle ? g.Self.rounds : g.Self.shells) > 0)
+                        if (k.click && g.Self.cool <= 0 && Belt.Loaded(g.Self) > 0)
                             main.SendHapticImpulse(0, .69f, .112f);
                     }
                     if (holding || k.interact)
                         k.click = false;
-                    k.right = (Catalog.Gun(tool) || tool == I.Glass) && Vector3.Dot(forward, handPose * Vector3.forward) > .956f && face.z > .05f && face.z < .57f && Mathf.Abs(face.x) < .25f;
+                    k.right = (Catalog.Ranged(tool) || tool == I.Glass) && Vector3.Dot(forward, handPose * Vector3.forward) > .956f && face.z > .05f && face.z < .57f && Mathf.Abs(face.x) < .25f;
                     if (Vector3.Distance(other, headPos) < .217f && auxDown && !nocked && tool!=I.Rod)
                     {
                         k.openPack = false;

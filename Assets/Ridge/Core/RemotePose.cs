@@ -19,7 +19,7 @@ namespace Ridge
             float pitch = Clip(h.pitch,-1.25f,1.25f);
             support = BodyPoint(-.28f,-.75f,.17f+.16f*stride);
             var pos = BodyPoint(.28f,-.67f,.23f-.13f*stride);
-            if (Catalog.Gun(h.held))
+            if (Catalog.Ranged(h.held))
             {
                 float lift = h.aiming ? 1 : Ease(Sat(remaining/.24f));
                 float kick = Ease(Sat((remaining-.16f)/.22f));
@@ -45,15 +45,15 @@ namespace Ridge
                 support = Vector3.Transform(V(-side*.024f,.018f,-.278f-.253f*draw),bow);
                 return bow;
             }
-            if (h.held == I.Spear || h.held == I.Knife)
+            if (Catalog.Spear(h.held) || h.held == I.Knife)
             {
                 float reach = Sin(u*PI);
                 pos = BodyPoint(.25f-.09f*reach,-.378f+.15f*reach,.1f) + Dir(h.yaw,pitch)*(.138f+.29f*reach);
                 var stab = TR(pos,h.yaw,-pitch-.08f,side*.22f*reach);
-                if (h.held == I.Spear) support = Vector3.Transform(V(0,0,.28f-.19f*reach),stab);
+                if (Catalog.Spear(h.held)) support = Vector3.Transform(V(0,0,.28f-.19f*reach),stab);
                 return stab;
             }
-            if (Catalog.Axe(h.held) || h.held == I.Pickaxe || h.held == I.Sickle || h.held == I.Hammer)
+            if (Catalog.Axe(h.held) || Catalog.Pick(h.held) || h.held == I.Sickle || h.held == I.Hammer)
             {
                 float wind = Sin(PI*Sat(u/.5f));
                 float hit = Ease(Sat((u-.21f)/.3f)) * Ease(Sat((1-u)/.4f));

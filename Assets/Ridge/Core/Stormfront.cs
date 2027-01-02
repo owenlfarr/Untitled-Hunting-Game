@@ -5,8 +5,69 @@ using static Ridge.M;
 
 namespace Ridge
 {
+    public partial class Run
+    {
+        public const float BoltRadius=2.6f, WeatherWarning=2, TempestWarning=1.58f;
+        public float strikeAt;
+        public Vector3 stormMark;
+    }
+
     public partial class Simulation
     {
+        // Only the host picks a location. Keep it fixed so a sidestep works on every client.
+        void StormClock()
+        {
+            if(s.strikeAt<=0 || s.elapsed<s.strikeAt)return;
+            s.strikeAt=0;
+            Lightning(s.stormMark,false);
+        }
+
+        void MarkStorm()
+        {
+            if(s.strikeAt>0 || s.players.Count==0)return;
+            int start=Hash(s.seed,s.serial,s.day)%s.players.Count;
+            for(int i=0;i<s.players.Count;i++)
+            {
+                var h=s.players[(start+i)%s.players.Count];
+                if(!h.online || !h.Alive || h.inCrypt || land.Below(h.p))continue;
+                // Most bolts land out in the landscape. Close ones give two seconds to move.
+                float range=R()<.24f ? 0 : 12+R()*36;
+                var mark=land.Ground(h.p+Dir(s.wind+(R()-.5f)*3)*range);
+                mark.Y=Max(0,mark.Y);
+                s.stormMark=mark;
+                s.strikeAt=s.elapsed+Run.WeatherWarning;
+                foreach(var player in s.players)
+                    if(player.online && player.Alive && D(mark,player.p)<Run.BoltRadius+1 && !Cover(player.p))
+                        player.Say("Lightning / Move out of the circle",Run.WeatherWarning);
+                return;
+            }
+        }
+
+        // Resolve cover at impact, so throwing up a roof during the warning works.
+        internal void Lightning(Vector3 mark,bool tempest)
+        {
+            var contact=land.Ground(mark);
+            contact.Y=Max(0,contact.Y);
+            foreach(var site in land.Near(mark,4))
+                contact.Y=Max(contact.Y,site.RoofHeight(mark));
+            Piece roof=null;
+            foreach(var b in s.structures)
+            {
+                if(b.hp<=0 || !(b.Slab || b.kind==B.Stand || b.kind==B.Ramp))continue;
+                float top=b.Top(mark);
+                if(top>contact.Y){contact.Y=top;roof=b;}
+            }
+            s.lightning=.18f;
+            s.Sound(Sfx.thunder,contact,bolt:true);
+            foreach(var h in s.players)
+            {
+                if(!h.online || !h.Alive || h.inCrypt || D(h.p,contact)>=Run.BoltRadius ||
+                    h.p.Y+2.1f<contact.Y || Cover(h.p))continue;
+                h.damageYaw=Angle(contact-h.p);
+                h.Hurt(tempest?46:s.day<3?15:30,tempest?"Tempest":"Lightning",false);
+            }
+            if(tempest && roof!=null && roof.site==0 && !roof.Indestructible)roof.hp-=42;
+        }
         bool Cover(Vector3 p, float clearance=1.6f)
         {
             if (land.Below(p) || land.UnderMonument(p+Up*clearance)) return true;
@@ -75,7 +136,7 @@ namespace Ridge
                         {
                             a.recovery=7.4f; s.Sound(Sfx.scream,a.p,voiceKind:a.kind);
                             foreach(var h in s.players)
-                                if(h.online && h.Alive && (a.territory==0 || Almanac.Region(h.p,s.seed)==a.territory-1) && D(a.p,h.p)<17 && Visible(a.p+Up*1.5f,h.Eye))
+                                if(h.online && h.Alive && D(a.p,h.p)<17 && Visible(a.p+Up*1.5f,h.Eye))
                                 {
                                     h.energy=Max(0,h.energy-50); h.noise=8;
                                     h.Hurt(13,"Bellwether",false); h.Say("Ringing ears / Break line of sight");
@@ -138,22 +199,22 @@ namespace Ridge
                     else a.windup=0;
                     break;
                 case K.Tempest:
-                    a.air=3.4f+.74f*Sin(a.age*2.1f);
-                    velocity=5; goal+=d<13?1.42f:.32f;
+                    float charge=a.windup>0 ? Ease(1-a.windup/Run.TempestWarning) : 0;
+                    float recoil=Sat((a.recovery-4.7f)/.7f);
+                    float altitude=3.65f+.43f*Sin(a.age*1.82f)+1.36f*charge-.88f*recoil;
+                    a.air+=Clip((altitude-a.air)*dt*5,-dt*6,dt*4);
+                    velocity=Mix(5,1.25f,charge); goal+=(d<13?1.42f:.32f)*(1-charge);
                     if(a.windup>0)
                     {
                         if((a.windup-=dt)<=0)
                         {
-                            s.Sound(Sfx.thunder,a.aim); s.lightning=.16f; a.recovery=5.4f;
-                            foreach(var h in s.players)
-                                if(h.Alive && h.online && D(h.p,a.aim)<2.6f && !Cover(h.p))h.Hurt(46,"Tempest",false);
-                            foreach(var b in s.structures)
-                                if(b.site==0 && b.Slab && D(b.p,a.aim)<2.4f)b.hp-=42;
+                            Lightning(a.aim,true);
+                            a.recovery=5.4f;
                         }
                     }
                     else if(a.recovery<=0 && d<23)
                     {
-                        a.aim=target.p; a.windup=1.58f;
+                        a.aim=target.p; a.windup=Run.TempestWarning;
                         s.Sound(Sfx.wings,a.p,voiceKind:a.kind);target.Say("Lightning / Move or take cover",1.5f);
                     }
                     break;

@@ -38,6 +38,7 @@ namespace Ridge
             k.tab = Tap(Key.Tab);
             k.build = Tap(Key.B);
             k.interact = Tap(Key.E);
+            k.devNight = Tap(Key.L);
             k.spawn = Tap(Key.P);
             k.light = Tap(Key.F);
             k.heal = Tap(Key.H);
@@ -156,6 +157,8 @@ namespace Ridge
                 CloseWindow();
                 return;
             }
+            if (args.Length > 0 && args[0] == "--creative")
+                game.Start(false, creative: true);
             using var mixer = new Soundstage(game, review);
             bool capture = false;
             int frame = 0;

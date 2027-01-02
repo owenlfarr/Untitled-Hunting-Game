@@ -70,23 +70,23 @@ namespace Ridge
                     int j=Hash(i,47,salt)%(i+1);
                     var tmp=walls[i]; walls[i]=walls[j]; walls[j]=tmp;
                 }
-                for(int i=0;i<walls.Count;i++)
+                for(int i=0;i<walls.Count && i<(summit?18:15);i++)
                 {
                     var v=walls[i];
-                    v.item=i<(summit?6:3) ? I.Diamond : summit && i<14 ? I.Froststone :
-                        i<(summit ? 26 : 16) ? I.Sulfur : I.Ore;
-                    v.amount=v.item==I.Diamond ? (summit ? 4 : 3) : v.item==I.Froststone ? 1 : 3;
+                    v.item=i<(summit?3:1) ? I.Diamond : summit && i<6 ? I.Froststone :
+                        i<(summit ? 10 : 5) ? I.Sulfur : I.Ore;
+                    v.amount=v.item==I.Diamond ? (summit ? 2 : 1) : v.item==I.Froststone ? 1 : 2;
                     veins.Add(v);
                 }
                 // The room IDs are disjoint from wall IDs. Vary the genuine deposits
                 // with the seed, with at least one of every disguise available.
-                for(int i=0;i<roofs.Count && i<10;i++)
+                for(int i=0;i<roofs.Count && i<5;i++)
                 {
                     int j=i+Hash(123,i,salt)%(roofs.Count-i);
                     var v=roofs[j]; roofs[j]=roofs[i];
                     v.p+=Up*3.32f;
                     v.item=i==0 ? I.Diamond : i%3==1 ? I.Sulfur : I.Ore;
-                    v.amount=v.item==I.Diamond ? 1 : 3;
+                    v.amount=v.item==I.Diamond ? 1 : 2;
                     veins.Add(v);
                 }
             }
@@ -324,12 +324,12 @@ namespace Ridge
             }
             foreach(var h in s.players)
             {
-                if(!h.online || !h.Alive || !land.Below(h.p)) continue;
+                if(EarlyThreatActive || !h.online || !h.Alive || !land.Below(h.p)) continue;
                 var cave=land.CaveAt(h.p);
                 if(h.p.Z<cave.pos.Z+31) continue;
                 foreach(var lurk in land.MineAt(cave).lures)
                 {
-                    if(s.spent.ContainsKey(lurk.id) || D(h.p,lurk.p)>1.55f) continue;
+                    if(EarlyThreatActive || s.spent.ContainsKey(lurk.id) || D(h.p,lurk.p)>1.55f) continue;
                     for(int n=0;n<5;n++)
                     {
                         float turn=n==0 ? 0 : (n%2==1 ? 1 : -1)*((n+1)/2)*.46f;

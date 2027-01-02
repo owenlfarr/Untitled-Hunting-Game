@@ -8,6 +8,10 @@ namespace Ridge
     public partial class Piece
     {
         public int oreQueued,woodQueued,ironReady;
+        public string TrapHint => kind==B.Tripwire ? open ? "Reset trip line" : "Trip line armed" :
+            kind==B.SpikeMat ? "Spike mat / "+hp+" HP" :
+            open ? kind==B.Loop ? "Collect rabbit" : "Lift fish basket" :
+            fuel>0 ? "Bait set / "+(int)Ceiling(fuel)+" s" : "Set bait / 1 blackberry";
         public float LadderHeight => kind==B.Ladder && fuel>.4f?fuel:2.4f;
     }
     public partial class Hunter
@@ -50,15 +54,7 @@ namespace Ridge
         // Moving a hand across a nearby panel must not change its world target.
         public Piece FurnaceFocus(Hunter h,Wilderness w)
         {
-            if(!h.vr)return Look(h,w).piece;
-            Piece best=null;float distance=3.6f;
-            foreach(var f in structures)
-            {
-                if(f.kind!=B.Furnace || f.hp<=0)continue;
-                float d=Vector3.Distance(f.p,h.p);
-                if(d<distance){best=f;distance=d;}
-            }
-            return best;
+            return ContainerFocus(h,w,B.Furnace);
         }
         public int[] PlacementCost(Piece p)
         {
@@ -144,6 +140,29 @@ namespace Ridge
             }
             if(b.fuel==0 && b.oreQueued>=2 && b.woodQueued>=2 && b.ironReady<99)
             {b.oreQueued-=2;b.woodQueued-=2;b.fuel=23;s.Sound(Sfx.hiss,b.p);}
+        }
+        void WorkTrap(Hunter h,Piece trap)
+        {
+            if(trap.kind==B.Tripwire)
+            {
+                if(trap.open) { trap.open=false; s.Sound(Sfx.latch,trap.p); }
+                h.Say(trap.TrapHint);return;
+            }
+            if(trap.kind==B.SpikeMat || trap.fuel>0){h.Say(trap.TrapHint);return;}
+            if(trap.open)
+            {
+                trap.open=false;
+                bool fish=trap.kind==B.FishPot;
+                Grant(h,fish?I.Fish:I.Meat,1);
+                if(fish) Grant(h,I.Scales,1);
+                else if(R()<.36f) Grant(h,I.Hide,1);
+                s.Sound(fish?Sfx.splash:Sfx.rustle,trap.p);
+                return;
+            }
+            if(!s.creative && h.bag[I.Berry]<1){h.Say("Bait with one blackberry");return;}
+            if(!s.creative)h.bag[I.Berry]--;
+            trap.fuel=(trap.kind==B.FishPot ? 145 : 210)+R()*55;
+            s.Sound(Sfx.latch,trap.p); h.Say(trap.TrapHint);
         }
         void FurnaceTransfer(Hunter h,Act action,int requested)
         {
@@ -284,7 +303,7 @@ namespace Ridge
         int furnaceDrag=-1;
         void FurnaceMenu()
         {
-            var f=S.FurnaceFocus(Self,session.Land);
+            var f=MenuPiece(B.Furnace);
             if(f==null || f.kind!=B.Furnace){page=Page.Play;return;}
             Panel("Furnace");
             if(page!=Page.Furnace){furnaceDrag=-1;return;}

@@ -12,14 +12,23 @@ namespace Ridge
         {
             var other=new Wilderness(w.seed);
             Expect(w.Stops.SequenceEqual(other.Stops),"monument placement agrees between host and guest");
-            Expect(Field.Places.Length==14 && Expedition.All.Length==Field.Places.Length &&
-                Field.Finds.Length==Field.Places.Length && w.Stops.Length>64,"fourteen complete destination records with independent repeat visits");
+            Expect(Field.Places.Length==16 && Expedition.All.Length==Field.Fletcher &&
+                Field.Finds.Length==Field.Fletcher && w.Stops.Length>64,"sixteen complete destination records with independent repeat visits");
+            var old=new Run{seed=w.seed,forgeReady=87,arrowsReady=17};
+            var chest=new Piece{kind=B.Chest,hp=110,site=Field.CacheId(3),box=new Bag()};
+            chest.box.Give(I.Reed,4);
+            old.structures.Add(chest);
+            var migrated=new Simulation(Codec.Decode<Run>(Codec.Encode(old)));
+            var saved=migrated.s;
+            Expect(saved.structures[0].p==migrated.land.SupplyPoint(3) && saved.structures[0].box[I.Reed]==4 &&
+                saved.FinishTime(Field.Forge)==87 && saved.FinishTime(Field.Fletcher)==17 &&
+                saved.forgeReady==0 && saved.arrowsReady==0,"old saves keep workshop orders and relocate stocked monument chests");
             bool spread=true,flat=true,unique=true;
             for(int i=0;i<w.Stops.Length;i++)
             {
                 int type=Wilderness.KindAt(i);
                 var p=w.Stops[i];
-                if(type<11)spread&=Almanac.Region(p,w.seed)==Math.Min(type/2,4);
+                spread&=Almanac.Region(p,w.seed)==Field.RegionFor(type);
                 for(int j=0;j<i;j++)unique&=D(p,w.Stops[j])>=(type==Wilderness.KindAt(j)?810:150);
                 int edge=(int)Wilderness.Extent(type)+3;
                 for(int x=-edge;x<=edge;x+=3)for(int z=-edge;z<=edge;z+=3)
@@ -39,20 +48,20 @@ namespace Ridge
             var host=sim.Join("Surveyor");
             var guest=sim.Join("Reader");
             guest.vr=true;guest.eye=V(0,1.6f,0);
-            foreach(int i in Enumerable.Range(0,Field.Places.Length).Concat(new[]{32,64,w.Stops.Length-1}))
+            foreach(int i in Enumerable.Range(0,Field.Fletcher).Concat(new[]{32,64,w.Stops.Length-3}))
             {
                 guest.bag=new Bag();
                 foreach(bool clue in new[]{true,false})
                 {
                     var point=w.ConsolePoint(i,clue);
-                    guest.p=w.Ground(point-Vector3.UnitZ);
+                    guest.p=w.Ground(point-Vector3.UnitZ);guest.hand=point-guest.p;
                     if(!sim.s.FieldGripPoint(guest,w,out var grip) || grip!=point)throw new Exception("No grip at "+i);
                     sim.Do(guest,new Controls{action=Act.Use,vr=true});
                 }
-                if(!guest.suppliedSites.Contains(i) || guest.bag[Field.Finds[Wilderness.KindAt(i)]]==0)
+                if(!guest.suppliedSites.Contains(i) || !sim.s.structures.Any(b=>b.site==Field.CacheId(i) && b.box[Field.Finds[Wilderness.KindAt(i)]]>0))
                     throw new Exception("No reward at "+i);
             }
-            Expect(guest.suppliedSites.Count==Field.Places.Length+3 && host.discoveries.Count==0 &&
+            Expect(guest.suppliedSites.Count==Field.Fletcher+3 && host.discoveries.Count==0 &&
                    host.restoredSites.Count==0,"every objective works in VR and each player and location has independent progress");
         }
 

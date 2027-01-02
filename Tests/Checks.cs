@@ -127,7 +127,7 @@ namespace Ridge
                 var c = new Controls { action = Act.Use };
                 h.yaw = Angle(V(1.45f, 0, 2.3f));
                 h2.p = h.p;
-                h2.yaw = h.yaw;
+                h2.yaw = h.yaw; h.pitch=h2.pitch=-.506f;
                 a.Do(h, c);
                 a.Do(h2, c);
                 Expect(h.bag[I.Stick] + h2.bag[I.Stick] == 3, "gathered items cannot be taken twice");
@@ -143,24 +143,24 @@ namespace Ridge
                 a.s.structures.Remove(bench);
                 h.bag.Give(I.Rock, 2);
                 h.bag.Give(I.Wood, 5);
-                h.yaw = 0;
+                h.yaw = h.pitch = 0;
                 a.Do(h, new Controls { action = Act.Place, arg = 0 });
                 Expect(a.s.structures.Count(x => x.site == 0) == 1, "campfire placement");
                 int before = h.bag[I.Wood];
                 a.Do(h, new Controls { action = Act.Place, arg = 0 });
                 Expect(a.s.structures.Count(x => x.site == 0) == 1 && before == h.bag[I.Wood], "overlapping placement rejected without cost");
-                h.p = a.land.Point(0, 1.5f);
+                h.p = a.land.Point(0, 1.5f); h.pitch=-.84f;
                 h.bag.Give(I.Meat, 1);
                 a.Do(h, c);
                 Expect(h.bag[I.Steak] == 1 && h.bag[I.Meat] == 0, "campfire roasting");
                 h.bag.Give(I.Dirty, 1);
                 a.Do(h, c);
                 Expect(h.bag[I.Water] == 3 && h.bag[I.Dirty] == 0, "water purification");
-                h2.Hurt(200);
+                h2.p=h.p+Vector3.UnitX;h2.Hurt(200);
                 a.Tick(.025f);
-                Expect(!a.s.ended && h2.down > 0, "one player down");
+                Expect(!a.s.ended && h2.down > 0, "one player down");h.yaw=1.57f; h.pitch=-.86f;
                 a.Do(h, c);
-                Expect(h2.Alive, "cooperative revival");
+                Expect(h2.Alive, "cooperative revival");h2.p=h.p;h.yaw=h.pitch=0;
                 a.s.clock = 359.99f;
                 a.Tick(.025f);
                 Expect(a.s.Night, "six minutes to nightfall");
@@ -173,7 +173,10 @@ namespace Ridge
                 Expect(a.s.animals.Count(x => x.Monster) == 1, "no immediate double spawn");
                 a.s.animals.First(x=>x.Monster).age=30;
                 a.s.nextEvent=0;a.Tick(.025f);
-                Expect(a.s.animals.Count(x=>x.Monster)==2,"co-op allows second threat");
+                Expect(a.s.animals.Count(x=>x.Monster)==1,"single first-night threat even in co-op");
+                a.s.day=3; a.s.nextEvent=0; a.Tick(.025f);
+                Expect(a.s.animals.Count(x=>x.Monster)==2,"night three allows a second threat");
+                a.s.day=1;
                 var camp = a.land.Sites.First(z => z.kind == Node.Camp);
                 a.s.spent[camp.id] = 0;
                 var tree = a.land.Near(h.p, 14).First(spt => spt.Tree);
@@ -187,7 +190,7 @@ namespace Ridge
                 var copy = Codec.Decode<Run>(Codec.Encode(a.s));
                 Expect(copy.players[0].p == h.p && copy.structures.Count(x => x.site == 0) == 2 && copy.players[0].bag[I.Water] == 3, "save round trip");
                 h.Hurt(200);
-                h2.Hurt(200);
+                h2.p=h.p+Vector3.UnitX;h2.Hurt(200);
                 a.Tick(.025f);
                 Expect(a.s.ended, "party wipe");
                 foreach (var k in Enum.GetValues<K>())
@@ -231,6 +234,24 @@ namespace Ridge
                 {
                     again.Start("Oak", false, false);
                     Expect(again.Me.bag[I.Wood] == 2 && again.State.day == 1 && again.scores.Count == 1, "wipe reset with no equipment carried");
+                }
+                var sandbox = Path.Combine(root, "creative-start");
+                using (var play = new Game(sandbox))
+                {
+                    play.Start(false, seed: 5426, creative: true);
+                    Expect(play.Live && play.S.creative && play.Self.invulnerable && play.S.day == 100 &&
+                        play.S.clock == 360 && play.S.BloodMoon, "new Creative world starts on night 100");
+                    play.Step(new Keys(), .05f);
+                    Expect(play.S.day == 100 && play.S.clock > 360 && play.S.Night, "Creative night advances normally");
+                    play.S.day = 101;
+                    play.S.clock = 72;
+                    play.session.Checkpoint();
+                }
+                using (var saved = new Session(sandbox))
+                {
+                    saved.Start("Oak", false, true);
+                    Expect(saved.State.creative && saved.State.day == 101 && saved.State.clock == 72,
+                        "loading a Creative world preserves its saved time");
                 }
                 Network(root);
                 using (var g = new Game(Path.Combine(root, "ui")))
@@ -339,9 +360,9 @@ namespace Ridge
                 Pump(() => clients[1].State.Find(id).light);
                 Expect(clients[1].State.Find(id).light, "guest action replicated to teammate");
                 Expect(clients[1].State.Find(id).held == I.Knife, "back-to-back equip and light commands preserved");
-                host.State.Find(id).Hurt(200);
+                host.State.Find(id).p=host.Me.p+Vector3.UnitZ; host.State.Find(id).Hurt(200);
                 Pump(() => guest.Me.hp == 0);
-                host.Update(.05f, new Controls { action = Act.Use });
+                host.Update(.05f, new Controls { action = Act.Use,pitch=-.82f });
                 Pump(() => guest.Me.Alive);
                 Expect(guest.Me.Alive, "revival replicated");
                 guest.Dispose();

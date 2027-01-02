@@ -36,18 +36,29 @@ namespace Ridge
             Expect(h.discoveries.Contains(0) && !h.discoveries.Contains(Field.Places.Length),"seeing one station does not reveal another");
             g.Step(new Keys{click=true,mx=578,my=222},.02f);
             Expect(g.page==Page.Play && g.settings.pinned[g.settings.pinIndex] && g.settings.pins[g.settings.pinIndex]==w.Entrance(0),"field log pins the discovered entrance");
-            Vector3 Access(bool clue)=>w.Ground(w.ConsolePoint(0,clue)-Vector3.UnitZ);
-            h.p=Access(false);Use();
-            Expect(h.bag[I.Camera]==0,"a locked supply station cannot be looted first");
-            h.p=Access(true);Use();
+            void Face(Vector3 p)
+            {
+                h.p=w.Ground(p-Vector3.UnitZ*1.5f);
+                h.yaw=0;h.pitch=System.MathF.Atan2(p.Y-h.Eye.Y,1.5f);
+            }
+            Face(w.ConsolePoint(0,false));Use();
+            Expect(h.bag[I.Camera]==0 && !h.suppliedSites.Contains(0),"a locked supply station cannot be looted first");
+            Face(w.ConsolePoint(0,true));Use();
             Expect(h.restoredSites.Contains(0) && !h.suppliedSites.Contains(0),"reading the dispatch unlocks the infirmary");
-            h.p=Access(false);Use();Use();
-            Expect(h.bag[I.Camera]==1 && h.bag[I.Film]==6,"one camera supply per day");
+            Face(w.ConsolePoint(0,false));Use();
             var copy=s.SnapshotCopy();
             var playerCopy=Codec.Decode<Run>(Codec.Encode(copy)).players[0];
             Expect(playerCopy.discoveries.Contains(0) && playerCopy.restoredSites.Contains(0) && playerCopy.suppliedSites.Contains(0) &&
                 !ReferenceEquals(copy.players[0].discoveries,h.discoveries),"journal survives save and multiplayer snapshot");
-            h.p=w.Moon(0);
+            Face(w.SupplyPoint(0)+Up*.56f);
+            Use();
+            var crate=s.CacheFocus(h,w);
+            Expect(crate!=null && crate.open,"ranger station has an interactive crate");
+            sim.Do(h,new Controls{action=Act.TakeStack,arg=(int)I.Camera});
+            sim.Do(h,new Controls{action=Act.TakeStack,arg=(int)I.Film});
+            Use();
+            Expect(h.bag[I.Camera]==1 && h.bag[I.Film]==6 && crate.box[I.Camera]==0,"one shared camera supply");
+            Face(w.Moon(0)+Up*.42f);
             Expect(s.FieldPrompt(h,w,out _,out _)==null,"no daylight moonflowers");
             s.clock=361;Use();Use();
             Expect(h.bag[I.Moonflower]==2,"night flowers harvest once");
@@ -59,17 +70,17 @@ namespace Ridge
             }
             Expect(seen==127,"all seven events can occur");
             s.nightDay=s.day=1;
-            h.p=w.EventPoint(2);Use();
+            Face(w.EventPoint(2)+Up);Use();
             Expect(h.onTrain,"midnight train boarding");
             s.clock=510;
             sim.Locomotion(h,new Controls(),.02f,true,out _);
             Expect(D(h.p,w.EventPoint(2))>10,"train carries rider");
             Use();
-            Expect(!h.onTrain && h.bag[I.Silver]==4 && !s.Happening(2),"mail car loot and safe exit");
-            h.p=w.EventPoint(4);Use();
+            Expect(!h.onTrain && h.bag[I.Silver]==2 && h.bag[I.Shell]==0 && !s.Happening(2),"mail car loot and safe exit");
+            Face(w.EventPoint(4)+Up);Use();
             Expect(h.inCrypt && h.p.Y<w.EventPoint(4).Y-10,"bell opens underground crypt");
             h.p+=Vector3.UnitZ*5;Use();Use();
-            Expect(!h.inCrypt && h.bag[I.Relic]==2,"crypt reward and return");
+            Expect(!h.inCrypt && h.bag[I.Relic]==1 && h.bag[I.Diamond]==0,"crypt reward and return");
             h.p=w.Point(0,0);
             var subject=sim.AddAnimal(K.Watcher,w.Point(0,6));
             h.held=I.Camera;h.yaw=0;h.pitch=0;h.cool=0;
@@ -106,7 +117,8 @@ namespace Ridge
             Expect(restored.mounted==bit && restored.players[0].bag[I.Soul]==1 && restored.players[0].photographed==bit &&
                 restored.structures.Any(t=>t.kind==B.Trophy && t.postId==(int)K.Watcher),
                 "trophy material cost, physical display and persistent research");
-            s.structures.Clear(); // keep independent crafting check
+            g.devTimber=false; // Exercise the normal crafting cost without the playtest refill.
+            s.structures.Clear();
             s.structures.Add(new Piece{kind=B.Bench,hp=100,p=h.p});
             h.bag=new Bag();h.bag[I.Wood]=1;g.page=Page.Craft;g.select=0;
             g.Step(new Keys{click=true,mx=781,my=168},.04f);
@@ -116,12 +128,12 @@ namespace Ridge
             sim.Do(h,new Controls{action=Act.Equip,arg=(int)I.Nightfish});
             Expect(h.staminaUntil>s.elapsed && h.bag[I.Nightfish]==0,"nightfish effect expires on world time");
             var cave=w.Sites.First(x=>x.kind==Node.Cave);
-            h.p=w.Cap(cave);s.clock=400;s.nightDay=s.day;Use();
+            h.p=w.Cap(cave)-Vector3.UnitZ;h.p.Y=w.Surface(h.p);h.yaw=0;h.pitch=System.MathF.Atan2(w.Cap(cave).Y+.29f-h.Eye.Y,1);s.clock=400;s.nightDay=s.day;Use();
             Expect(h.bag[I.Ghostcap]==2,"night mushrooms inside a cave");
-            s.day=s.nightDay=5;s.claimed=0;h.p=w.EventPoint(6);Use();
+            s.day=s.nightDay=5;s.claimed=0;Face(w.EventPoint(6)+Up);Use();
             Expect(h.bag[I.Rifle]==0 && !s.Gone(cave.id),"black market rejects other currency");
             h.bag[I.HollowTrophy]=1;Use();
-            Expect(h.bag[I.Rifle]==1 && h.bag[I.HollowTrophy]==0,"black market takes exactly one trophy");
+            Expect(h.bag[I.Lockwork]==1 && h.bag[I.Rifle]==0 && h.bag[I.HollowTrophy]==0,"black market takes exactly one trophy");
         }
     }
 }

@@ -27,6 +27,7 @@ namespace Ridge
             copy.traveller = traveller?.Copy();
             copy.cables = new List<ZipCable>(cables);
             copy.ambushes = new List<Ambush>(ambushes);
+            copy.workOrders=new Dictionary<int,float>(workOrders);
             copy.spent = new Dictionary<int,int>(spent);
             copy.sounds = new List<Cue>(sounds);
             copy.timber = new List<Timber>(timber);

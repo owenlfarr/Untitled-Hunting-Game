@@ -120,6 +120,21 @@ namespace Ridge
                 if(distance>(mobile?190:320))continue;
                 int kind=Wilderness.KindAt(i);
                 Put(Get("outpost"+kind,()=>MonumentPlan.For(kind).g),p);
+                if(kind>=Field.Fletcher && D(p,eye)<36)
+                {
+                    float done=state.FinishTime(i);
+                    var port=land.StationPoint(i);
+                    Blob(port,done==0?Art.Brass:done>state.elapsed?0xf56827:0x75efbc,.103f,.069f,.078f,6);
+                    if(done>state.elapsed)
+                    {
+                        float pulse=.5f+.5f*Sin(time*7);
+                        if(kind==Field.Forge)
+                            Blob(port+V(0,.21f,.44f),0xff7124,.38f,.112f+.14f*pulse,.18f,7);
+                        else Rod(port+V(-.47f,.04f,.22f),port+V(.46f,.16f+.15f*pulse,.22f),.036f,Art.Bone);
+                    }
+                    else if(done>0)
+                        Put(tool(kind==Field.Forge?I.Lockwork:I.Bolt),port+V(.45f,.12f,.16f));
+                }
                 if(kind==5)
                 {
                     if(i==5)
@@ -132,7 +147,7 @@ namespace Ridge
                 if(distance>55)continue;
                 bool ready=surveyor.restoredSites.Contains(i), spent=surveyor.suppliedSites.Contains(i);
                 var point=land.ConsolePoint(i,!ready);
-                if(!spent)
+                if(kind<Field.Fletcher && !spent)
                 {
                     float pulse=.067f+.015f*Sin(time*3);
                     Blob(point+Up*(ready?.17f:.45f),ready?0x71ebd4:0xffbf57,pulse,pulse,pulse,5);

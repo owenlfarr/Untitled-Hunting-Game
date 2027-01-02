@@ -84,14 +84,16 @@ namespace Ridge
 
         public static int First(int region) => Array.FindIndex(Book,e=>e.region==region);
         public static int Count(int region) => (region==Names.Length-1 ? Book.Length : First(region+1))-First(region);
-        public static K Choose(int region, int day, int encounter, float roll)
+        // Regions group journal entries only. Any unlocked species can hunt anywhere.
+        public static K Choose(int day, int encounter, float roll)
         {
-            int start = First(region), count = 1;
-            while (count < Count(region) && Book[start + count].night <= day) count++;
-            if (day == 1 && region == 0 && encounter == 0) return K.Watcher;
-            if (encounter == 0 && Book[start+count-1].night == day) return Book[start+count-1].kind;
-            int index = encounter < count ? encounter : Math.Min(count - 1,(int)(roll*count));
-            return Book[start + index].kind;
+            if(day==1 && encounter==0)return K.Watcher;
+            int count=0;
+            foreach(var e in Book)if(e.night<=day)count++;
+            int index=Math.Min(count-1,(int)(roll*count));
+            foreach(var e in Book)
+                if(e.night<=day && index--==0)return e.kind;
+            return K.Watcher;
         }
     }
 }
@@ -173,7 +175,7 @@ namespace Ridge
             int total=Almanac.Book.Length + (Known(K.Longman) ? 2 : Known(K.HollowKing) ? 1 : 0);
             leaf=(leaf+total+(k.wheel<0?1:k.wheel>0?-1:0))%total;
             for(int i=0;i<5;i++)
-                if(Button(Almanac.Names[i],212+171*i,157,166,38,i==journal[leaf].region,18)) leaf=Almanac.First(i);
+                if(Button("Volume "+(i+1),212+171*i,157,166,38,i==journal[leaf].region,18)) leaf=Almanac.First(i);
             int area=journal[leaf].region, start=Almanac.First(area);
             for(int i=0;i<Almanac.Count(area);i++)
                 if(Button(Known(Almanac.Book[start+i].kind) ? Almanac.Book[start+i].Name : "Unidentified",212+855/Almanac.Count(area)*i,202,855/Almanac.Count(area)-6,37,leaf==start+i,18)) leaf=start+i;
@@ -189,7 +191,7 @@ namespace Ridge
                 Text("NO SIGHTING",529,330,26,Amber);
                 Text("Observe this visitor to fill the page.",529,388,21);
                 if(Live && (Self.tracked&(1<<(int)e.kind))!=0)
-                    Text("TRACKS   /   "+Almanac.Names[e.region]+"   /   Night "+e.night+"+",529,437,19,Sea);
+                    Text("TRACKS   /   All regions   /   Night "+e.night+"+",529,437,19,Sea);
             }
             else
             {
@@ -214,7 +216,7 @@ namespace Ridge
             Text(e.Name.ToUpperInvariant(),525,269,27,Paper);
             Text(photo?"PHOTO":"SKETCH",962,273,17,Amber);
             Text(photo?e.sign:"Photograph it for a detailed plate.",525,304,18,photo?Paper:Ghost);
-            Text(trail?Almanac.Names[e.region]+"   /   Night "+e.night+"+":"Follow fresh tracks to learn its range.",525,336,18,trail?Sea:Ghost);
+            Text(trail?"All regions   /   Night "+e.night+"+":"Follow fresh tracks to learn its range.",525,336,18,trail?Sea:Ghost);
             Text(escaped?e.danger:"Survive an encounter until dawn for tactics.",525,368,18,escaped?Paper:Ghost);
             Text(wounded?e.counter:"Injure it to discover a weakness.",525,400,18,wounded?Sea:Ghost);
             Rect(525,435,505,1,0x6d7258);

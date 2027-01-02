@@ -34,11 +34,11 @@ namespace Ridge
     }
     public enum I
     {
-        None, Axe, Bow, Knife, Rifle, Shotgun, Glass, Torch, Arrow, Round, Shell, Wood, Rock, Stick, Fiber, Berry, Hide, Scrap, Cloth, Meat, Steak, Water, Dirty, Wrap, Coat, Battery, Lamp, Trap, Canteen, Spear, Maul, Saber, Jerky, Tonic, Vest, Splint, Hammer, Rod, IronAxe, SteelAxe, Pickaxe, Sickle, Ore, Sulfur, Iron, Fish, Fillet, Poultry, RoastBird, Venison, Haunch, Stew, Corn, Bean, Squash, Glider, Diamond, Scales, ScaleArmor, Froststone, Hardwood, Herb, Obsidian, Crystal, Coal, Silver, Reed, Venom, Marshfish, Relic, Artifact, Moonflower, Ghostcap, Resin, Nightfish, Soul, StarMetal, Camera, Film, Salve, Elixir, HollowTrophy, WhistlerTrophy, WatcherTrophy, MimicTrophy, BurrowerTrophy, LongmanTrophy, SilbonTrophy, MothmanTrophy, WendigoTrophy, WechugeTrophy, RakerTrophy, BellwetherTrophy, WidowTrophy, WardenTrophy, TempestTrophy, HollowKingTrophy, HidebehindTrophy, Count
+        None, Axe, Bow, Knife, Rifle, Shotgun, Glass, Torch, Arrow, Round, Shell, Wood, Rock, Stick, Fiber, Berry, Hide, Scrap, Cloth, Meat, Steak, Water, Dirty, Wrap, Coat, Battery, Lamp, Trap, Canteen, Spear, Maul, Saber, Jerky, Tonic, Vest, Splint, Hammer, Rod, IronAxe, SteelAxe, Pickaxe, Sickle, Ore, Sulfur, Iron, Fish, Fillet, Poultry, RoastBird, Venison, Haunch, Stew, Corn, Bean, Squash, Glider, Diamond, Scales, ScaleArmor, Froststone, Hardwood, Herb, Obsidian, Crystal, Coal, Silver, Reed, Venom, Marshfish, Relic, Artifact, Moonflower, Ghostcap, Resin, Nightfish, Soul, StarMetal, Camera, Film, Salve, Elixir, HollowTrophy, WhistlerTrophy, WatcherTrophy, MimicTrophy, BurrowerTrophy, LongmanTrophy, SilbonTrophy, MothmanTrophy, WendigoTrophy, WechugeTrophy, RakerTrophy, BellwetherTrophy, WidowTrophy, WardenTrophy, TempestTrophy, HollowKingTrophy, HidebehindTrophy, IronPick, Crossbow, Bolt, Pike, Club, TrailRifle, Lever, Single, Lockwork, Count
     }
     public enum B
     {
-        Fire, Floor, Wall, Window, Door, Roof, Ramp, Fence, Chest, Bench, Catcher, Spikes, Stand, Snare, Footing, Frame, Gate, Lantern, Garden, Furnace, HalfFloor, QuarterFloor, Rail, Wicket, BeanBed, SquashBed, Beacon, ZipPost, Ladder, Trophy
+        Fire, Floor, Wall, Window, Door, Roof, Ramp, Fence, Chest, Bench, Catcher, Spikes, Stand, Snare, Footing, Frame, Gate, Lantern, Garden, Furnace, HalfFloor, QuarterFloor, Rail, Wicket, BeanBed, SquashBed, Beacon, ZipPost, Ladder, Trophy, FishPot, Loop, SpikeMat, Tripwire
     }
     public enum K
     {
@@ -84,7 +84,7 @@ namespace Ridge
     }
     public static class Catalog
     {
-        static readonly string[] items = { "Empty", "Hatchet", "Longbow", "Field knife", "Rifle", "Shotgun", "Binoculars", "Pitch torch", "Arrow", "Cartridge", "Shell", "Timber", "Stone", "Stick", "Fiber", "Blackberry", "Pelt", "Scrap", "Cloth", "Raw meat", "Roast", "Drinking water", "Creek water", "Bandage", "Hide coat", "Battery", "Flashlight", "Jaw trap", "Canteen", "Hunting spear", "War hammer", "Machete", "Dried venison", "Berry cordial", "Plate vest", "Trauma kit", "Claw hammer", "Fishing rod", "Iron axe", "Steel axe", "Pickaxe", "Sickle", "Iron ore", "Sulfur", "Iron bar", "Trout", "Grilled trout", "Raw fowl", "Roast fowl", "Venison", "Seared venison", "Hunter stew", "Sweet corn", "Snap beans", "Squash", "Hang glider", "Diamond", "Fish scales", "Scale armor", "Froststone", "Hardwood", "Healing herb", "Obsidian", "Peak crystal", "Coal", "Silver", "River reed", "Venom", "Marsh bass", "Cursed relic", "Old artifact", "Moonflower", "Ghost mushroom", "Black resin", "Nightfish", "Soul fragment", "Meteor iron", "Film camera", "Camera film", "Moon salve", "Ghost tonic", "Hollow trophy", "Whistler trophy", "Watcher trophy", "Mimic trophy", "Burrower trophy", "Longman trophy", "Silbon trophy", "Mothman trophy", "Wendigo trophy", "Wechuge trophy", "Raker trophy", "Bellwether trophy", "Widow trophy", "Warden trophy", "Tempest trophy", "HollowKing trophy", "Hidebehind trophy" };
+        static readonly string[] items = { "Empty", "Hatchet", "Longbow", "Field knife", "Rifle", "Shotgun", "Binoculars", "Pitch torch", "Arrow", "Cartridge", "Shell", "Timber", "Stone", "Stick", "Fiber", "Blackberry", "Pelt", "Scrap", "Cloth", "Raw meat", "Roast", "Drinking water", "Creek water", "Bandage", "Hide coat", "Battery", "Flashlight", "Jaw trap", "Canteen", "Hunting spear", "War hammer", "Machete", "Dried venison", "Berry cordial", "Plate vest", "Trauma kit", "Claw hammer", "Fishing rod", "Iron axe", "Steel axe", "Pickaxe", "Sickle", "Iron ore", "Sulfur", "Iron bar", "Trout", "Grilled trout", "Raw fowl", "Roast fowl", "Venison", "Seared venison", "Hunter stew", "Sweet corn", "Snap beans", "Squash", "Hang glider", "Diamond", "Fish scales", "Scale armor", "Froststone", "Hardwood", "Healing herb", "Obsidian", "Peak crystal", "Coal", "Silver", "River reed", "Venom", "Marsh bass", "Cursed relic", "Old artifact", "Moonflower", "Ghost mushroom", "Black resin", "Nightfish", "Soul fragment", "Meteor iron", "Film camera", "Camera film", "Moon salve", "Ghost tonic", "Hollow trophy", "Whistler trophy", "Watcher trophy", "Mimic trophy", "Burrower trophy", "Longman trophy", "Silbon trophy", "Mothman trophy", "Wendigo trophy", "Wechuge trophy", "Raker trophy", "Bellwether trophy", "Widow trophy", "Warden trophy", "Tempest trophy", "HollowKing trophy", "Hidebehind trophy", "Iron pickaxe", "Crossbow", "Bolt", "Boar spear", "Stone club", "Trail rifle", "Lever carbine", "Break shotgun", "Lockwork" };
         public static string Name(I i) => items[(int)i];
         public static string Cost(int[] c)
         {
@@ -105,8 +105,8 @@ namespace Ridge
         new Recipe(I.Vest,1,true,h,3,c,3,m,6),
         new Recipe(I.Jerky,2,true,(int)I.Steak,1,(int)I.Berry,2),
         new Recipe(I.Tonic,1,true,(int)I.Berry,4,(int)I.Water,1),new Recipe(I.Splint,1,true,(int)I.Wrap,2,t,2,c,1),
-        new Recipe(I.Lamp,1,true,m,3,(int)I.Battery,1),new Recipe(I.Round,4,true,(int)I.Iron,1,(int)I.Sulfur,2),new Recipe(I.Shell,3,true,m,3,(int)I.Sulfur,2),
-        new Recipe(I.Rifle,1,true,m,16,(int)I.Iron,7,(int)I.Glass,1,h,3),new Recipe(I.Shotgun,1,true,m,12,w,8,h,2,(int)I.Iron,5),
+        new Recipe(I.Lamp,1,true,m,3,(int)I.Battery,1),new Recipe(I.Round,2,true,(int)I.Iron,1,(int)I.Sulfur,2),new Recipe(I.Shell,2,true,m,3,(int)I.Sulfur,2),
+        new Recipe(I.Rifle,1,true,m,14,(int)I.Iron,7,(int)I.Glass,1,(int)I.Lockwork,1),new Recipe(I.Shotgun,1,true,m,10,w,8,(int)I.Lockwork,1,(int)I.Iron,5),
         new Recipe(I.Rod,1,true,t,3,f,4),
         new Recipe(I.IronAxe,1,true,w,4,(int)I.Iron,3),new Recipe(I.SteelAxe,1,true,(int)I.IronAxe,1,m,7,h,2,(int)I.Iron,5),
         new Recipe(I.Pickaxe,1,true,w,3,r,6,f,3),new Recipe(I.Sickle,1,true,(int)I.Iron,1,t,3,f,2),
@@ -120,10 +120,17 @@ namespace Ridge
         new Recipe(I.Film,6,true,c,1,(int)I.Coal,1,(int)I.Silver,1),
         new Recipe(I.Salve,2,true,(int)I.Moonflower,1,(int)I.Herb,1,c,1),
         new Recipe(I.Elixir,2,true,(int)I.Ghostcap,1,(int)I.Water,1,(int)I.Reed,1),
-        new Recipe(I.SteelAxe,1,true,(int)I.Obsidian,2,(int)I.Resin,1,(int)I.Hardwood,2),
+        new Recipe(I.SteelAxe,1,true,(int)I.IronAxe,1,(int)I.Obsidian,2,(int)I.Resin,1,(int)I.Hardwood,2),
         new Recipe(I.Arrow,12,true,(int)I.Reed,2,(int)I.Venom,1,r,1),
-        new Recipe(I.Iron,6,true,(int)I.StarMetal,1),
-        new Recipe(I.Diamond,2,true,(int)I.Crystal,2,(int)I.Relic,1,(int)I.Artifact,1),
+        new Recipe(I.Iron,2,true,(int)I.StarMetal,1),
+        new Recipe(I.IronPick,1,true,(int)I.Pickaxe,1,(int)I.Iron,4,m,3,h,1),
+        new Recipe(I.Club,1,true,t,2,r,2,f,1),
+        new Recipe(I.Pike,1,true,(int)I.Hardwood,1,(int)I.Iron,1,f,3),
+        new Recipe(I.Crossbow,1,true,w,7,m,4,f,6,h,1),
+        new Recipe(I.Bolt,4,true,t,3,m,1,f,1),
+        new Recipe(I.Single,1,true,(int)I.Lockwork,1,w,6,m,4,(int)I.Iron,2),
+        new Recipe(I.TrailRifle,1,true,(int)I.Lockwork,1,h,2,m,5,(int)I.Iron,3),
+        new Recipe(I.Lever,1,true,(int)I.Lockwork,1,(int)I.Hardwood,2,m,9,(int)I.Iron,5),
         new Recipe(I.Fillet,3,true,(int)I.Marshfish,1),
         new Recipe(I.Stew,2,true,(int)I.Fillet,1,(int)I.Corn,1,(int)I.Bean,1,(int)I.Water,1)
     };
@@ -142,7 +149,11 @@ namespace Ridge
         new Blueprint("Diamond beacon",440,(int)I.Diamond,20),
         new Blueprint("Zipline post",260,w,18,m,5,(int)I.Iron,3),
         new Blueprint("Ladder",110,t,6,f,2),
-        new Blueprint("Trophy display",100,(int)I.Soul,1,(int)I.Hardwood,1)
+        new Blueprint("Trophy display",100,(int)I.Soul,1,(int)I.Hardwood,1),
+        new Blueprint("Fish basket",65,t,6,f,5),
+        new Blueprint("Rabbit snare",45,t,3,f,3),
+        new Blueprint("Spike mat",85,w,4,t,7,f,2),
+        new Blueprint("Trip line",55,t,4,f,5,m,1)
     };
         public static string[] Notes ={
         "WARDEN LOG    /    06 OCT\n\nThree deer on the salt lick. Four reflections in the creek.\nI broke camp before the sun went down.",
@@ -159,11 +170,19 @@ namespace Ridge
         public static int HP(K k) => Health[(int)k];
         public static float Size(K k) => Sizes[(int)k];
         public static bool Axe(I i) => i == I.Axe || i == I.IronAxe || i == I.SteelAxe;
-        public static bool Melee(I i) => Axe(i) || i == I.Pickaxe || i == I.Sickle || i == I.Knife || i == I.Spear;
-        public static bool Tool(I i) => i > I.None && i <= I.Torch || i == I.Lamp || i == I.Rod || i==I.Glider || i==I.Camera || Melee(i);
+        public static bool Melee(I i) => Axe(i) || Pick(i) || i == I.Club || i == I.Pike || i == I.Sickle || i == I.Knife || i == I.Spear;
+        public static bool Tool(I i) => i > I.None && i <= I.Torch || i == I.Lamp || i == I.Rod || i==I.Glider || i==I.Camera || Melee(i) || Ranged(i);
         public static bool Food(I i) => Produce(i) || i == I.Berry || i == I.Water || i == I.Steak || i == I.Jerky || i == I.Tonic || i == I.Fillet || i == I.RoastBird || i == I.Haunch || i == I.Stew;
         public static I Raw(Bag b) => b[I.Fish]>0 ? I.Fish : b[I.Poultry]>0 ? I.Poultry : b[I.Venison]>0 ? I.Venison : b[I.Meat]>0 ? I.Meat : I.None;
-        public static bool Gun(I i) => i == I.Rifle || i == I.Shotgun;
+        public static bool Pick(I i) => i == I.Pickaxe || i == I.IronPick;
+        public static bool Spear(I i) => i == I.Spear || i == I.Pike;
+        public static bool Scatter(I i) => i == I.Shotgun || i == I.Single;
+        public static bool Gun(I i) => Scatter(i) || i == I.Rifle || i == I.TrailRifle || i == I.Lever;
+        public static bool Ranged(I i) => Gun(i) || i == I.Crossbow;
+        public static int Unlock(I i) => i==I.Rifle ? 6 : i==I.Shotgun || i==I.Lever ? 5 : Gun(i) ? 4 : 1;
+        public static bool HardOre(I i) => i==I.Diamond || i==I.Froststone;
+        public static bool TrophyItem(I i) => i>=I.HollowTrophy && i<=I.HidebehindTrophy;
+        public static bool Trap(B b) => b>=B.FishPot && b<=B.Tripwire;
         public static bool Produce(I i) => i == I.Corn || i == I.Bean || i == I.Squash;
         public static bool Bed(B b) => b == B.Garden || b == B.BeanBed || b == B.SquashBed;
         public static I Crop(B b) => b == B.BeanBed ? I.Bean : b == B.SquashBed ? I.Squash : I.Corn;
@@ -179,7 +198,7 @@ namespace Ridge
         void Upgrade(System.Runtime.Serialization.StreamingContext _)
         {
             if (qty == null) return;
-            if (qty.Length==(int)I.Hardwood || qty.Length == 40 || qty.Length == (int)I.Corn || qty.Length==(int)I.Glider || qty.Length==(int)I.Diamond) Array.Resize(ref qty,(int)I.Count);
+            if (qty.Length==(int)I.IronPick || qty.Length==(int)I.Hardwood || qty.Length == 40 || qty.Length == (int)I.Corn || qty.Length==(int)I.Glider || qty.Length==(int)I.Diamond) Array.Resize(ref qty,(int)I.Count);
             if (qty.Length != (int)I.Count) return;
             int retired = this[I.Maul] + this[I.Hammer] + this[I.Saber];
             if (retired > 0)

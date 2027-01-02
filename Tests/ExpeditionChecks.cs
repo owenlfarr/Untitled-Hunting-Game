@@ -9,8 +9,89 @@ namespace Ridge
 {
     public static partial class Checks
     {
+        static void LightningChecks()
+        {
+            var sim=new Simulation(new Run{seed=7524,day=12,spawn=999,nextWeather=999,nextEvent=999});
+            var s=sim.s;
+            var h=sim.Join("Rowan");
+            var guest=sim.Join("Robin");
+            var mark=h.p;
+            guest.p=mark+Vector3.UnitX;
+            s.stormMark=mark;s.strikeAt=.5f;
+            for(int i=0;i<10;i++)sim.Tick(.025f);
+            var forecast=Codec.Decode<Run>(Codec.Encode(s.SnapshotCopy()));
+            Expect(forecast.stormMark==mark && forecast.strikeAt==.5f && h.hp==100,
+                "delayed lightning mark survives a network snapshot");
+            guest.p=sim.land.Ground(mark+Vector3.UnitZ*4);
+            for(int i=0;i<20;i++)sim.Tick(.025f);
+            var hit=s.sounds.Single(q=>q.bolt);
+            Expect(h.hp==70 && h.cause=="Lightning" && guest.hp==100 && s.strikeAt==0 && D(hit.p,mark)<.01f,
+                "weather bolt lands once at the locked mark and can be dodged");
+            var snapshot=Codec.Decode<Run>(Codec.Encode(s.SnapshotCopy()));
+            Expect(new Frame{run=snapshot}.Valid() && snapshot.sounds.Any(q=>q.bolt && q.p==hit.p),
+                "shared impact carries the same thunder and strike coordinates");
+            foreach(bool mobile in new[]{false,true})
+            {
+                var view=new View();
+                var bolt=View.BoltMesh(32+(hit.id&3));
+                bool seen=false;
+                view.draw=(mesh,pose,mode)=>{
+                    if(mesh.Count==bolt.Count && mode==5 && pose.Translation==hit.p)seen=true;
+                };
+                view.Begin(snapshot,sim.land,h,0,false,mobile,false);
+                view.animationTime=hit.at+.1f;
+                view.StormEffects();
+                Expect(seen && bolt.pos.Max(p=>p.Y)>75,"cloud-to-ground channel on "+(mobile?"Quest":"desktop"));
+                seen=false;view.animationTime=hit.at+1;
+                view.StormEffects();
+                Expect(!seen,"bolt fades without replaying a hit");
+            }
+            h.hp=100;
+            var roof=new Piece{p=mark+Up*2.6f,hp=180,kind=B.Floor};
+            s.structures.Add(roof);
+            sim.Lightning(mark,true);
+            Expect(h.hp==100 && roof.hp==138 && Abs(s.sounds.Last().p.Y-roof.Top(mark))<.01f,
+                "Tempest bolt lands on the highest covering surface");
+            s.structures.Clear();guest.p=mark+Vector3.UnitX;
+            guest.invulnerable=true;
+            sim.Lightning(mark,true);
+            Expect(h.hp==54 && guest.hp==100,"Creative immunity and Survival damage share the same bolt");
+        }
+
+        static void FlightArtChecks()
+        {
+            foreach(var kind in new[]{K.Mothman,K.Tempest})
+            {
+                var rig=Art.Animal(kind);
+                var a=new Beast{kind=kind,air=4,id=3};
+                var view=new View();
+                Matrix4x4 upper=default,tip=default;
+                view.draw=(mesh,pose,mode)=>{
+                    if(mesh==rig.starboardWing)upper=pose;
+                    if(mesh==rig.starboardTip)tip=pose;
+                };
+                Matrix4x4 first=default;
+                bool joined=true,moving=false;
+                for(int i=0;i<90;i++)
+                {
+                    a.age=view.animationTime=i*.1f;
+                    a.bank=.4f*Sin(a.age);
+                    a.windup=kind==K.Tempest?Max(0,1.58f-a.age):0;
+                    view.FlyPose(a,rig,Matrix4x4.Identity,0,0);
+                    joined&=Vector3.Distance(Vector3.Transform(rig.wingJoint,upper),tip.Translation)<.001f;
+                    Matrix4x4.Invert(upper,out var inverse);
+                    var local=tip*inverse;
+                    if(i==0)first=local;
+                    else moving|=Abs(local.M11-first.M11)>.02f || Abs(local.M12-first.M12)>.02f;
+                }
+                Expect(joined && moving,"articulated wing stays attached throughout flight / "+kind);
+            }
+        }
+
         static void ExpeditionChecks(string root)
         {
+            LightningChecks();
+            FlightArtChecks();
             var sim = new Simulation(7524);
             var s = sim.s;
             var h = sim.Join("Rowan");
@@ -26,6 +107,7 @@ namespace Ridge
                 return b;
             }
             var furnace = Place(B.Furnace,1.45f);
+            h.pitch=sim.inputs[h.id].pitch=-.56f;
             h.bag[I.Ore] = 6;h.bag[I.Wood]=6;
             sim.Do(h,new Controls{action=Act.FurnaceOre});
             sim.Do(h,new Controls{action=Act.FurnaceFuel});
@@ -40,7 +122,7 @@ namespace Ridge
             Expect(h.bag[I.Iron]==3 && furnace.ironReady==0,"collect all completed bars");
             s.structures.Clear();
             var fire = Place(B.Fire,1.45f);
-            fire.fuel = 80;
+            fire.fuel = 80;h.pitch=-.69f;
             foreach (var pair in new[] { (I.Venison,I.Haunch), (I.Poultry,I.RoastBird), (I.Fish,I.Fillet) })
             {
                 h.bag[pair.Item1] = 1;
@@ -96,7 +178,7 @@ namespace Ridge
             a = Threat(K.Tempest,8); Step(12);
             Expect(a.air > 2 && a.windup > 0 && h.hp == 100, "Tempest marks position before lightning");
             Step(56);
-            Expect(h.hp < 60, "Tempest strikes exposed position");
+            Expect(h.hp < 60 && s.sounds.Any(q=>q.bolt && D(q.p,a.aim)<.01f), "Tempest strikes exposed position");
 
             string profile = Path.Combine(root,"four");
             Vector3 saved;
