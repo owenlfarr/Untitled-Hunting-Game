@@ -158,6 +158,15 @@ namespace Ridge
                 if (b.kind == B.Fire)
                     b.fuel = Max(0, b.fuel - dt * (s.Wet && !Cover(b.p,.6f) ? 1.25f : 1));
                 if(b.kind==B.Furnace) Smelt(b,dt);
+                if(b.kind==B.FishPot || b.kind==B.Loop)
+                {
+                    if(b.fuel>0 && !b.open && (b.fuel-=dt)<=0)
+                    {
+                        b.fuel=0; b.open=true;
+                        s.Sound(b.kind==B.FishPot?Sfx.splash:Sfx.rustle,b.p);
+                    }
+                }
+                if(b.kind==B.SpikeMat && b.fuel>0) b.fuel=Max(0,b.fuel-dt);
                 if (Catalog.Bed(b.kind) && b.fuel > 0)
                     b.fuel = Min(180, b.fuel + dt * (s.Wet && !Cover(b.p,.35f) ? 2 : 1));
                 if (b.kind == B.Catcher)
@@ -194,6 +203,24 @@ namespace Ridge
         }
         void Stock(Vector3 pos)
         {
+            for(int index=0;index<Field.Fletcher;index++)
+            {
+                int key=Field.CacheId(index);
+                if(D(pos,land.Stops[index])>11 || s.spent.TryGetValue(key,out int lastDay) && lastDay==s.day)continue;
+                var box=s.structures.Find(p=>p.site==key && p.kind==B.Chest);
+                if(box==null)
+                {
+                    box=new Piece{kind=B.Chest,hp=110,site=key,p=land.SupplyPoint(index),box=new Bag()};
+                    s.structures.Add(box);
+                }
+                s.spent[key]=s.day;
+                // Daily communal supply. Never replace items left by the party.
+                if(box.box.Slots>0)continue;
+                box.box.Give(Field.Finds[index],2);
+                box.box.Give(index%2==0?I.Water:I.Wrap);
+                if(index==0){box.box.Give(I.Camera);box.box.Give(I.Film,6);}
+                if(index==6)box.box.Give(I.Marshfish);
+            }
             foreach (var site in land.Near(pos, 10))
             {
                 if(site.HighTower && !s.Gone(site.id))
@@ -201,9 +228,9 @@ namespace Ridge
                     for(int floor=0;floor<site.Floors;floor++)
                     {
                         var loot=new Bag();
-                        loot.Give(I.Scrap,6+floor*5);loot.Give(I.Battery,2+floor);
-                        loot.Give(I.Wrap,2);loot.Give(I.Water,2+floor);
-                        if(floor==2){loot.Give(I.Cloth,5);loot.Give(I.Film,6);loot.Give(I.Silver,3);}
+                        loot.Give(I.Scrap,2+floor);if(floor==1) loot.Give(I.Battery);
+                        loot.Give(I.Wrap);loot.Give(I.Water);
+                        if(floor==2){loot.Give(I.Cloth,2);loot.Give(I.Film,3);loot.Give(I.Silver);}
                         s.structures.Add(new Piece{kind=B.Chest,p=site.pos+V(1.35f,site.DeckHeight(floor),.85f),hp=110,box=loot,site=site.id});
                     }
                     s.spent[site.id]=0;continue;
@@ -213,11 +240,11 @@ namespace Ridge
                 var bag = new Bag();
                 int roll = Hash(site.id, 29, s.seed) % 100;
                 if (site.kind == Node.Camp || site.kind == Node.Stash || roll < 25) bag.Give(I.Trap);
-                bag.Give(I.Scrap, site.kind == Node.Stash ? 1 : 3);
+                bag.Give(I.Scrap, site.kind == Node.Stash ? 1 : 2);
                 bag.Give(roll % 2 == 0 ? I.Wrap : I.Cloth, 1);
                 bool rare=site.kind==Node.Ranger || site.kind==Node.Chapel || site.kind==Node.Relay || site.kind==Node.Graveyard;
-                bag.Give(roll%3==0?I.Battery:roll%3==1?I.Water:I.Fiber,2);
-                if(rare){bag.Give(I.Water,2);bag.Give(I.Wrap,2);bag.Give(I.Scrap,3);}
+                bag.Give(roll%3==0?I.Battery:roll%3==1?I.Water:I.Fiber,1);
+                if(rare){bag.Give(I.Water);bag.Give(I.Scrap);}
                 s.structures.Add(new Piece { kind = B.Chest, p = site.Chest, hp = 110, box = bag, site = site.id });
                 s.spent[site.id] = 0;
             }
@@ -399,6 +426,7 @@ namespace Ridge
             h.vr = c.vr;
             h.left = c.left;
             h.menu = c.menu;
+            if(!c.menu)h.activeContainer=null;
             h.aiming = c.aiming;
             h.bowDraw = h.held == I.Bow && c.action != Act.Attack ? Sat(c.draw) : 0;
             h.fingers = c.fingers;
@@ -416,18 +444,7 @@ namespace Ridge
             }
             if (h.reload > 0 && (h.reload -= dt) <= 0)
             {
-                if (h.held == I.Rifle)
-                {
-                    int n = Math.Min(5 - h.rounds, h.bag[I.Round]);
-                    h.bag[I.Round] -= n;
-                    h.rounds += n;
-                }
-                if (h.held == I.Shotgun)
-                {
-                    int n = Math.Min(2 - h.shells, h.bag[I.Shell]);
-                    h.bag[I.Shell] -= n;
-                    h.shells += n;
-                }
+                if(Catalog.Ranged(h.held)) Belt.Load(h,false);
             }
             bool falling = h.fall < -3.8f;
             float stride = Locomotion(h, c, dt, true, out bool run);
@@ -544,26 +561,16 @@ namespace Ridge
                         break;
                     if (i.vr)
                     {
-                        if (item != h.held || !Catalog.Gun(item) || Belt.Full(h) || h.climbing || Belt.Count(h) <= 0)
+                        if (item != h.held || !Catalog.Ranged(item) || Belt.Full(h) || h.climbing || Belt.Count(h) <= 0)
                             break;
-                        if (item == I.Rifle)
-                        {
-                            int rounds = Belt.Transfer(h);
-                            b[I.Round] -= rounds;
-                            h.rounds += rounds;
-                        }
-                        else
-                        {
-                            b[I.Shell]--;
-                            h.shells++;
-                        }
+                        Belt.Load(h,true);
                         h.cool = .12f;
                         s.Sound(Sfx.load, h.p, actor:h);
                         break;
                     }
-                    if (h.held == I.Rifle && h.rounds < 5 && b[I.Round] > 0 || h.held == I.Shotgun && h.shells < 2 && b[I.Shell] > 0)
+                    if (Catalog.Ranged(h.held) && !Belt.Full(h) && Belt.Count(h)>0)
                     {
-                        h.reload = 1.5f;
+                        h.reload = h.held==I.Crossbow ? 1.85f : h.held==I.Single ? 1.18f : 1.5f;
                         s.Sound(Sfx.load, h.p, actor:h);
                     }
                     else
@@ -634,6 +641,10 @@ namespace Ridge
                     if (n >= Catalog.Recipes.Length)
                         break;
                     var recipe = Catalog.Recipes[n];
+                    if (!s.creative && s.day<Catalog.Unlock(recipe.item))
+                    {
+                        h.Say("Available day "+Catalog.Unlock(recipe.item)); break;
+                    }
                     if (!s.AtBench(h))
                     {
                         h.Say("Stand next to a workbench");
@@ -642,7 +653,8 @@ namespace Ridge
                     if (!b.CanCraft(recipe) && b.Pay(recipe.cost,false))
                         h.Say("Pack full");
                     else if (b.Pay(recipe.cost))
-                        { Grant(h, recipe.item, recipe.count); if (h.held==I.IronAxe && b[I.IronAxe]==0) h.held=I.SteelAxe; }
+                        { Grant(h, recipe.item, recipe.count); if (h.held==I.IronAxe && b[I.IronAxe]==0) h.held=I.SteelAxe;
+                          if (h.held==I.Pickaxe && b[I.Pickaxe]==0) h.held=I.IronPick; }
                     else
                         h.Say("Need " + Catalog.Cost(recipe.cost));
                     break;
@@ -839,6 +851,7 @@ namespace Ridge
             var o = t.piece;
             if (o != null)
             {
+                if (Catalog.Trap(o.kind)) { WorkTrap(h,o);return; }
                 if (o.Door)
                 {
                     if (o.open && s.players.Any(m => m.online && o.Blocks(m.p, .3f, true)))
@@ -858,9 +871,12 @@ namespace Ridge
                     else if (o.fuel > 0 && b[I.Dirty] > 0) { b[I.Dirty]--; o.fuel = Min(180,o.fuel+60); s.Sound(Sfx.splash,o.p); }
                     else h.Say("Bring creek water or wait");
                 }
+                if(o.kind==B.Chest || o.kind==B.Furnace)h.activeContainer=o;
                 if (o.kind == B.Chest)
                 {
                     o.open = true;
+                    int stop=Field.CacheId(0)-o.site;
+                    if(stop>=0 && stop<Field.Fletcher)h.searched|=1<<stop;
                     s.Sound(Sfx.latch, o.p);
                 }
                 if (o.kind == B.Catcher)
@@ -963,7 +979,7 @@ namespace Ridge
             s.spent[z.id] = 0;
             if(z.kind==Node.Dispatch || z.kind==Node.SearchCamp || z.kind==Node.Wreck || z.kind==Node.SurveyPost)
             {
-                Grant(h,I.Scrap,3);Grant(h,I.Wrap,1);
+                Grant(h,I.Scrap,1);Grant(h,I.Wrap,1);
             }
             switch (z.kind)
             {
@@ -971,7 +987,7 @@ namespace Ridge
                     h.water=100; Grant(h,I.Water,3); s.Sound(Sfx.splash,z.pos);
                     break;
                 case Node.Wreck:
-                    Grant(h,I.Battery,2); Grant(h,I.Scrap,5);
+                    Grant(h,I.Battery,1); Grant(h,I.Scrap,2);
                     h.Say("MILE 14   /   The engine is cold. The radio is still warm.",6);
                     break;
                 case Node.Circle:
@@ -987,13 +1003,13 @@ namespace Ridge
                     h.Say("SEARCH LOG   /   The missing hikers all signed back in last night.",7);
                     break;
                 case Node.Logging:
-                    Grant(h,I.Wood,9); Grant(h,I.Stick,10); s.Sound(Sfx.creak,z.pos);
+                    Grant(h,I.Wood,4); Grant(h,I.Stick,3); s.Sound(Sfx.creak,z.pos);
                     break;
                 case Node.Orchard:
                     Grant(h,I.Berry,5); Grant(h,I.Water,1); s.Sound(Sfx.rustle,z.pos);
                     break;
                 case Node.SurveyPost:
-                    Grant(h,I.Glass,1); Grant(h,I.Iron,2);
+                    Grant(h,I.Glass,1); Grant(h,I.Ore,1);
                     h.Say("SURVEY   /   On the tenth night, do not use a light in the open.",7);
                     break;
                 case Node.Spring:
@@ -1002,17 +1018,17 @@ namespace Ridge
                     s.Sound(Sfx.splash,z.pos);
                     break;
                 case Node.Mill:
-                    Grant(h,I.Wood,14);
-                    Grant(h,I.IronAxe,1);
+                    Grant(h,I.Wood,5);
+                    Grant(h,I.Stick,2);
                     s.Sound(Sfx.creak,z.pos);
                     break;
                 case Node.Kiln:
                     if (h.bag[I.Rock] >= 3)
                     {
                         h.bag[I.Rock] -= 3;
-                        Grant(h,I.Scrap,8);
+                        Grant(h,I.Scrap,3);
                     }
-                    else Grant(h,I.Scrap,3);
+                    else Grant(h,I.Scrap,1);
                     s.Sound(Sfx.hiss,z.pos);
                     break;
                 case Node.Apiary:
@@ -1030,12 +1046,12 @@ namespace Ridge
                 case Node.Shrine:
                     s.silence = 9;
                     s.Sound(Sfx.breath,z.pos);
-                    Grant(h,I.Scrap,5);
+                    Grant(h,I.Scrap,2);
                     h.Say("OFFERING   /   The whistle\n\nA loud whistle means distance. When it fades,\nlook for the brim of a hat nearby.",9);
                     break;
                 case Node.Cave:
                     Grant(h,I.Rock,8);
-                    Grant(h,I.Scrap,4);
+                    Grant(h,I.Scrap,2);
                     s.Sound(Sfx.rasp,h.p - Dir(h.yaw)*2);
                     s.silence=6;
                     break;
@@ -1062,7 +1078,7 @@ namespace Ridge
             if (left == 0)
             {
                 Grant(h, I.Stick, 2);
-                Grant(h, I.Wood, 5);
+                Grant(h, I.Wood, 3);
                 s.timber.Add(new Timber { tree = z, yaw = Angle(z.pos - h.p), at = s.elapsed + .21f });
                 s.Sound(Sfx.timber, z.pos);
             }
@@ -1104,15 +1120,17 @@ namespace Ridge
             { h.web=0; h.cool=.36f; h.actionTime=.4f; s.Sound(Sfx.rustle,h.p, actor:h); h.Say("Cut free");return; }
             bool melee = Catalog.Melee(item);
             if (item == I.Rod) { Fish(h,i); return; }
-            if (item == I.Pickaxe || item == I.Sickle)
+            if (Catalog.Pick(item) || item == I.Sickle)
             {
-                bool mine=item==I.Pickaxe;
+                bool mine=Catalog.Pick(item);
                 if (mine && land.Below(h.p) && land.VeinTarget(s,h,out var vein))
                 {
+                    if(Catalog.HardOre(vein.item) && item!=I.IronPick)
+                    { h.Say("Requires iron pickaxe");return; }
                     int remaining=s.spent.TryGetValue(vein.id,out int hp) ? hp : vein.Hits;
                     h.strike=vein.p; h.cool=h.vr ? .3f : .55f; h.actionTime=.42f;
                     s.Sound(Sfx.fracture,vein.p, actor:h);
-                    s.spent[vein.id]=--remaining;
+                    s.spent[vein.id]=remaining=Math.Max(0,remaining-(item==I.IronPick && !Catalog.HardOre(vein.item)?2:1));
                     if (remaining>0) h.Say(Catalog.Name(vein.item)+" / "+remaining+" more hits");
                     else { Grant(h,vein.item,vein.amount); s.Sound(Sfx.pick,vein.p); }
                     return;
@@ -1125,29 +1143,29 @@ namespace Ridge
                     h.strike=node.pos+Up*.35f; h.cool=i.vr ? .27f : .55f; h.actionTime=.42f;
                     s.Sound(mine?Sfx.fracture:Sfx.rustle,node.pos, actor:h);
                     s.spent[node.id]=--left;
-                    if (left>0) h.Say("Ore vein / "+left+" more hits");
-                    else if (mine) { Grant(h,I.Ore,3);Grant(h,I.Sulfur,1+(node.id&1));Grant(h,I.Rock,2); }
+                    if (left>0) h.Say("Rock / "+left+" more hits");
+                    else if (mine) { if(Hash(node.id,781,s.seed)%6==0) Grant(h,I.Ore,1);Grant(h,I.Rock,3); }
                     else Grant(h,node.kind==Node.Berry?I.Berry:I.Fiber,node.kind==Node.Berry ? 3 : 7);
                     return;
                 }
             }
             if (melee && !Catalog.Axe(item) && h.energy < 6)
                 return;
-            if (!melee && item != I.Bow && item != I.Rifle && item != I.Shotgun)
+            if (!melee && item != I.Bow && !Catalog.Ranged(item))
                 return;
             if (item == I.Bow && h.bag[I.Arrow] <= 0)
             {
                 h.Say("Out of arrows");
                 return;
             }
-            if (item == I.Rifle && h.rounds <= 0 || item == I.Shotgun && h.shells <= 0)
+            if (Catalog.Ranged(item) && Belt.Loaded(h)<=0)
             {
-                h.Say("Reload first");
+                h.Say(i.vr ? "Pull "+Catalog.Name(Belt.Ammo(item))+" from belt to weapon" : "Reload first");
                 return;
             }
-            float range = melee ? item == I.Spear ? 3.82f : 2.8f : item == I.Shotgun ? 24 : 120;
+            float range = melee ? item==I.Pike ? 4.25f : item == I.Spear ? 3.82f : 2.8f : Catalog.Scatter(item) ? 24 : item==I.Lever ? 79 : item==I.TrailRifle ? 64 : 120;
             Vector3 eye = i.vr ? h.p + i.hand : h.Eye, dir = i.vr ? Dir(i.aimY, i.aimP) : Dir(h.yaw, h.pitch);
-            if (i.vr && Catalog.Gun(item))
+            if (i.vr && Catalog.Ranged(item))
                 eye += Dir(i.aimY, i.aimP + PI / 2) * (item == I.Rifle ? .174f : .081f);
             if (item == I.Bow)
             {
@@ -1158,6 +1176,14 @@ namespace Ridge
                 s.arrows.Add(new Shaft { owner = h.id, tip = eye, velocity = dir * (31 + 59 * i.draw) + Up * (3.05f * i.draw),
                     remaining = 44 + 102 * i.draw, damage = 26 + 49 * i.draw });
                 s.Sound(Sfx.bow, eye, actor:h);
+                return;
+            }
+            if(item==I.Crossbow)
+            {
+                Belt.Change(h,-1);
+                h.cool=.88f; h.noise=1.8f; h.actionTime=.4f;
+                s.arrows.Add(new Shaft{owner=h.id,tip=eye,velocity=dir*102+Up*1.7f,remaining=109,damage=85});
+                s.Sound(Sfx.bow,eye,actor:h);
                 return;
             }
             Beast hit = null;
@@ -1175,7 +1201,7 @@ namespace Ridge
                     if (d > range || Abs(dv.Y) > 2.7f || Vector3.Dot(Safe(V(dv.X, 0, dv.Z)), Dir(h.yaw)) < .28f)
                         continue;
                 }
-                else if (d <= 0 || (dv - dir * d).Length() > radius + (item == I.Shotgun ? d * .069f : .08f))
+                else if (d <= 0 || (dv - dir * d).Length() > radius + (Catalog.Scatter(item) ? d * .069f : .08f))
                     continue;
                 if (d < close)
                 {
@@ -1200,16 +1226,14 @@ namespace Ridge
                     return;
                 }
             }
-            if (i.vr && hit==null && (Catalog.Axe(item) || item==I.Pickaxe)) return;
-            if (item == I.Rifle)
-                h.rounds--;
-            if (item == I.Shotgun)
-                h.shells--;
+            if (i.vr && hit==null && (Catalog.Axe(item) || Catalog.Pick(item))) return;
+            if (Catalog.Gun(item)) Belt.Change(h,-1);
             h.strike = Vector3.Zero;
             if (melee && (!Catalog.Axe(item) || hit != null))
                 h.energy = Max(0,h.energy - 6);
             h.actionTime = .4f;
-            h.cool = melee ? Catalog.Axe(item) || item == I.Spear ? .58f : .35f : .8f;
+            h.cool = melee ? item==I.Pike || item==I.Club ? .74f : Catalog.Axe(item) || item == I.Spear ? .58f : .35f :
+                item==I.TrailRifle ? .34f : item==I.Lever ? .49f : .8f;
             h.flash = melee ? 0 : .12f;
             h.noise = h.flash > 0 ? 8 : 1.2f;
             s.Sound(melee ? Sfx.thud : Sfx.gun, eye, actor:h);
@@ -1221,7 +1245,8 @@ namespace Ridge
                     var p = eye + dir * t;
                     if (Impact(p)) return;
                 }
-            Damage(hit, item == I.Shotgun ? 98 : item == I.Rifle ? 88 : item == I.Spear ? 36 : item == I.SteelAxe ? 49 : item == I.IronAxe ? 34 : item == I.Axe ? 22 : 17,h);
+            Damage(hit, item==I.Club ? 29 : item==I.Pike ? 51 : item==I.TrailRifle ? 48 : item==I.Lever ? 76 :
+                item==I.Single ? 89 : item == I.Shotgun ? 98 : item == I.Rifle ? 110 : item == I.Spear ? 36 : item == I.SteelAxe ? 49 : item == I.IronAxe ? 34 : item == I.Axe ? 22 : 17,h);
             h.Say(hit.hp <= 0 ? hit.Monster ? "The woods fall silent" : "Game down" : "Hit", 1.3f);
         }
         void Damage(Beast a, float amount, Hunter attacker=null)

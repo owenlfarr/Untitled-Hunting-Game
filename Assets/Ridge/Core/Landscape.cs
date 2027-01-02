@@ -600,6 +600,23 @@ namespace Ridge
                     float width = b.kind == B.Wicket ? .46f : 1;
                     Draw(gate,Matrix4x4.CreateScale(width,1,1)*TR(V(-1.35f*width,0,0),-1.58f*Ease(b.hinge))*TR(b.p,yaw));
                 }
+                if(b.kind==B.Tripwire && !b.open)
+                {
+                    var axis=Dir(yaw+PI/2);
+                    Rod(b.p+Up*.33f-axis,b.p+Up*.33f+axis,.014f,Art.Bone);
+                }
+                if(b.kind==B.Loop || b.kind==B.FishPot)
+                {
+                    if(b.open)
+                    {
+                        bool fish=b.kind==B.FishPot;
+                        var body=b.p+Up*(fish?.51f:.16f);
+                        Blob(body,fish?0x77aeb3:Art.Bark,.23f,.115f,.116f,6);
+                        if(!fish) for(int i=-1;i<=1;i+=2) Blob(body+V(.14f,.116f,i*.05f),Art.Honey,.043f,.124f,.024f,5);
+                        Blob(b.p+Up*.88f,0xffc449,.07f,.07f,.07f,5);
+                    }
+                    else if(b.fuel>0)Blob(b.p+Up*(b.kind==B.FishPot?.55f:.11f),0xce3935,.055f,.056f,.055f,5);
+                }
                 if (b.kind==B.Beacon)
                 {
                     var crown=b.p+Up*2.76f;

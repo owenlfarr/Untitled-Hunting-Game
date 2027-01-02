@@ -11,14 +11,15 @@ namespace Ridge
         {
             var a = new Beast { id = s.serial++, kind = kind, p = p, home = p, yaw = yaw, hp = Catalog.HP(kind), think = 3 + R() * 7, urge = 12 + R() * 18 };
             if (kind==K.Mothman || kind==K.Tempest) a.air=4.5f;
-            if (a.Monster) a.hp *= 1.22f + .054f*(s.day-1) + .15f*Max(0,s.players.Count(h=>h.online)-1);
+            if (a.Monster) a.hp *= (s.day==1 ? .75f : s.day==2 ? .86f : Min(1.75f,.92f+.057f*(s.day-3))) +
+                .12f*Max(0,s.players.Count(h=>h.online)-1);
             s.animals.Add(a);
             return a;
         }
         void Den(Vector3 nest, float yaw = 0)
         {
             int region = Almanac.Region(nest,s.seed);
-            if (region != 2 || s.animals.Count(a => a.Monster && D(a.p,nest)<100) >= 3) return;
+            if (EarlyThreatActive || region != 2 || s.animals.Count(a => a.Monster && D(a.p,nest)<100) >= 3) return;
             AddAnimal(K.Burrower, nest, yaw).territory = region + 1;
         }
         void Wild(Vector3 center)
@@ -100,6 +101,8 @@ namespace Ridge
             }
         }
 
+        bool EarlyThreatActive => s.day<3 && (s.animals.Any(a=>a.Monster && a.hp>0) ||
+            s.traveller?.change>0 || s.ambushes.Count>0);
         void Director(float dt)
         {
             if ((s.spawn -= dt) <= 0)
@@ -171,15 +174,15 @@ namespace Ridge
             }
             s.nextEvent=6;
             if(pressure==int.MaxValue)return;
-            int cap=Math.Min(8,1+party.Length+(s.day-1)/3);
+            int cap=s.day<3 ? 1 : Math.Min(8,1+party.Length+(s.day-1)/3);
             if(s.BloodMoon)cap=Math.Min(13,cap*2+1);
             int region=Almanac.Region(h.p,s.seed);
-            if(pressure>=(s.BloodMoon?6:s.day<3?2:3) ||
+            if(pressure>=(s.BloodMoon?6:s.day<3?1:s.day<6?2:3) ||
                s.animals.Any(a=>a.Monster && D(a.p,h.p)<48 && a.age<(s.BloodMoon?8:18))) return;
             // Retire stranded encounters far from everyone, never a boss or a visible pursuer.
             s.animals.RemoveAll(a=>a.Monster && a.kind!=K.HollowKing && a.territory>0 && a.age>25 &&
                 party.All(m=>D(m.p,a.p)>105));
-            if(s.animals.Count(a=>a.Monster && a.hp>0)>=cap)return;
+            if(EarlyThreatActive || s.animals.Count(a=>a.Monster && a.hp>0)>=cap)return;
             float r = R();
             if (s.day < Almanac.Book[Almanac.First(region)].night) return;
             K k = Almanac.Choose(region,s.day,s.encounters,r);
@@ -193,12 +196,12 @@ namespace Ridge
                 a.territory = region + 1;
                 s.encounters++;
                 s.nextEvent=(32+R()*17)*Max(.64f,1-level)*(s.BloodMoon?.55f:1);
-                a.urge=6+R()*6;
+                a.urge=s.day<3 ? 26+R()*10-4*(s.day-1) : 6+R()*6;
                 a.think = 8 + R()*7;
                 s.visitors++;
                 if (first)
                 {
-                    a.urge = 8;
+                    if(s.day>=3)a.urge = 8;
                     a.think = 12;
                 }
                 return;
@@ -323,6 +326,11 @@ namespace Ridge
             if (a.hp <= 0)
                 return;
             a.age += dt;
+            if(a.snagged>0)
+            {
+                a.snagged=Max(0,a.snagged-dt);
+                a.charging=false; a.cool=Max(.45f,a.cool-dt); return;
+            }
             bool landing = a.leap > 0 && a.leap <= dt;
             a.leap = Max(0,a.leap - dt);
             a.recovery -= dt;
@@ -486,7 +494,7 @@ namespace Ridge
                             rage = false;
                             a.gaze = Max(0, a.gaze + dt * (scoped ? 2.35f : focused ? 1.9f : -1.2f));
                             if(a.territory>0 && !seen && d>6){goal=face;velocity=2.75f;}
-                            if (focused && a.gaze >= 2.05f || a.territory>0 && (a.age>17 || d<4 || a.alert>0))
+                            if (focused && a.gaze >= 2.05f || a.territory>0 && (a.age>Max(17,a.urge) || d<4 || a.alert>0))
                             {
                                 a.reveal = .001f;
                                 s.Sound(Sfx.fracture, a.p);
@@ -523,7 +531,7 @@ namespace Ridge
                         }
                         break;
                     case K.Whistler:
-                        if (Throw(a,target,d,dt)) { rage=false; velocity=0; break; }
+                        if ((s.day>=3 || a.territory==0 || a.age>=a.urge || a.alert>0) && Throw(a,target,d,dt)) { rage=false; velocity=0; break; }
                         if (d>4 && d<13 && a.age<28)
                         {
                             goal+=1.62f;
@@ -644,6 +652,28 @@ namespace Ridge
                             LocalCue(Sfx.scream,VoiceAt(a),voiceKind:a.kind);
                     }
                 }
+                if(a.territory>0 && s.day<3 && a.alert<=0 && !land.Below(a.p) && d>3.4f &&
+                    a.age<a.urge && !(a.kind==K.Hollow && a.reveal>0) && !a.startled)
+                {
+                    // Watch a moving hunter from the side. Change cover when they turn.
+                    float side=(a.id&1)==0 ? 1 : -1;
+                    rage=false;
+                    goal=face+side*(d<8 ? 2.12f : d<13 ? 1.46f : .62f);
+                    velocity=seen ? d<9 ? 1.6f : 0 : d>15 ? 2.75f : 1.44f;
+                    if(a.kind!=K.Hidebehind && a.kind!=K.Silbon && d>5)
+                        Stalk(a,target,d,seen,ref goal,ref velocity);
+                    velocity=Min(velocity,2.9f);
+                }
+                // In a pack the second hunter circles, leaving the direct approach to the lead.
+                if(a.territory>0 && s.day>=3 && rage && d>5 && d<18 && a.windup<=0 && a.leap<=0 &&
+                   a.kind!=K.Watcher && a.kind!=K.Mothman && a.kind!=K.Tempest && a.age%9<5)
+                    foreach(var lead in s.animals)
+                        if(lead.id<a.id && lead.Monster && lead.hp>0 && D(lead.p,target.p)<16)
+                        {
+                            var offset=Delta(face,Angle(target.p-lead.p));
+                            if(Abs(offset)<1.24f)goal=face+(offset>=0?-.98f:.98f);
+                            break;
+                        }
                 if (s.BloodMoon && a.kind!=K.HollowKing && velocity>0) velocity*=1.16f;
                 a.charging = a.kind == K.Hollow || a.kind == K.Mothman ? rage : rage || a.kind != K.Watcher && d < 2.3f;
                 if (a.kind != K.Silbon && a.age > 110 && s.day < 4 && a.alert <= 0 && !(a.kind == K.Hollow && a.raise == 0))
@@ -671,6 +701,11 @@ namespace Ridge
                 a.charging = false;
                 return;
             }
+            if(a.Monster && s.day<3 && a.territory>0 && a.charging)
+            {
+                velocity=Min(velocity,s.day==1?5.45f:6.4f);
+                if(a.cool>1.45f && d<4) { goal=face;velocity=-2.2f; }
+            }
             // Threats with a dedicated projectile, dive or alarm already
             // announce those attacks at the point of commitment.
             if (a.Monster && !wasCharging && a.charging && d < 24 && d >= 1.72f &&
@@ -681,13 +716,14 @@ namespace Ridge
             a.yaw += Delta(a.yaw, sidestep ? face : goal) * Min(1, dt * 6.8f);
             if (d < 1.72f && Abs(diff.Y-a.Lift) < 2.25f && a.charging && a.cool <= 0 && !s.structures.Any(b => b.Blocks((a.p + target.p) * .5f, d * .5f) && b.kind == B.Window) && Visible(a.p + Up * (.95f+a.Lift), target.p + Up * .97f))
             {
-                a.cool = 2.2f;
+                a.cool = a.Monster && s.day<3 ? 3.3f : 2.2f;
                 target.damageYaw = Angle(a.p - target.p);
                 s.Sound(Sfx.impact, target.Eye);
                 float damage = a.kind == K.HollowKing ? 54 : a.kind == K.Wechuge ? 48 : a.kind == K.Wendigo ? 39 :
                     a.Monster ? 26 + Min(12,s.day * .6f) : a.kind == K.BrownBear ? 34 : a.kind == K.Moose ? 29 :
                     a.kind == K.MountainLion ? (a.leap > 0 ? 34 : 21) : a.kind == K.BlackBear ? 19 : 13;
                 if (a.Monster) damage = damage*1.15f + Min(18,s.day*1.4f) + (a.kind==K.Warden?12:0);
+                if(a.Monster && s.day<3)damage*=s.day==1?.54f:.68f;
                 target.Hurt(damage, a.kind == K.Silbon ? "El Silbon" : a.kind.ToString());
                 // Keep repeat bites short. Howls and screams carry across
                 // several attack cycles and belong to the initial charge.
@@ -700,7 +736,7 @@ namespace Ridge
                 };
                 LocalCue(hitSound, VoiceAt(a),voiceKind:a.kind);
             }
-            if (d < 1.12f && a.charging)
+            if (d < 1.12f && a.charging && velocity>0)
                 velocity = 0;
             Vector3 Advance()
             {
@@ -723,11 +759,27 @@ namespace Ridge
             var seek = velocity == 0 ? a.p : Advance();
             foreach (var b in s.structures)
             {
+                if ((b.kind==B.SpikeMat || b.kind==B.Tripwire) && b.hp>0 && !b.open && b.fuel<=0 &&
+                    Abs(b.p.Y-seek.Y-a.Lift)<.58f && Abs(b.p.X-seek.X)<=b.Half.X+.13f && Abs(b.p.Z-seek.Z)<=b.Half.Z+.13f)
+                {
+                    if(b.kind==B.Tripwire)
+                    {
+                        b.open=true; a.snagged=a.kind==K.HollowKing ? .65f : 3.5f;
+                        a.charging=false; a.windup=0;
+                        s.Sound(Sfx.latch,b.p); s.Sound(Sfx.impact,b.p);
+                        foreach(var listener in s.players)
+                            if(listener.online && D(listener.p,b.p)<55) listener.Say("Trip line sprung / "+(int)D(listener.p,b.p)+" m");
+                        return;
+                    }
+                    b.fuel=2.8f; b.hp-=17; s.Sound(Sfx.impact,b.p);
+                    Damage(a,36); if(a.hp<=0)return;
+                }
                 if (b.kind == B.Snare && Abs(b.p.Y - seek.Y - a.Lift) < .6f && D(b.p, seek) < .8f && b.hp > 0)
                 {
                     Damage(a, 80);
                     b.hp = 0;
                     s.Sound(Sfx.axe, b.p);
+                    if(a.hp<=0)return;
                 }
                 if (b.Blocks(seek+Up*a.Lift, .29f) && a.charging && a.cool <= 0)
                 {

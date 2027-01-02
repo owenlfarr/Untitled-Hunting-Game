@@ -40,7 +40,7 @@ namespace Ridge
             Expect(h.bag[I.Iron]==3 && furnace.ironReady==0,"collect all completed bars");
             s.structures.Clear();
             var fire = Place(B.Fire,1.45f);
-            fire.fuel = 80;
+            fire.fuel = 80;h.pitch=-.69f;
             foreach (var pair in new[] { (I.Venison,I.Haunch), (I.Poultry,I.RoastBird), (I.Fish,I.Fillet) })
             {
                 h.bag[pair.Item1] = 1;

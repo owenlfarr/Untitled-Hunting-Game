@@ -91,9 +91,58 @@ namespace Ridge
                     if(n==9){Box(x,.32f,z,.67f,1.18f,.19f,brick);if(i%3==0)Cross(x,z,0);}
                     else Box(x,.5f,z,.92f,1.2f+i%4,.75f,brick);
                 }
-            Box(0,.31f,.95f,1.1f,.68f,.7f,bark);
-            Box(0,.67f,.95f,1.16f,.12f,.74f,pine);
-            Box(0,.56f,.57f,.14f,.27f,.06f,brass);
+            if(n==Field.Forge || n==Field.Fletcher)
+            {
+                bool smith=n==Field.Forge;
+                int timber=smith?0x673e30:0x997046;
+                House(0,0,6,3,smith?brick:timber);
+                for(int j=-1;j<=1;j+=2)
+                {
+                    // Open entrance with a covered porch and braced posts.
+                    Box(j*2,1.28f,-2,1.94f,3.41f,.2f,timber);
+                    Box(j*1.08f,1.38f,-2.13f,.19f,3.27f,.25f,bark);
+                    Box(j*2.34f,1.14f,-3.48f,.21f,3.96f,.21f,bark);
+                    Beam(V(j*2.34f,1.98f,-3.48f),V(j*1.5f,2.61f,-3.48f));
+                    Box(j*1.91f,1.74f,-2.13f,.86f,.84f,.06f,glass);
+                    Box(j*1.91f,1.74f,-2.19f,.076f,.9f,.07f,bark);
+                    Box(j*1.91f,1.74f,-2.19f,.94f,.08f,.07f,bark);
+                    for(int row=0;row<3;row++) Box(j*2.62f,.47f+row*.61f,.58f,.61f,.08f,2.45f,bark);
+                    for(int k=0;k<5;k++)
+                        Box(j*2.55f,.61f,.98f-k*.29f,.35f,.21f,.21f,smith?roof:pine);
+                    for(int k=0;k<2;k++) Box(j*.88f,.24f,.59f+k*.7f,.17f,1.42f,.17f,bark);
+                }
+                for(int r=0;r<6;r++)Box(0,2.66f+.072f*r,-3.57f+.32f*r,5.57f,.13f,.38f,roof);
+                Box(0,.9f,.95f,2.14f,.15f,.95f,timber);
+                Box(0,1.01f,.48f,.72f,.1f,.12f,brass);
+                if(smith)
+                {
+                    Box(0,2.61f,1.44f,1.15f,5.8f,.96f,brick);
+                    Box(0,5.53f,1.44f,1.33f,.24f,1.13f,roof);
+                    Box(0,1.39f,.94f,1,.77f,.17f,0x281c21);
+                    for(int j=0;j<5;j++)Box(0,1.1f+.12f*j,.81f,.97f,.04f,.08f,roof);
+                    Box(-.68f,1.06f,.78f,.34f,.19f,.34f,roof);
+                    Box(-.68f,1.21f,.78f,.65f,.13f,.33f,0x474957);
+                    g.Tube(V(-.41f,1.21f,.78f),V(-.14f,1.21f,.78f),.082f,0,roof,6);
+                    for(int i=0;i<3;i++)Box(0,3.27f+i*.21f,-2.25f,1.09f-i*.24f,.14f,.12f,brass);
+                }
+                else
+                {
+                    for(int k=0;k<9;k++)
+                    {
+                        float x=-.78f+.19f*k;
+                        var a=V(x,1,.98f); var b=a+V(.12f,.68f+.09f*(k%3),.15f);
+                        g.Tube(a,b,.018f,.018f,pine,5);
+                        g.Box(b,.061f,.174f,.044f,k%2==0?0xb9462c:0xe4d4af);
+                    }
+                    for(int j=-1;j<=1;j+=2)
+                    {
+                        var tip=V(j*1.08f,3.32f,-2.19f);
+                        Beam(tip,V(0,3.92f,-2.19f),brass);
+                        g.Tube(tip,V(0,3.31f,-2.19f),.021f,.021f,0xf6e6c7);
+                        for(int k=0;k<3;k++)g.Tube(V(j*2.53f,1.79f,k*.34f),V(j*2.53f,1.8f,k*.34f+.28f),.104f,.104f,pine,7);
+                    }
+                }
+            }
             return g;
         }
         static Geo EncounterProp(int e)
@@ -195,6 +244,21 @@ namespace Ridge
                 if(D(p,eye)>165)continue;
                 int k=i;
                 Put(Get("outpost"+i,()=>Landmark(k)),p);
+                if(i>=Field.Fletcher && D(p,eye)<36)
+                {
+                    float done=state.FinishTime(i);
+                    var port=land.StationPoint(i);
+                    Blob(port,done==0?Art.Brass:done>state.elapsed?0xf56827:0x75efbc,.103f,.069f,.078f,6);
+                    if(done>state.elapsed)
+                    {
+                        float pulse=.5f+.5f*Sin(time*7);
+                        if(i==Field.Forge)
+                            Blob(port+V(0,.21f,.44f),0xff7124,.38f,.112f+.14f*pulse,.18f,7);
+                        else Rod(port+V(-.47f,.04f,.22f),port+V(.46f,.16f+.15f*pulse,.22f),.036f,Art.Bone);
+                    }
+                    else if(done>0)
+                        Put(tool(i==Field.Forge?I.Lockwork:I.Bolt),port+V(.45f,.12f,.16f));
+                }
                 if(i==5)
                 {
                     var end=land.EventPoint(2);

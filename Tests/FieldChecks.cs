@@ -97,7 +97,8 @@ namespace Ridge
                 w.Y(p.pos.X,p.pos.Z+64)>180),"a jagged summit is within skyline range from spawn");
             var ice=w.MineAt(summit);
             Expect(ice.veins.Any(v=>v.item==I.Froststone) && !mine.veins.Any(v=>v.item==I.Froststone) &&
-                ice.veins.Where(v=>v.item==I.Diamond).Sum(v=>v.amount)>=20,"summit exclusives and enough diamonds for beacon");
+                ice.veins.Where(v=>v.item==I.Diamond).Sum(v=>v.amount)==7 && mine.veins.Count==20,
+                "summit exclusives and scarce ore across multiple caves");
             var vein=ice.veins.First(v=>v.item==I.Diamond);
             var foot=vein.p+vein.normal*1.7f;
             h.p=w.Chamber(summit,foot.X-summit.pos.X,foot.Z-summit.pos.Z);
@@ -107,6 +108,9 @@ namespace Ridge
             h.bag[I.Pickaxe]=1;
             Expect(w.Below(h.p) && !w.CaveWall(h.p) && w.RockAt(vein.p-vein.normal*.5f) &&
                 s.Hint(h,w).Contains("Diamond"),"vein on solid wall in reachable room");
+            sim.Do(h,new Controls{action=Act.Attack});
+            Expect(!s.spent.ContainsKey(vein.id) && h.bag[I.Diamond]==0,"stone pick cannot chip a diamond");
+            h.held=I.IronPick; h.bag[I.IronPick]=1;
             for(int j=0;j<vein.Hits;j++)
             {
                 h.cool=0;
@@ -209,7 +213,7 @@ namespace Ridge
             h.fall = 0;
             var tree = w.TileAt(0, 0).First(z => z.id == -4);
             h.p = w.Point(3.7f, 1.33f);
-            h.pitch = h.yaw = 0;
+            input.pitch=h.pitch = h.yaw = 0;
             foreach (var tool in new[] { I.Axe, I.IronAxe, I.SteelAxe })
             {
                 s.spent.Remove(tree.id);
@@ -226,7 +230,7 @@ namespace Ridge
             Expect(h.bag[I.Fish] == 2 && h.bite == 0, "reel in trout once");
             h.p = w.Point(0, 0); h.yaw = 0; h.held = I.Axe;
             var garden = new Piece { kind = B.Garden, p = w.Point(0, 1.4f), hp = 80 };
-            s.structures.Add(garden); h.bag[I.Berry] = 1;
+            s.structures.Add(garden); h.bag[I.Berry] = 1; h.pitch=input.pitch=-.79f;
             Use();
             Expect(garden.fuel == 0, "cannot farm with an axe");
             h.held=I.Sickle; h.bag[I.Sickle]=1; Use();
@@ -235,7 +239,7 @@ namespace Ridge
             Expect(h.bag[I.Corn] == 4 && garden.fuel == 0, "harvest and reset");
             s.structures.Clear();
             var gate = new Piece { kind = B.Gate, p = w.Point(0, 1.4f), hp = 100 };
-            s.structures.Add(gate); Use(); Step(19);
+            h.pitch=input.pitch=-.55f; s.structures.Add(gate); Use(); Step(19);
             Expect(gate.open && !gate.Blocks(gate.p) && gate.Blocks(gate.p + Vector3.UnitX * 1.4f), "gate opens between solid posts");
             s.structures.Clear();
             var cave = w.Sites.First(z => z.kind == Node.Cave);

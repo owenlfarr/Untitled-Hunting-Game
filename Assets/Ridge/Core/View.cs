@@ -265,9 +265,9 @@ namespace Ridge
             }
             float hit = Sat(h.actionTime / .4f), load = Sin(Sat(h.reload / 1.5f) * PI);
             var head = TR(eye, h.yaw, -h.pitch);
-            bool gun = h.held == I.Rifle || h.held == I.Shotgun;
+            bool gun = Catalog.Ranged(h.held);
             bool bow = h.held == I.Bow;
-            bool spear = h.held == I.Spear;
+            bool spear = Catalog.Spear(h.held);
             var pos = gun ? V(.186f, -.264f, .419f) : bow ? V(-.191f + .127f * drawStrength, -.108f, .552f + drawStrength * .107f) :
                 spear ? V(.2f, -.182f, .42f) : V(.295f, -.268f, .498f);
             float recoil = Sat(h.flash / .12f);
@@ -282,7 +282,7 @@ namespace Ridge
                 pos.Z -= recoil * .086f;
             float pitch = gun ? -recoil * .119f : bow ? 0 : spear ? -.08f : Catalog.Melee(h.held) || h.held == I.Torch ? .31f + arc * .94f : 0;
             var mat = TR(pos, gun || spear ? -.126f : bow ? .074f : -.25f, pitch, bow ? -.17f : -.045f - load * .94f + .2f * arc) * head;
-            if (!h.vr && (Catalog.Axe(h.held) || h.held==I.Pickaxe || h.held==I.Sickle) && hit > 0)
+            if (!h.vr && (Catalog.Axe(h.held) || Catalog.Pick(h.held) || h.held==I.Sickle) && hit > 0)
             {
                 float u = 1-hit;
                 float windup = Sin(PI * Sat(u / .51f));
@@ -310,17 +310,17 @@ namespace Ridge
                 if (gun)
                     mat = TR(V(0, 0, -recoil * .021f), 0, -recoil * .036f) * mat;
                 Body(h, true);
-                if (h.strike != Vector3.Zero && h.actionTime > .19f && (Catalog.Axe(h.held) || h.held == I.Pickaxe))
+                if (h.strike != Vector3.Zero && h.actionTime > .19f && (Catalog.Axe(h.held) || Catalog.Pick(h.held)))
                 {
                     float age = .43f - h.actionTime;
                     for (int n=0; n<7; n++)
                         Blob(h.strike + (Dir(n*2.4f)*1.75f + Up*(.55f+.39f*n))*age - Up*(8*age*age),
-                            h.held==I.Pickaxe ? Art.Iron : Art.Honey, .013f,.026f,.011f);
+                            Catalog.Pick(h.held) ? Art.Iron : Art.Honey, .013f,.026f,.011f);
                 }
                 if (pack)
                     Draw(Get("pack", Art.Pack), TR(h.p + h.off, h.yaw, .13f));
             }
-            if (zoom && !h.vr && h.held != I.Shotgun)
+            if (zoom && !h.vr && (!gun || h.held == I.Rifle))
                 return;
             if (!h.vr && zoom)
                 mat = TR(V(0, -.123f, .41f - recoil * .052f), 0, -recoil * .1f) * head;
@@ -387,7 +387,8 @@ namespace Ridge
                     Rod(nock + axis * .045f, nock + axis * .117f, .012f, Art.Rust);
                 }
             }
-            if (gun && !free)
+            if (h.held==I.Crossbow && !free) CrossbowString(mat,h);
+            if (Catalog.Gun(h.held) && !free)
                 Muzzle(mat, h);
             if (!h.vr && !free)
             {
@@ -395,6 +396,16 @@ namespace Ridge
                 if (twoHands)
                     Rod(Vector3.Transform(V(-.32f * side, -.402f, .12f), head), aux.Translation, .065f, Sleeve(h));
             }
+        }
+        void CrossbowString(Matrix4x4 mat,Hunter h)
+        {
+            Vector3 At(float x,float y,float z)=>Vector3.Transform(V(x,y,z),mat);
+            float seat=h.bolt>0 ? -.028f : .405f;
+            for(int side=-1;side<=1;side+=2)
+                Rod(At(side*.53f,.076f,.407f),At(0,.087f,seat),.004f,Art.Bone);
+            if(h.bolt==0)return;
+            Rod(At(0,.089f,seat),At(0,.089f,.625f),.008f,Art.Honey);
+            Rod(At(0,.089f,.61f),At(0,.089f,.694f),.014f,Art.Iron);
         }
         void Muzzle(Matrix4x4 mat, Hunter h)
         {
@@ -483,12 +494,12 @@ namespace Ridge
             bool timed = presented != null && !ReferenceEquals(m,presented);
             if (timed) m = presented;
             if (!self && m.strike != Vector3.Zero && m.actionTime > .05f && m.actionTime < .24f &&
-                (Catalog.Axe(m.held) || m.held == I.Pickaxe) && D(eye,m.strike) < 32)
+                (Catalog.Axe(m.held) || Catalog.Pick(m.held)) && D(eye,m.strike) < 32)
             {
                 float age = .24f - m.actionTime;
                 for (int i=0; i<6; i++)
                     Blob(m.strike + (Dir(i*2.4f)*1.7f + Up*(.5f+i*.46f))*age - Up*(8*age*age),
-                        m.held == I.Pickaxe ? Art.Iron : Art.Honey, .018f,.036f,.014f);
+                        Catalog.Pick(m.held) ? Art.Iron : Art.Honey, .018f,.036f,.014f);
             }
             if (!self && m.held==I.Glider && !m.climbing && !m.Riding) Wing(m);
             int jacket = Sleeve(m);
@@ -588,6 +599,7 @@ namespace Ridge
                     {
                         var pose = pc ? desktop : TR(hand, m.vr ? m.aimYaw : m.yaw, m.vr ? -m.aimPitch : -m.pitch);
                         Draw(tool(m.held), pose);
+                        if(m.held==I.Crossbow) CrossbowString(pose,m);
                         if (Catalog.Gun(m.held))
                             Muzzle(pose, m);
                         if (pc && m.held == I.Bow)

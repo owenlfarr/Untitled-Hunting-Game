@@ -29,7 +29,7 @@ namespace Ridge
             if (t==null || t.change>0 || t.leaving || h.climbing || !h.Alive) return false;
             var delta=t.p+Up*1.37f-h.Eye;
             if(delta.Length()>3.05f || Abs(t.p.Y-h.p.Y)>1.2f ||
-                Vector3.Dot(Dir(h.yaw,h.pitch),Safe(delta)) < .75f) return false;
+                (h.vr ? Vector3.Dot(Dir(h.yaw,h.pitch),Safe(delta))<.92f : AimBox(h,t.p+Up*.98f,V(.38f,.94f,.38f),3.05f)>=999)) return false;
             for(float f=.08f;f<1;f+=.06f)
             {
                 var pt=h.Eye+delta*f;
@@ -44,8 +44,8 @@ namespace Ridge
     {
         static readonly I[] requests={I.Wood,I.Rock,I.Scrap,I.Hide,I.Cloth};
         static readonly int[] prices={8,6,3,2,3};
-        static readonly I[] gifts={I.Iron,I.Shell,I.Round,I.Splint,I.Stew,I.SteelAxe};
-        static readonly int[] amounts={4,8,10,2,3,1};
+        static readonly I[] gifts={I.Ore,I.Film,I.Arrow,I.Splint,I.Stew,I.Trap};
+        static readonly int[] amounts={2,3,4,1,1,1};
         public static bool FalseTraveller(float roll) => roll < 1f/30;
         public Traveller NewTraveller(Vector3 position)
         {
@@ -109,6 +109,7 @@ namespace Ridge
                 if(old<1.15f && t.change>=1.15f) s.Sound(Sfx.fracture,t.p+Up*2);
                 if(t.change>=2.25f)
                 {
+                    if(s.day<3 && s.animals.Exists(a=>a.Monster && a.hp>0)){s.traveller=null;return;}
                     s.Sound(Sfx.roar,t.p+Up*2,voiceKind:K.Wechuge);
                     var beast=AddAnimal(K.Wechuge,t.p,t.yaw);
                     beast.alert=12;

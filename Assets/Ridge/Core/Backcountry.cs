@@ -6,7 +6,12 @@ namespace Ridge
 {
     public static class Field
     {
-        public static readonly string[] Places={"Ranger station","Hunting lodge","Frozen expedition","Observatory","Old mine","Railway","Sunken village","Flooded church","Cathedral","Old cemetery","Ruined settlement"};
+        public static readonly string[] Places={"Ranger station","Hunting lodge","Frozen expedition","Observatory","Old mine","Railway","Sunken village","Flooded church","Cathedral","Old cemetery","Ruined settlement","Fletchers Hall","Cinder Forge"};
+        public const int Fletcher=11, Forge=12;
+        public static int RegionFor(int i)=>i==Fletcher?0:i==Forge?2:Math.Min(4,i/2);
+        public static int CacheId(int i)=>-8000000-i;
+        public static readonly int[] ForgeCost={(int)I.Iron,2,(int)I.Coal,1,(int)I.Scrap,3};
+        public static readonly int[] FletcherCost={(int)I.Stick,4,(int)I.Fiber,2};
         public static readonly I[] Finds={I.Herb,I.Hardwood,I.Obsidian,I.Crystal,I.Coal,I.Silver,I.Reed,I.Venom,I.Relic,I.Artifact,I.Relic};
         public static readonly string[] Events={"Lost caravan","Distant gunshot","Midnight train","Missing camper","The bell","Falling star","Black market"};
         public static readonly int[] Host={1,2,5,6,7,3,10};
@@ -50,7 +55,7 @@ namespace Ridge
                 stops=new Vector3[Field.Places.Length];
                 for(int i=0;i<stops.Length;i++)
                 {
-                    int region=Math.Min(4,i/2);
+                    int region=Field.RegionFor(i);
                     var center=Almanac.Anchor(region,seed);
                     float best=float.MaxValue;
                     for(int j=0;j<140;j++)
@@ -63,6 +68,9 @@ namespace Ridge
                         for(int k=0;k<i;k++) if(D(stops[k],q)<48) clear=false;
                         if(!clear || Sites.Exists(t=>D(t.pos,q)<14))continue;
                         float score=Slope(q.X,q.Z)*60+(region==3 ? bank*.28f : j*.02f);
+                        if(i>=Field.Fletcher)
+                            for(int edge=-1;edge<=1;edge+=2)
+                                score+=Abs(Y(q.X+edge*3,q.Z-2)-Y(q.X,q.Z))*25+Abs(Y(q.X+edge*3,q.Z+2)-Y(q.X,q.Z))*25;
                         if(i==5 && score<best)
                             for(int dx=0;dx<=56;dx+=7)
                                 score+=Slope(q.X+dx,q.Z-7)*8+(Shore(q.X+dx,q.Z-7)<3?40:0);
@@ -93,6 +101,13 @@ namespace Ridge
             if(flowers==null)flowers=Array.ConvertAll(Stops,p=>Ground(p+Vector3.UnitX*5));
             return flowers[i];
         }
+        public Vector3 SupplyPoint(int i)
+        {
+            // Keep the front of the observatory and the tunnel tracks accessible.
+            var p=Stops[i]+(i==3?V(0,0,-1.18f):i==2?V(0,0,.58f):i==6?V(-2,0,2):V(0,0,.94f));
+            return Ground(p);
+        }
+        public Vector3 StationPoint(int i)=>Stops[i]+V(0,1.03f,.42f);
         public bool FieldWall(Vector3 p)
         {
             for(int i=0;i<Stops.Length;i++)
@@ -103,6 +118,8 @@ namespace Ridge
                 bool House(float side,float depth,float width)=>
                     Abs(side)<width+.32f && depth>=-2.28f && depth<2.34f &&
                     (depth>1.64f || Abs(side)>width-.38f);
+                if(i>=Field.Fletcher) return House(x,z,3) || x<1.25f && z>.35f && z<1.7f ||
+                    x>2.1f && z>-.8f || x>1.04f && z< -1.75f;
                 if(i==0 || i==1 || i==7 || i==8) return House(x,z,3);
                 if(i==6) return House(d.X+2,z-2,1.5f) || House(d.X-2,z-1,1.5f);
                 if(i==3) return x*x+(z-2)*(z-2)<6.25f;
@@ -123,6 +140,8 @@ namespace Ridge
     public partial class Run
     {
         public int hunted, mounted, nightDay, claimed, announced;
+        public float forgeReady, arrowsReady;
+        public float FinishTime(int i)=>i==Field.Forge?forgeReady:arrowsReady;
         public Vector3 resin;
         public int resinTree;
         public bool Happening(int e)
@@ -135,7 +154,7 @@ namespace Ridge
         }
         public static I MarketOffer(Hunter h)
         {
-            for(I item=I.HollowTrophy;item<I.Count;item++) if(h.bag[item]>0)return item;
+            for(I item=I.HollowTrophy;item<=I.HidebehindTrophy;item++) if(h.bag[item]>0)return item;
             return I.None;
         }
         public Piece TrophyPreview(Hunter h,Wilderness w,K kind,int rot,out string error)
@@ -152,7 +171,7 @@ namespace Ridge
             if(FieldPrompt(h,w,out int code,out int i)==null)return false;
             switch(code)
             {
-                case 1: point=w.Stops[i]+V(0,.56f,.57f);break;
+                case 1: point=w.StationPoint(i);break;
                 case 2:
                     point=(i==2?w.Train(clock):w.EventPoint(i))+
                         (i==0 || i==2?V(0,1.3f,-.85f):Up*(i==4?1.27f:i==6?1.2f:.65f));break;
@@ -177,34 +196,48 @@ namespace Ridge
                 if(h.p.Z> w.EventPoint(4).Z+2 && (claimed&16)==0) return "Open the reliquary";
                 return (claimed&16)!=0?"Leave crypt":"Leave crypt   /   Walk north to the chest";
             }
-            bool close(Vector3 q,float radius)=>Abs(q.Y-h.p.Y)<2.8f && D(q,h.p)<radius;
+            bool close(Vector3 center,float radius,float width=.32f,float height=.32f)
+            {
+                if(Vector3.DistanceSquared(center,h.p)>16)return false;
+                float score=AimBox(h,center,V(width,height,width),radius,.48f);
+                if(score>=999)return false;
+                foreach(var b in structures)
+                    if(b.hp>0 && Vector3.DistanceSquared(b.p,h.p)<36 && PartHit(h,b)<score)return false;
+                return true;
+            }
             if(Night)
             {
                 for(int i=0;i<Field.Events.Length;i++)
                 {
-                    if(!Happening(i) || i==5 && clock<366 || !close(i==2?w.Train(clock):w.EventPoint(i),3.1f))continue;
+                    if(!Happening(i) || i==5 && clock<366 || !close((i==2?w.Train(clock):w.EventPoint(i))+Up*(i==1 || i==5?.55f:1.14f),3.1f,i==2?1.35f:.79f,i==1 || i==5?.61f:1.18f))continue;
                     index=i; code=2;
                     if(i==6)
                     {
                         var offer=MarketOffer(h);
-                        return offer==I.None?"Black market / Bring a trophy":"Trade "+Catalog.Name(offer)+" for rifle + 12 rounds";
+                        return offer==I.None?"Black market / Bring a trophy":"Trade "+Catalog.Name(offer)+" for lockwork";
                     }
                     return i switch {2=>"Board the midnight train",4=>"Descend below the bell",3=>"Answer the camper",_=>"Search / "+Field.Events[i]};
                 }
-                if(resinTree!=0 && !Gone(resinTree) && close(resin,2.6f)){code=4;return "Collect black resin";}
+                if(resinTree!=0 && !Gone(resinTree) && close(resin+Up*1.25f,2.6f,.42f,.64f)){code=4;return "Collect black resin";}
                 if(w.Below(h.p))
                 {
                     var cave=w.CaveAt(h.p);
-                    if(cave.id!=0 && !Gone(cave.id-5000000) && close(w.Cap(cave),2.6f))
+                    if(cave.id!=0 && !Gone(cave.id-5000000) && close(w.Cap(cave)+Up*.29f,2.6f))
                     {code=5;index=cave.id-5000000;return "Gather ghost mushrooms";}
                 }
             }
             for(int i=0;i<w.Stops.Length;i++)
             {
                 index=i;
-                if(Night && (h.picked&(1<<i))==0 && close(w.Moon(i),2.4f)){code=3;return "Pick moonflowers";}
-                if((h.searched&(1<<i))==0 && close(w.Stops[i],3.3f))
-                {code=1;return Field.Places[i]+" / "+Catalog.Name(Field.Finds[i]);}
+                if(Night && (h.picked&(1<<i))==0 && close(w.Moon(i)+Up*.42f,2.4f,.29f,.37f)){code=3;return "Pick moonflowers";}
+                if(i>=Field.Fletcher && close(w.StationPoint(i),2.8f,.66f,.46f))
+                {
+                    code=1;
+                    float ready=FinishTime(i);
+                    if(ready>elapsed)return Field.Places[i]+" / "+(int)Ceiling(ready-elapsed)+" s";
+                    if(ready>0)return i==Field.Forge?"Take lockwork":"Take 6 arrows and 3 bolts";
+                    return i==Field.Forge ? "Forge lockwork / 2 iron, 1 coal, 3 scrap" : "Fletch quiver / 4 sticks, 2 fiber";
+                }
             }
             return null;
         }
@@ -288,15 +321,20 @@ namespace Ridge
             if(s.FieldPrompt(h,land,out int code,out int i)==null)return false;
             if(code==1)
             {
-                h.searched|=1<<i;
-                Grant(h,Field.Finds[i],3);
-                if(i==2 || i==3 || i==4 || i==5 || i>=7)
+                bool forge=i==Field.Forge;
+                float ready=s.FinishTime(i);
+                if(ready>s.elapsed){h.Say("Still working");return true;}
+                if(ready>0)
                 {
-                    Grant(h,I.Scrap,3);Grant(h,i%2==0?I.Water:I.Wrap,2);
+                    if(forge){s.forgeReady=0;Grant(h,I.Lockwork,1);}
+                    else {s.arrowsReady=0;Grant(h,I.Arrow,6);Grant(h,I.Bolt,3);}
+                    s.Sound(Sfx.pick,land.StationPoint(i));return true;
                 }
-                if(i==0){Grant(h,I.Camera,1);Grant(h,I.Film,6);}
-                if(i==6)Grant(h,I.Marshfish,2);
-                if(i==2)Grant(h,I.Froststone,1);
+                var price=forge?Field.ForgeCost:Field.FletcherCost;
+                if(!s.creative && !h.bag.Pay(price)){h.Say("Need "+Catalog.Cost(price));return true;}
+                if(forge)s.forgeReady=s.elapsed+42;else s.arrowsReady=s.elapsed+18;
+                s.Sound(forge?Sfx.hiss:Sfx.creak,land.StationPoint(i));
+                h.Say(forge?"Forge lit / 42 seconds":"Fletching / 18 seconds");
                 return true;
             }
             if(code==3){ h.picked|=1<<i; Grant(h,I.Moonflower,2);return true; }
@@ -305,31 +343,31 @@ namespace Ridge
             if(code==6)
             {
                 ReturnFromTrip(h);
-                if(s.clock>=490 && s.Happening(2)){s.claimed|=4; Grant(h,I.Iron,7);Grant(h,I.Silver,4);Grant(h,I.Shell,8);}
+                if(s.clock>=490 && s.Happening(2)){s.claimed|=4; Grant(h,I.Ore,3);Grant(h,I.Silver,2);Grant(h,I.Scrap,2);}
                 return true;
             }
             if(code==7)
             {
                 if(h.p.Z>land.EventPoint(4).Z+2 && (s.claimed&16)==0)
-                {s.claimed|=16;Grant(h,I.Relic,2);Grant(h,I.Diamond,3);}
+                {s.claimed|=16;Grant(h,I.Relic,1);Grant(h,I.Crystal,1);}
                 else ReturnFromTrip(h);
                 return true;
             }
             switch(i)
             {
-                case 0: Grant(h,I.Scrap,12);Grant(h,I.Cloth,7);Grant(h,I.Wrap,3);break;
-                case 1: Grant(h,I.Shotgun,1);Grant(h,I.Shell,9);break;
+                case 0: Grant(h,I.Scrap,4);Grant(h,I.Cloth,2);Grant(h,I.Wrap,1);break;
+                case 1: Grant(h,I.Hide,1);Grant(h,I.Arrow,4);Grant(h,I.Wrap,1);break;
                 case 2: h.trainExit=h.p; h.onTrain=true; h.flying=h.freeFlight=false; return true;
                 case 3:
-                    if((Hash(s.day,3,s.seed)&1)==0){Grant(h,I.Tonic,3);Grant(h,I.Film,4);}
+                    if(EarlyThreatActive || (Hash(s.day,3,s.seed)&1)==0){Grant(h,I.Tonic,3);Grant(h,I.Film,4);}
                     else { AddAnimal(K.Mimic,land.Ground(h.p+Dir(h.yaw)*3));h.Say("That wasn't a camper."); }
                     break;
                 case 4: h.inCrypt=true;h.flying=h.freeFlight=false;h.p=land.EventPoint(4)-Up*16-Vector3.UnitZ*2;return true;
-                case 5: Grant(h,I.StarMetal,3);break;
+                case 5: Grant(h,I.StarMetal,1);break;
                 case 6:
                     I offer=Run.MarketOffer(h);
                     if(offer==I.None){h.Say("Bring one monster trophy");return true;}
-                    h.bag[offer]--;Grant(h,I.Rifle,1);Grant(h,I.Round,12);break;
+                    h.bag[offer]--;Grant(h,I.Lockwork,1);break;
             }
             s.claimed|=1<<i;
             return true;

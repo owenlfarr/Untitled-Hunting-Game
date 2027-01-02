@@ -6,14 +6,24 @@ namespace Ridge
     {
         void Icon(int id, float x, float y, float size, int alpha = 255)
         {
-            if(id==100+(int)B.Ladder)
+            if(id==200+(int)B.Ladder)
             {
                 float u=size/24;
                 for(int j=0;j<2;j++)Rect(x+(5+j*12)*u,y+2*u,2*u,20*u,0xb27b48,alpha);
                 for(int j=0;j<6;j++)Rect(x+6*u,y+(3+j*3)*u,12*u,1.5f*u,0xe2bd7d,alpha);
                 return;
             }
-            if(id>=100) id-=60;
+            if(id>=200+(int)B.FishPot)
+            {
+                float u=size/24;
+                for(int j=0;j<4;j++)
+                {
+                    Rect(x+(3+j*5)*u,y+(id==200+(int)B.SpikeMat?6:9)*u,2*u,11*u,0xc29768,alpha);
+                    Rect(x+3*u,y+(10+j*2)*u,17*u,u,id==200+(int)B.FishPot?Sea:Amber,alpha);
+                }
+                return;
+            }
+            if(id>=200) id-=160;
             else if(id>=40)
             {
                 Supply((I)id,x,y,size,alpha);
@@ -105,7 +115,24 @@ namespace Ridge
             void P(int a,int b,int w,int h,int c) => Rect(x+a*u,y+b*u,w*u,h*u,c,alpha);
             const int steel=0xa8bbbe, shine=0xe6eee4, shadow=0x50606a, gold=0xf6c554,
                 brown=0xa56637, green=0x729a42, lime=0xb6cd69, bone=0xe8d6ad;
-            if(item>=I.HollowTrophy)
+            if(item>=I.IronPick)
+            {
+                if(item==I.Lockwork){P(4,9,16,7,steel);P(6,6,4,5,gold);P(14,13,3,7,brown);P(10,11,3,3,shadow);return;}
+                if(Catalog.Gun(item) || item==I.Crossbow)
+                {
+                    P(2,13,7,5,brown);P(7,11,10,4,item==I.Lever?gold:brown);P(11,9,11,item==I.Single?3:2,steel);
+                    P(9,14,3,3,shadow);
+                    if(item==I.Crossbow){P(17,3,2,18,gold);P(15,4,2,2,steel);P(15,18,2,2,steel);}
+                    if(item==I.TrailRifle)P(12,14,3,4,steel);
+                    return;
+                }
+                for(int j=0;j<16;j++)P(3+j,18-j,2,2,brown);
+                if(item==I.IronPick) {P(9,3,13,3,steel);P(12,6,4,2,gold);}
+                else if(item==I.Club)P(13,2,7,8,shadow);
+                else { P(17,2,5,4,steel);if(item==I.Pike)P(12,7,8,2,gold);else P(2,17,5,5,0xcc5735); }
+                return;
+            }
+            if(Catalog.TrophyItem(item))
             {
                 P(4,5,16,13,brown);P(6,18,12,2,brown);P(9,20,6,2,brown);
                 P(6,7,12,9,bone);P(9,15,6,4,bone);
@@ -238,9 +265,18 @@ namespace Ridge
         }
         string NotesFor(I i)
         {
-            if(i>=I.HollowTrophy)return "Mount at a workbench with\n1 soul fragment + 1 hardwood.\nOr trade at the black market.";
+            if(Catalog.TrophyItem(i))return "Build a trophy display with\n1 soul fragment + 1 hardwood.\nOr trade at the black market.";
             if(i>=I.Hardwood)return i switch
             {
+                I.IronPick=>"Mines diamond and froststone.\nFaster on iron and sulfur.",
+                I.Crossbow=>vr?"Seat a belt bolt on the rail.\nBrace, aim and squeeze.":"Quiet / one bolt. R to load.",
+                I.Bolt=>"Single shot crossbow ammo.",
+                I.Club=>"Heavy close swing.",
+                I.Pike=>"Long reach. Thrust to strike.",
+                I.Single=>"One shell / break action.",
+                I.Lever=>"Four cartridges / fast cycling.",
+                I.TrailRifle=>"Six rounds / small game.",
+                I.Lockwork=>"Make at Cinder Forge or\ntrade a trophy after dark.",
                 I.Camera=>"Aim at a monster and fire.\nOne frame per shot.",
                 I.Film=>"One frame per photograph.\nCoal Run has both minerals.",
                 I.Moonflower=>"Near landmarks at night.\nBrew moon salve.",
@@ -250,7 +286,7 @@ namespace Ridge
                 I.Salve=>"Use to heal serious wounds.",
                 I.Elixir=>"Use for healing and warmth.",
                 I.Nightfish=>"Fish after dark. Eat to\nrecover stamina faster.",
-                I.StarMetal=>"Falling star / yields 6 iron.",
+                I.StarMetal=>"Falling star / yields 2 iron.",
                 I.Marshfish=>"Sunken village / fillets.",
                 _=>"Found at the "+Field.Places[Array.IndexOf(Field.Finds,i)]+"\nM / Field log for directions."
             };
@@ -260,6 +296,8 @@ namespace Ridge
                     return "Hold to draw, release to shoot.\nNeeds arrows.";
                 case I.Arrow:
                     return "Ammunition for your longbow.";
+                case I.Sulfur: return "Mine yellow cave veins for ammo.";
+                case I.Ore: return "Smelt two ore with two timber.";
                 case I.Axe:
                     return "Chop trees or swing at a build\nto dismantle it.";
                 case I.Diamond: return "20 power a field beacon. Mine deep.";
@@ -267,7 +305,7 @@ namespace Ridge
                 case I.Scales: return "Fish for scales. Craft armor at a bench.";
                 case I.ScaleArmor: return "Worn automatically. Cuts heavy hits 44%.";
                 case I.Glider: return "Equip before stepping off a high ledge.";
-                case I.Pickaxe: return "Strike rock for ore and sulfur.";
+                case I.Pickaxe: return "Mine cave iron and sulfur.";
                 case I.Sickle: return "Equip to sow, water and harvest crops.";
                 case I.IronAxe: return "Fells a tree in three strikes.";
                 case I.SteelAxe: return "Fells a tree in two strikes.";
@@ -333,10 +371,10 @@ namespace Ridge
                     return "Keep in your field pack.";
             }
         }
-        static int PlanId(int slot) => slot >= (int)B.Stand-1 ? slot+2 : slot >= (int)B.Roof ? slot+1 : slot;
+        static int PlanId(int slot) => slot >= (int)B.Trophy-2 ? slot+3 : slot >= (int)B.Stand-1 ? slot+2 : slot >= (int)B.Roof ? slot+1 : slot;
         static string[] plansInfo ={
     "Cook, boil and keep warm.","Aim up to build a ceiling.","U + 12 stone to reinforce.","Shoot through the opening.","Open and close with interact.","Shelter over a fire heals you.",
-    "Aim down indoors. Leave top open.","A low barrier.","Store extra supplies.","Unlocks every recipe nearby.","Collect clean water.","Hurts attackers.","A raised lookout with a ladder.","Triggers once on contact.","Reinforced stone base.","Leave a passage open.","A hinged fence section.","Aim at floor, wall or ceiling.","Equip a sickle to sow corn.","Queue ore and timber. E opens.","3 x 1.5 m / Rotate to turn.","1.5 x 1.5 m balcony tile.","Fits half a floor edge.","1.5 m hinged gate.","Equip a sickle to sow beans.","Equip a sickle to sow squash.","Lights a field up to 68 m away.","Link two posts with interact.","Aim at wall or ceiling edge."};
+    "Aim down indoors. Leave top open.","A low barrier.","Store extra supplies.","Craft nearby.","Collect clean water.","Hurts attackers.","A raised lookout with a ladder.","Triggers once on contact.","Reinforced stone base.","Leave a passage open.","A hinged fence section.","Aim at floor, wall or ceiling.","Equip a sickle to sow corn.","Queue ore and timber.","3 x 1.5 m / Rotate to turn.","1.5 x 1.5 m balcony tile.","Fits half a floor edge.","1.5 m hinged gate.","Equip a sickle to sow beans.","Equip a sickle to sow squash.","Lights a field up to 68 m away.","Link two posts with interact.","Aim at wall or ceiling edge.","Trophy mount.","Set in water. Bait with berries.","Bait on land with berries.","Hurts enemies on contact.","Snags and alerts. Pull to reset."};
 
         I draggedItem, pendingItem;
         int sourceSlot = -1;
@@ -442,7 +480,7 @@ namespace Ridge
             if(vrRecipePage!=page){vrRecipeDrag=-1;vrRecipePage=page;}
             var h = Self;
             var bag = h.bag;
-            var box = S.CacheFocus(h,session.Land)?.box;
+            var box = MenuPiece(B.Chest)?.box;
             if (page == Page.Cache && box == null)
             {
                 page = Page.Pack;
@@ -454,6 +492,7 @@ namespace Ridge
             if (page != old)
                 return;
             if (vr) {
+                if(Button("LOG",360,80,95,42,false,18)){fieldLog=true;page=Page.Map;return;}
                 if (Button(settings.left ? "L > R" : "R > L", 472, 80, 105, 42, false, 21)) SwapToolHand();
             } else Text("IN HAND", 510, 95, 17, Ghost);
             Icon((int)h.held, 590, 76, 48);
@@ -483,7 +522,7 @@ namespace Ridge
                 int shown=0;
                 for(int j=0;j<total;j++)
                     if(!filterReady || (build ? S.creative || bag.Pay(S.BuildCost((B)PlanId(j),h.p),false) :
-                        bench && bag.CanCraft(Catalog.Recipes[j]))) visiblePlans[shown++]=j;
+                        bench && (S.creative || S.day>=Catalog.Unlock(Catalog.Recipes[j].item)) && bag.CanCraft(Catalog.Recipes[j]))) visiblePlans[shown++]=j;
                 total=shown;
             }
             if (total > 0)
@@ -534,14 +573,14 @@ namespace Ridge
                     string caption=build ? Catalog.Plans[PlanId(id)].name : Catalog.Name(it);
                     if(hover) Text(caption,862,210,19,Amber,255,true);
                 }
-                Icon(build ? 100 + PlanId(id) : (int)it, x + (build ? 27 : craft ? 15 : 9), y + 3, build ? 32 : craft ? 43 : 54);
+                Icon(build ? 200 + PlanId(id) : (int)it, x + (build ? 27 : craft ? 15 : 9), y + 3, build ? 32 : craft ? 43 : 54);
                 if (build || craft)
                 {
                     string tag=build ? Catalog.Plans[PlanId(id)].name : Catalog.Name(it);
                     int font=Math.Min(16,(build?165:137)/tag.Length);
                     Text(tag,x+(build?43:36),y+cell-23,font,active?Amber:Paper,255,true);
                     var cost = build ? S.BuildCost((B)PlanId(id), h.p) : Catalog.Recipes[id].cost;
-                    if (build ? S.creative || bag.Pay(cost,false) : bench && bag.CanCraft(Catalog.Recipes[id]))
+                    if (build ? S.creative || bag.Pay(cost,false) : bench && (S.creative || S.day>=Catalog.Unlock(it)) && bag.CanCraft(Catalog.Recipes[id]))
                         Rect(x + 8, y + cell - 5, build ? 71 : 57, 3, 0xaad37e);
                 }
                 else
@@ -579,7 +618,7 @@ namespace Ridge
             int choice=build||craft?visiblePlans[select]:select;
             I item = craft ? Catalog.Recipes[choice].item : build ? I.None : src.At(select);
             string name = craft ? Catalog.Recipes[choice].Label : build ? Catalog.Plans[PlanId(choice)].name : Catalog.Name(item);
-            Icon(build ? 100 + PlanId(choice) : (int)item, 715, 250, 64);
+            Icon(build ? 200 + PlanId(choice) : (int)item, 715, 250, 64);
             Text(name,793,262,Math.Min(24,400/name.Length),Paper);
             Text(build ? "BLUEPRINT" : craft ? bag[item] + " IN PACK" : cache ? src[item] + " IN CACHE" : src[item] + " IN PACK", 793, 292, 16, Sea);
             Rect(721, 324, 320, 1, 0x485a50);
@@ -596,9 +635,15 @@ namespace Ridge
                     Text(Catalog.Name(req), 759, y + 3, 19);
                     Text(bag[req] + " / " + price[j + 1], 947, y + 3, 19, bag[req] >= price[j + 1] ? Sea : Red);
                 }
-                bool ready = build ? S.creative || bag.Pay(price,false) : bag.CanCraft(Catalog.Recipes[choice]);
+                bool locked=craft && !S.creative && S.day<Catalog.Unlock(item);
+                bool ready = build ? S.creative || bag.Pay(price,false) : !locked && bag.CanCraft(Catalog.Recipes[choice]);
                 Text(build ? plansInfo[PlanId(choice)] : NotesFor(item).Split('\n')[0], 721, 510, 17, Amber);
-                if (craft && !bench)
+                if (locked)
+                {
+                    Text("Available on day "+Catalog.Unlock(item)+" / Find Cinder Forge in the field log.",212,571,19,Amber);
+                    Text("Forge lockwork there or trade a trophy at the black market.",212,600,18,Ghost);
+                }
+                else if (craft && !bench)
                 {
                     Text("Build a workbench, then stand beside it.", 212, 569, 19, Amber);
                     Text("You can browse every recipe here.", 212, 600, 18, Ghost);
@@ -611,8 +656,8 @@ namespace Ridge
                 else
                 {
                     bool full=craft && !ready && bag.Pay(price,false);
-                    Text(ready ? (build ? (vr ? "Point controller to place. Trigger confirms." : "Left click places. R rotates.") : "Crafted items go to your backpack.") : full ? "Free a backpack slot for the result." : "Collect the missing materials in red.", 212, 570, 19, ready ? Sea : Red);
-                    Text(build ? "Aim down for precise railing placement." : "Open Backpack to equip your gear.", 212, 601, 18, Ghost);
+                    Text(ready ? (build ? (vr ? "Point and grip to set. Off grip turns." : "Left click places. R rotates.") : "Crafted items go to your backpack.") : full ? "Free a backpack slot for the result." : "Collect the missing materials in red.", 212, 570, 19, ready ? Sea : Red);
+                    Text(build ? "Aim down for precise railing placement." : Catalog.Gun(item) ? "Lockwork / Cinder Forge or black market." : "Open Backpack to equip your gear.", 212, 601, 18, Ghost);
                     if ((Button(ready ? build ? "PLACE " + name.ToUpperInvariant() : "CRAFT " + name.ToUpperInvariant() : full ? "PACK FULL" : "NEED MATERIALS", 699, 564, 365, 55, ready, name.Length>18?16:20) || k.accept || vr && k.attackUp && vrRecipeDrag==choice && Hover(699,564,365,55)) && ready)
                     {
                         if (craft)
@@ -629,7 +674,7 @@ namespace Ridge
             {
                 Text(NotesFor(item), 721, 344, 19);
                 bool usable = Catalog.Tool(item) || Catalog.Food(item) || item==I.Salve || item==I.Elixir || item==I.Nightfish || item == I.Wrap || item == I.Battery || item == I.Splint;
-                if (!cache && item>=I.HollowTrophy)
+                if (!cache && Catalog.TrophyItem(item))
                 {
                     int species=(int)K.Hollow+(int)item-(int)I.HollowTrophy;
                     bool ready=S.creative || bag[item]>0 && bag[I.Soul]>0 && bag[I.Hardwood]>0;
@@ -680,7 +725,7 @@ namespace Ridge
             }
             if(vr && vrRecipeDrag>=0)
             {
-                if(k.held && (craft||build||cache))Icon(build?100+PlanId(vrRecipeDrag):craft?(int)Catalog.Recipes[vrRecipeDrag].item:vrRecipeDrag,k.mx-26,k.my-26,52);
+                if(k.held && (craft||build||cache))Icon(build?200+PlanId(vrRecipeDrag):craft?(int)Catalog.Recipes[vrRecipeDrag].item:vrRecipeDrag,k.mx-26,k.my-26,52);
                 if(!k.held)vrRecipeDrag=-1;
             }
             if (h.notice > 0 && h.message.Length < 51)

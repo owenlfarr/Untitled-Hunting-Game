@@ -110,8 +110,7 @@ namespace Ridge
             {
                 string item = Catalog.Name(h.held).ToUpperInvariant();
                 if(h.held==I.Bow) item+="   "+h.bag[I.Arrow];
-                if(h.held==I.Shotgun) item+="   "+h.shells+"/"+h.bag[I.Shell];
-                if(h.held==I.Rifle) item+="   "+h.rounds+"/"+h.bag[I.Round];
+                if(Catalog.Ranged(h.held)) item+="   "+Belt.Loaded(h)+"/"+Belt.Count(h);
                 FitLine(h.reload>0 ? "RELOADING" : item,145,83,Amber);
                 FitLine((h.light ? "LAMP ON " : "LAMP OFF ")+(int)h.cell+"%"+(voiceDown ? "   MIC ON" : ""),247,69,Sea);
                 if (session.Serving || session.Remote)

@@ -204,7 +204,52 @@ namespace Ridge
         {
             var g = new Geo();
             void Box(float x, float y, float z, float w, float h, float d, int c) => g.Box(V(x, y, z), w, h, d, c);
-            if (b == B.HalfFloor || b == B.QuarterFloor)
+            if(b==B.FishPot)
+            {
+                for(int n=0;n<12;n++)
+                {
+                    var a=Dir(n*Turn/12);var d=Dir((n+1)*Turn/12);
+                    g.Tube(a*.36f,a*.25f+Up*.56f,.021f,.016f,Honey,5);
+                    for(int j=0;j<4;j++)
+                    {
+                        float radius=.36f-.035f*j;
+                        g.Tube(a*radius+Up*(j*.18f),d*radius+Up*(j*.18f),.025f,.025f,Bark,5);
+                    }
+                }
+                g.Tube(Up*.54f,Up*.35f,.24f,.07f,Moss,12,false);
+                Box(.32f,.44f,0,.075f,.63f,.075f,Bark);
+                Box(.32f,.72f,0,.13f,.08f,.12f,Rust);
+            }
+            else if(b==B.Loop)
+            {
+                Box(-.32f,.4f,0,.079f,.86f,.08f,Bark);Box(-.085f,.78f,0,.55f,.069f,.08f,Honey);
+                Vector3 Noose(float a)=>V(.09f+.234f*Cos(a),.37f+.294f*Sin(a),0);
+                for(int i=0;i<12;i++)g.Tube(Noose(i*Turn/12),Noose((i+1)*Turn/12),.014f,.014f,Bone,5);
+                Box(.09f,.715f,0,.03f,.14f,.03f,Bone);
+                Box(.09f,.042f,0,.44f,.06f,.37f,Honey);
+            }
+            else if(b==B.SpikeMat)
+            {
+                for(int k=-1;k<=1;k++)
+                {
+                    Box(0,.061f,k*.34f,1.46f,.122f,.29f,Bark);
+                    for(int j=-2;j<=2;j++)
+                    {
+                        var foot=V(j*.284f,.1f,k*.34f);
+                        g.Tube(foot,foot+V(.055f,.31f,.07f),.085f,0,Honey,5);
+                    }
+                }
+            }
+            else if(b==B.Tripwire)
+            {
+                for(int side=-1;side<=1;side+=2)
+                {
+                    Box(side,.36f,0,.09f,.72f,.09f,Bark);
+                    Box(side,.61f,0,.1f,.074f,.1f,Rust);
+                }
+                for(int j=0;j<3;j++)Box(.74f+j*.068f,.23f,0,.052f,.175f,.052f,Iron);
+            }
+            else if (b == B.HalfFloor || b == B.QuarterFloor)
             {
                 float width = b == B.QuarterFloor ? 1.5f : 3;
                 for (int j = 0; j < 8; j++)

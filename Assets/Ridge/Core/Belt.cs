@@ -12,16 +12,46 @@ namespace Ridge
         internal static Vector3 Pouch(Vector3 eye,float yaw,bool left,bool seated) =>
             eye + Dir(yaw)*(seated?.32f:.21f) + Dir(yaw+MathF.PI/2)*(left?.235f:-.235f)
                 - Up*(seated?.43f:.625f);
-        internal static Vector3 Socket(I gun) => gun==I.Shotgun ? V(0,-.049f,.18f) : V(0,-.086f,.13f);
-        internal static int Count(Hunter h) => h.bag[h.held==I.Shotgun?I.Shell:I.Round];
-        internal static bool Full(Hunter h) => h.held==I.Shotgun?h.shells>=2:h.rounds>=5;
+        internal static Vector3 Socket(I gun) => gun==I.Crossbow ? V(0,.09f,.23f) :
+            Catalog.Scatter(gun) ? V(0,-.049f,.18f) : V(0,-.086f,.13f);
+        internal static I Ammo(I gun) => gun==I.Crossbow ? I.Bolt : Catalog.Scatter(gun) ? I.Shell : I.Round;
+        internal static int Count(Hunter h) => h.bag[Ammo(h.held)];
+        internal static int Capacity(I gun) => gun switch
+        {
+            I.Rifle=>5, I.Shotgun=>2, I.TrailRifle=>6, I.Lever=>4, I.Single or I.Crossbow=>1, _=>0
+        };
+        internal static int Loaded(Hunter h) => h.held switch
+        {
+            I.Rifle=>h.rounds, I.Shotgun=>h.shells, I.TrailRifle=>h.trailRounds,
+            I.Lever=>h.leverRounds, I.Single=>h.breakShell, I.Crossbow=>h.bolt, _=>0
+        };
+        internal static void Change(Hunter h,int delta)
+        {
+            switch(h.held)
+            {
+                case I.Rifle: h.rounds+=delta;break;
+                case I.Shotgun: h.shells+=delta;break;
+                case I.Lever: h.leverRounds+=delta;break;
+                case I.TrailRifle: h.trailRounds+=delta;break;
+                case I.Single: h.breakShell+=delta;break;
+                case I.Crossbow: h.bolt+=delta;break;
+            }
+        }
+        internal static bool Full(Hunter h) => Loaded(h)>=Capacity(h.held);
         internal static int Transfer(Hunter h) =>
-            Math.Min(Count(h), h.held==I.Shotgun ? (Full(h)?0:1) : Math.Max(0,5-h.rounds));
+            Math.Min(Count(h), Math.Clamp(Capacity(h.held)-Loaded(h),0,Catalog.Scatter(h.held)?1:Capacity(h.held)));
+        internal static void Load(Hunter h,bool byHand)
+        {
+            int count=byHand ? Transfer(h) : Math.Min(Count(h),Capacity(h.held)-Loaded(h));
+            if(count<=0)return;
+            h.bag[Ammo(h.held)]-=count;
+            Change(h,count);
+        }
         internal void Reset(){carrying=I.None;waitForRelease=false;}
         internal bool Move(Hunter h, Keys k, Vector3 socket, bool left, bool seated, bool valid, bool held, bool down)
         {
             k.belt=Pouch(k.eye,k.yaw,left,seated);
-            if(!valid || !held || !h.Alive || !Catalog.Gun(h.held) || h.climbing || h.menu ||
+            if(!valid || !held || !h.Alive || !Catalog.Ranged(h.held) || h.climbing || h.menu ||
                 carrying!=I.None && carrying!=h.held) { Reset(); return false; }
             if(waitForRelease)return true;
             float distance=Vector3.Distance(k.belt,k.other);
@@ -46,7 +76,7 @@ namespace Ridge
         internal Vector3 belt;
         void ShowAmmo(Hunter h,Matrix4x4 gun,Matrix4x4 hand)
         {
-            bool shells=h.held==I.Shotgun;
+            bool shells=Catalog.Scatter(h.held), bolt=h.held==I.Crossbow;
             var pouch=TR(h.p+belt,h.yaw);
             var bag=Get("waist-pouch",()=>{
                 var g=new Geo();
@@ -55,9 +85,13 @@ namespace Ridge
                 g.Box(V(0,-.034f,.055f),.038f,.037f,.009f,Art.Honey);
                 return g;
             });
-            var ammo=Get(shells?"shell-red":"mag-ribbed",()=>{
+            var ammo=Get(bolt?"belt-bolt":shells?"shell-red":"mag-ribbed",()=>{
                 var g=new Geo();
-                if(shells){
+                if(bolt){
+                    g.Tube(-Up*.11f,Up*.19f,.009f,.009f,Art.Honey,6);
+                    g.Tube(Up*.19f,Up*.244f,.019f,0,Art.Iron,5);
+                    g.Box(-Up*.073f,.038f,.063f,.005f,Art.Rust);
+                }else if(shells){
                     g.Tube(V(0,-.048f,0),V(0,.042f,0),.018f,.018f,0xcb351f,10);
                     g.Tube(V(0,-.055f,0),V(0,-.029f,0),.02f,.02f,0xffbd55,10);
                 }else{
@@ -69,13 +103,13 @@ namespace Ridge
             });
             Draw(bag,pouch);
             int reserves=Belt.Count(h)-(carryingAmmo?Belt.Transfer(h):0);
-            int count=Math.Min(shells?4:2,shells?reserves:(reserves+4)/5);
+            int count=Math.Min(shells || bolt ? 4 : 2, shells || bolt ? reserves : (reserves+Capacity(h.held)-1)/Capacity(h.held));
             for(int i=0;i<count;i++)Draw(ammo,TR(V((i-(count-1)*.5f)*(shells?.041f:.071f),.035f,0))*pouch);
-            if(!shells && h.rounds>0)Draw(ammo,TR(V(0,-.057f,.13f))*gun);
+            if(!shells && !bolt && Loaded(h)>0)Draw(ammo,TR(V(0,-.057f,.13f))*gun);
             if(!carryingAmmo)return;
             var port=Vector3.Transform(Belt.Socket(h.held),gun);
             var mag=TR(hand.Translation+Up*.051f,h.yaw);
-            if(shells)mag=TR(hand.Translation+Up*.048f,h.yaw,1.57f);
+            if(shells || bolt)mag=TR(hand.Translation+Up*.048f,h.yaw,1.57f);
             Draw(ammo,mag);
             Blob(port,0xffbd55,.017f,.012f,.024f,5);
         }

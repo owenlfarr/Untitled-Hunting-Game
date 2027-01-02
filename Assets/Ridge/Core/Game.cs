@@ -39,6 +39,7 @@ namespace Ridge
     public partial class Game : IDisposable
     {
         public Session session;
+        readonly bool devTimber = Environment.GetEnvironmentVariable("HUSHRIDGE_DEV_TIMBER") == "1";
         public Page page = Page.Title;
         public Page backPage = Page.Title;
         public Prefs settings = new Prefs();
@@ -285,6 +286,7 @@ namespace Ridge
         }
         public void Step(Keys input, float dt)
         {
+            if(page==Page.Play || !Live)selectedContainer=null;
             jumpWindow = page == Page.Play ? Max(0, jumpWindow - dt) : 0;
             dt = Min(.23f, dt);
             k = input;
@@ -297,9 +299,10 @@ namespace Ridge
             if (Live && !session.Remote && !session.ranked)
             {
                 if (Captured && k.devNight && !S.Night) S.clock = 360;
-                foreach (var hunter in S.players)
-                    if (hunter.online && hunter.Alive && hunter.bag[I.Wood] < 99)
-                        hunter.bag.Give(I.Wood, 99 - hunter.bag[I.Wood]);
+                if (devTimber)
+                    foreach (var hunter in S.players)
+                        if (hunter.online && hunter.Alive && hunter.bag[I.Wood] < 99)
+                            hunter.bag.Give(I.Wood, 99 - hunter.bag[I.Wood]);
             }
             toastTime -= dt;
             ui.Clear();
@@ -417,7 +420,7 @@ namespace Ridge
                 }
             }
         }
-        public static I[] Quick = { I.Axe, I.Knife, I.Bow, I.Rifle, I.Shotgun, I.Glass, I.Lamp, I.Torch, I.Spear, I.Rod, I.IronAxe, I.SteelAxe, I.Pickaxe, I.Sickle };
+        public static I[] Quick = { I.Axe, I.Knife, I.Bow, I.Rifle, I.Shotgun, I.Glass, I.Lamp, I.Torch, I.Spear, I.Rod, I.IronAxe, I.SteelAxe, I.Pickaxe, I.Sickle, I.IronPick, I.Crossbow, I.Pike, I.Club, I.TrailRifle, I.Lever, I.Single };
         int visit = -1, matched;
         internal bool MarkVisitor(Traveller trader, string typed)
         {
@@ -435,6 +438,13 @@ namespace Ridge
                 if (matched == sequence.Length) { matched = 0; return true; }
             }
             return false;
+        }
+        Vector3? selectedContainer;
+        Piece MenuPiece(B kind)
+        {
+            if(selectedContainer is Vector3 anchor)
+                return S.structures.Find(b=>b.kind==kind && b.hp>0 && b.p==anchor && Vector3.Distance(Self.p,b.p)<3.95f);
+            return S.ContainerFocus(Self,session.Land,kind);
         }
         void Play(float dt)
         {
@@ -463,8 +473,8 @@ namespace Ridge
                 if(k.interact) Send(Act.Use);
                 return;
             }
-            if (!vr && k.click && Catalog.Gun(h.held) && h.reload <= 0 && h.cool <= 0 && (h.held == I.Rifle ? h.rounds : h.shells) > 0)
-                recoil = h.held == I.Rifle ? .064f : .097f;
+            if (!vr && k.click && Catalog.Gun(h.held) && h.reload <= 0 && h.cool <= 0 && Belt.Loaded(h) > 0)
+                recoil = Catalog.Scatter(h.held) ? .097f : h.held==I.TrailRifle ? .032f : .064f;
             if (!vr && recoil > 0)
             {
                 float rise = recoil * (1 - Exp(-dt * 19));
@@ -552,8 +562,11 @@ namespace Ridge
             }
             if (k.interact)
             {
-                var t = S.Look(h, session.Land);
-                if (S.FieldPrompt(h,session.Land,out _,out _)!=null || S.FacingTrader(h)) Send(Act.Use);
+                var pointer=h.PresentationCopy();
+                pointer.yaw=vr?k.yaw:yaw;pointer.pitch=vr?k.tilt:pitch;
+                if(vr){pointer.hand=k.hand;pointer.eye=k.eye;pointer.aimYaw=k.aimYaw;pointer.aimPitch=k.aimTilt;}
+                var t = S.Look(pointer, session.Land);
+                if (S.FieldPrompt(pointer,session.Land,out _,out _)!=null || S.FacingTrader(pointer)) Send(Act.Use);
                 else if (t.piece?.kind==B.ZipPost)
                 {
                     page=Page.Zip;
@@ -564,12 +577,14 @@ namespace Ridge
                 else if (t.piece?.kind == B.Chest)
                 {
                     Send(Act.Use);
+                    selectedContainer=t.piece.p;
                     page = Page.Cache;
                     select = 0;
                 }
                 else if(t.piece?.kind == B.Furnace)
                 {
-                    page=Page.Furnace;
+                    selectedContainer=t.piece.p;
+                    Send(Act.Use);page=Page.Furnace;
                 }
                 else if (t.piece?.kind == B.Bench)
                 {
@@ -578,13 +593,14 @@ namespace Ridge
                 }
                 else
                     Send(Act.Use);
+                return;
             }
             if (k.reload)
             {
                 Send(Act.Reload, vr ? (int)h.held : 0);
                 return;
             }
-            zoom = !vr && k.right && (h.held==I.Camera || h.held == I.Glass || h.held == I.Shotgun || h.held == I.Rifle);
+            zoom = !vr && k.right && (h.held==I.Camera || h.held == I.Glass || Catalog.Ranged(h.held));
             if (h.held == I.Bow)
             {
                 if (k.held)

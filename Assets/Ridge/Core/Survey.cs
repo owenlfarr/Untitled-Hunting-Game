@@ -23,12 +23,12 @@ namespace Ridge
             Text("LOCATION",212,158,17,Amber);Text("REGION",456,158,17,Amber);Text("SUPPLIES",614,158,17,Amber);
             for(int i=0;i<w.Stops.Length;i++)
             {
-                int y=186+37*i,r=Math.Min(i/2,4);
+                int y=184+32*i,r=Field.RegionFor(i);
                 var p=w.Stops[i];
-                if(Button(Field.Places[i]+"  "+(int)D(Self.p,p)+"m",212,y,231,34,false,17))Pin(p);
+                if(Button(Field.Places[i]+"  "+(int)D(Self.p,p)+"m",212,y,231,30,false,16))Pin(p);
                 Text(Almanac.Names[r],456,y+7,17,Almanac.Ink[r]);
                 bool found=(Self.searched&(1<<i))!=0;
-                Text(found?"Searched":i==0?"Herb + camera":i==2?"Obsidian + frost":i==6?"Reed + bass":Catalog.Name(Field.Finds[i]),614,y+7,17,found?Ghost:Paper);
+                Text(i==Field.Forge?"Lockwork":i==Field.Fletcher?"Arrows + bolts":found?"Searched":i==0?"Herb + camera":i==6?"Reed + bass":Catalog.Name(Field.Finds[i]),614,y+7,17,found?Ghost:Paper);
             }
             Rect(755,154,1,444,0x48544c);
             Text("AFTER DARK",778,158,17,Amber);

@@ -42,7 +42,7 @@ namespace Ridge
             Expect(corner.p.X==.75f && corner.p.Z==3.75f && !corner.Covers(corner.p-Vector3.UnitX), "quarter footprint");
             var gate=Preview(B.Wicket);
             Expect(gate.p.Z==3 && gate.p.X==.75f && gate.Blocks(gate.p) && !gate.Blocks(gate.p+Vector3.UnitX*1.2f),"short gate edge");
-            s.structures.Add(gate);
+            s.structures.Add(gate);h.pitch=-.58f;
             Use(); Tick(22);
             Expect(gate.open && !gate.Blocks(gate.p),"short gate swings clear");
             h.p.Z=2.85f;
@@ -63,7 +63,7 @@ namespace Ridge
             {
                 var bed=new Piece{kind=kind,p=w.Point(0,1.4f),hp=80};
                 s.structures.Add(bed);
-                h.held=I.Sickle; h.bag[I.Sickle]=1;
+                h.held=I.Sickle; h.bag[I.Sickle]=1; h.pitch=c.pitch=-.8f;
                 Use(); Expect(bed.fuel>0,"plant "+kind);
                 bed.fuel=179.99f;
                 Tick(2); Use();

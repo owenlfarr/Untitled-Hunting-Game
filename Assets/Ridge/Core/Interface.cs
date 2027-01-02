@@ -433,10 +433,8 @@ namespace Ridge
             if(!vr && !zoom && S.day==1 && S.clock<90) Text("M   /   FIELD LOG",44,475,17,Amber);
             if (h.held == I.Bow)
                 eq += "   " + h.bag[I.Arrow];
-            if (h.held == I.Rifle)
-                eq += "   " + h.rounds + "/" + h.bag[I.Round];
-            if (h.held == I.Shotgun)
-                eq += "   " + h.shells + "/" + h.bag[I.Shell];
+            if (Catalog.Ranged(h.held))
+                eq += "   " + Belt.Loaded(h) + "/" + Belt.Count(h);
             Rect(982, 610, 265, 79, Dark, 181);
             Text(h.reload > 0 ? "RELOADING" : eq, 1002, 622, 22, Paper);
             Text((h.light ? "LIGHT ON " : "LIGHT OFF ") + (int)h.cell + "%", 1002, 654, 17, Amber);

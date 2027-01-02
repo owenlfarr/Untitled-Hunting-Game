@@ -356,12 +356,17 @@ namespace Ridge
                 g.Tube(V(0,0,.15f),V(0,0,.16f),.059f,.054f,0x477a85,12);
                 return g;
             }
-            if (item == I.Pickaxe || item == I.Sickle)
+            if (Catalog.Pick(item) || item == I.Sickle)
             {
                 g.Tube(V(0,-.21f,0),Up*.46f,.033f,.041f,Honey,9);
-                if(item==I.Pickaxe)
+                if(Catalog.Pick(item))
                 {
                     g.Box(Up*.43f,.115f,.109f,.14f,Iron);
+                    if(item==I.IronPick)
+                    {
+                        g.Tube(Up*.27f,Up*.4f,.044f,.055f,Brass,8);
+                        g.Box(V(0,.356f,-.34f),.17f,.046f,.16f,Iron);
+                    }
                     for(int j=-1;j<=1;j+=2)g.Tube(Up*.46f,V(0,.33f,j*.41f),.068f,.009f,0x7b8189,5);
                 }
                 else for(int j=0;j<11;j++)
@@ -370,11 +375,22 @@ namespace Ridge
                     g.Tube(Edge(j*.34f),Edge((j+1)*.34f),.042f-.003f*j,.039f-.003f*j,0xb7c1c9,5);
                 }
             }
-            else if (item == I.Spear)
+            else if (item == I.Club)
+            {
+                g.Tube(-Up*.21f,Up*.53f,.034f,.048f,Honey,7);
+                g.Ball(Up*.48f,.104f,.149f,.128f,0x675e58,7,4);
+                for(int j=0;j<4;j++)g.Tube(Up*(.42f+j*.033f),Up*(.443f+j*.033f),.127f,.127f,Bark,8);
+            }
+            else if (Catalog.Spear(item))
             {
                 g.Tube(V(0, 0, -.62f), V(0, 0, 1.06f), .022f, .017f, Honey, 9);
                 for (int n = 0; n < 9; n++)
                     g.Tube(V(0, 0, .89f + n * .019f), V(0, 0, .906f + n * .019f), .024f, .024f, n % 2 == 0 ? Cloth : Bark);
+                if(item==I.Pike)
+                {
+                    g.Tube(V(-.21f,0,1.06f),V(.21f,0,1.06f),.032f,.032f,Brass,7);
+                    g.Tube(V(0,0,.78f),V(0,0,.9f),.029f,.027f,Rust,8);
+                }
                 g.Tube(V(0, 0, 1.03f), V(0, 0, 1.16f), .02f, .062f, Iron, 4);
                 g.Tube(V(0, 0, 1.16f), V(0, 0, 1.48f), .062f, 0, 0xd3d6cd, 4);
             }
@@ -438,14 +454,52 @@ namespace Ridge
                     }
                 }
             }
-            else if (item == I.Rifle || item == I.Shotgun)
+            else if(item==I.Crossbow)
             {
-                g.Box(V(0, -.055f, -.195f), .068f, .125f, .32f, 0x74452b);
+                g.Box(V(0,-.037f,-.14f),.075f,.135f,.32f,Bark);
+                g.Box(V(0,.022f,.27f),.095f,.086f,.71f,Honey);
+                for(int sign=-1;sign<=1;sign+=2)
+                {
+                    g.Box(V(.029f*sign,.068f,.28f),.023f,.025f,.67f,Iron);
+                    g.Tube(V(0,.036f,.57f),V(sign*.31f,.05f,.545f),.039f,.028f,Bark,6);
+                    g.Tube(V(sign*.31f,.05f,.545f),V(sign*.53f,.076f,.407f),.029f,.013f,Honey,6);
+                    g.Tube(V(sign*.51f,.072f,.422f),V(sign*.54f,.078f,.397f),.019f,.016f,Brass,6);
+                }
+                g.Box(V(0,.094f,.61f),.013f,.04f,.018f,Ink);
+            }
+            else if (Catalog.Gun(item))
+            {
+                int walnut=item==I.TrailRifle ? 0xa77742 : item==I.Lever ? 0x602f20 : item==I.Single ? 0x926748 : 0x74452b;
+                g.Box(V(0, -.055f, -.195f), .068f, .125f, .32f, walnut);
+                g.Box(V(0,-.055f,-.355f),.069f,.132f,.023f,Coal);
                 g.Box(V(0, .016f, .236f), .075f, .075f, .58f, 0x75442d);
                 g.Box(V(0, .066f, .115f), .069f, .097f, .254f, Coal);
                 g.Tube(V(0, .081f, .218f), V(0, .081f, .935f), .023f, .016f, Iron, 10);
                 g.Box(V(0, .106f, .896f), .009f, .052f, .019f, Ink);
-                if (item == I.Shotgun)
+                if(item==I.Lever)
+                {
+                    g.Box(V(0,.063f,.126f),.079f,.105f,.212f,Brass);
+                    g.Tube(V(0,.04f,.38f),V(0,.04f,.85f),.016f,.016f,Coal);
+                    for(int j=0;j<10;j++)
+                    {
+                        Vector3 Ring(float u)=>V(0,-.04f+.047f*Cos(u),.025f+.113f*Sin(u));
+                        g.Tube(Ring(j*Turn/10),Ring((j+1)*Turn/10),.009f,.009f,Iron,5);
+                    }
+                }
+                else if(item==I.Single)
+                {
+                    g.Tube(V(0,.081f,.19f),V(0,.081f,.94f),.032f,.023f,Coal,10);
+                    g.Tube(V(-.049f,.054f,.19f),V(.049f,.054f,.19f),.035f,.035f,Brass,8);
+                    g.Box(V(0,.116f,.069f),.018f,.018f,.097f,Iron);
+                }
+                else if(item==I.TrailRifle)
+                {
+                    g.Box(V(0,.02f,.406f),.082f,.081f,.32f,walnut);
+                    g.Box(V(0,.044f,.497f),.087f,.118f,.028f,Coal);
+                    g.Tube(V(.031f,.076f,.08f),V(.09f,.046f,.08f),.012f,.012f,Iron);
+                    g.Ball(V(.09f,.046f,.08f),.021f,.021f,.021f,Coal);
+                }
+                else if (item == I.Shotgun)
                 {
                     g.Tube(V(0, .041f, .283f), V(0, .041f, .884f), .02f, .017f, Coal);
                     for (int k = 0; k < 10; k++)
@@ -454,7 +508,10 @@ namespace Ridge
                 else
                 {
                     g.Box(V(0, .13f, .1f), .038f, .05f, .156f, Iron);
-                    // Open bore for stereo aiming. The reticle sits inside the objective.
+                    // Opaque coated lenses sit behind the live stereo overlay.
+                    g.Tube(V(0,.174f,-.082f),V(0,.174f,-.076f),.048f,.048f,0x142934,16);
+                    g.Tube(V(0,.174f,.268f),V(0,.174f,.274f),.053f,.053f,0x233e45,16);
+                    g.Box(V(-.012f,.194f,-.083f),.028f,.004f,.001f,0x658996);
                     g.Tube(V(0, .174f, -.073f), V(0, .174f, .277f), .045f, .055f, Coal, 16, false);
                     for (int i = 0; i < 3; i++)
                     {
@@ -467,6 +524,21 @@ namespace Ridge
                     g.Tube(V(0, .216f, .098f), V(0, .245f, .098f), .022f, .022f, Iron, 9);
                     g.Tube(V(.024f, .103f, .034f), V(.097f, .059f, .034f), .011f, .011f, Iron);
                     g.Ball(V(.097f, .059f, .034f), .02f, .02f, .02f, Coal);
+                }
+            }
+            else if(item==I.Lockwork)
+            {
+                g.Box(Vector3.Zero,.29f,.112f,.13f,Iron);
+                g.Tube(V(-.11f,.046f,0),V(-.11f,.14f,.047f),.034f,.026f,Brass,6);
+                g.Box(V(.08f,-.042f,-.071f),.05f,.067f,.027f,Brass);
+            }
+            else if(item==I.Bolt)
+            {
+                for(int j=-1;j<=1;j++)
+                {
+                    var p=Up*(.026f*j);
+                    g.Tube(p-V(.32f,0,0),p+V(.28f,0,0),.012f,.012f,Honey);
+                    g.Tube(p+V(.28f,0,0),p+V(.34f,0,0),.021f,0,Iron);
                 }
             }
             else if (item == I.Camera)
