@@ -23,6 +23,123 @@ namespace Ridge
         public bool[] pinned = new bool[3];
         public bool left, comfort = true, smooth, seated, voice, allowEcho, mute, low;
     }
+    // One wire format for the Windows and Quest microphones. Hardware is usually
+    // 48 kHz and may expose several interleaved channels even for a headset.
+    public static class VoicePcm
+    {
+        public const int Rate = 12000, Samples = 480;
+        public const float Range = 28f;
+        public static float Gain(float metres)
+        {
+            float t = Sat((metres - 3) / (Range - 3));
+            return (1 - t) * (1 - t);
+        }
+        public static byte[] Packet(float[] input, int channels)
+        {
+            int frames = input.Length / channels;
+            var packet = new byte[Samples * 2];
+            for (int i = 0; i < Samples; i++)
+            {
+                int first = i * frames / Samples;
+                int end = Math.Max(first + 1, (i + 1) * frames / Samples);
+                float v = 0;
+                for (int j = first * channels; j < end * channels; j++) v += input[j];
+                short n = (short)(Clip(v / ((end - first) * channels), -1, 1) * 32767);
+                packet[2 * i] = (byte)n;
+                packet[2 * i + 1] = (byte)(n >> 8);
+            }
+            return packet;
+        }
+    }
+    // One short queue per talker absorbs network bursts. Both audio backends
+    // consume the same samples continuously, even when rendering stalls.
+    public sealed class VoicePlayback
+    {
+        sealed class Channel
+        {
+            public int sender, head, count;
+            public float fraction, left, right, speed;
+            public float[] data = new float[VoicePcm.Samples * 7];
+        }
+        readonly List<Channel> streams = new List<Channel>();
+        public void Clear()
+        {
+            lock (streams) streams.Clear();
+        }
+        public void Push(Speech sp, Vector3 eye, Vector3 direction)
+        {
+            if (sp?.clip == null || sp.clip.Length < 2) return;
+            var delta = sp.pos - eye;
+            float gain = VoicePcm.Gain(delta.Length());
+            if (gain <= 0) return;
+            float side = Vector3.Dot(Safe(Vector3.Cross(Vector3.UnitY, direction)), Safe(delta));
+            int sender = sp.echo ? -1 : sp.sender;
+            lock (streams)
+            {
+                Channel talker = null, free = null;
+                foreach (var stream in streams)
+                {
+                    if (stream.sender == sender) { talker = stream; break; }
+                    if (stream.count == 0) free = stream;
+                }
+                if (talker == null)
+                {
+                    if (free != null) talker = free;
+                    else if (streams.Count < 9) streams.Add(talker = new Channel());
+                    else return;
+                    talker.sender = sender;
+                    // Mimic playback can arrive as one longer clip.
+                    int length = VoicePcm.Samples * (sp.echo ? 16 : 7);
+                    if (talker.data.Length != length) talker.data = new float[length];
+                }
+                talker.left = gain * (1 - .85f * Max(0, side));
+                talker.right = gain * (1 + .85f * Min(0, side));
+                talker.speed = sp.echo ? .8f : 1;
+                var data = talker.data;
+                if (talker.count == 0)
+                {
+                    talker.head = 0;
+                    talker.fraction = 0;
+                    talker.count = VoicePcm.Samples;
+                    Array.Clear(data, 0, talker.count);
+                }
+                int tail = (talker.head + talker.count) % data.Length;
+                for (int i = 0; i + 1 < sp.clip.Length; i += 2)
+                {
+                    data[tail] = (short)(sp.clip[i] | sp.clip[i + 1] << 8) / 32768f;
+                    tail = (tail + 1) % data.Length;
+                    if (talker.count < data.Length) talker.count++;
+                    else talker.head = tail;
+                }
+            }
+        }
+        public void Read(float[] output, int channels, int rate)
+        {
+            Array.Clear(output, 0, output.Length);
+            lock (streams)
+            {
+                foreach (var stream in streams)
+                {
+                    var data = stream.data;
+                    float step = VoicePcm.Rate * stream.speed / rate;
+                    for (int i = 0; i < output.Length && stream.count > 0; i += channels)
+                    {
+                        float sample = data[stream.head];
+                        if (stream.count > 1)
+                            sample += (data[(stream.head + 1) % data.Length] - sample) * stream.fraction;
+                        output[i] = Clip(output[i] + sample * stream.left, -1, 1);
+                        if (channels > 1)
+                            output[i + 1] = Clip(output[i + 1] + sample * stream.right, -1, 1);
+                        stream.fraction += step;
+                        int used = Math.Min(stream.count, (int)stream.fraction);
+                        stream.fraction -= used;
+                        stream.head = (stream.head + used) % data.Length;
+                        stream.count -= used;
+                    }
+                }
+            }
+        }
+    }
     public class Keys
     {
         public float x, y, mx, my, dx, dy, wheel;
@@ -48,6 +165,14 @@ namespace Ridge
         public readonly List<Print> ui = new List<Print>();
         public Vector3? renderBase;
         public bool exit, zoom, vr, voiceDown, replaceAsHost;
+        // Push-to-talk never opens the device outside a live multiplayer session.
+        public bool micActive;
+        public string micError;
+        public bool VoiceParty => Live && (session.Remote || session.Serving);
+        public string MicLabel => !settings.voice ? "MIC OFF / OPTIONS" :
+            !string.IsNullOrEmpty(micError) ? micError :
+            voiceDown ? micActive ? "MIC ON" : "MIC STARTING" :
+            vr ? "HOLD OFF-HAND TRIGGER" : "HOLD V TO TALK";
         public int plan = -1, rot, select, field;
         K trophySpecies;
         public K spawnKind = K.Buck;
@@ -112,6 +237,8 @@ namespace Ridge
             CloseLobby();
             session?.Dispose();
             session = new Session(root);
+            voiceDown = micActive = false;
+            micError = null;
             session.audio = x => { if (!settings.mute) speech?.Invoke(x); };
             CancelHotbarEdit();
             matched = 0;
@@ -388,7 +515,7 @@ namespace Ridge
             cmd.aiming = zoom || k.right || pull > .38f;
             cmd.yaw = yaw;
             cmd.pitch = pitch;
-            voiceDown = settings.voice && Live && k.ptt && Captured;
+            voiceDown = settings.voice && VoiceParty && k.ptt && Captured && Self.Alive;
             var prior = page;
             if (page != Page.Pack) CancelHotbarEdit();
             if (page != Page.Furnace) furnaceDrag=-1;

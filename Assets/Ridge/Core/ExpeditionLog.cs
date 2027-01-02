@@ -97,7 +97,7 @@ namespace Ridge
                         var t=Wilderness.Plan(i).FirstWall(origin,target);
                         if(t>=1)return false;
                         var ray=(target-origin)*t;
-                        return ray.LengthSquared()<1 || Seen(h.Eye+ray-Safe(ray)*.32f,87);
+                        return ray.LengthSquared()>.0001f && Seen(h.Eye+ray-Safe(ray)*Min(.32f,ray.Length()*.5f),87);
                     }
                     var plan=Wilderness.Plan(i);
                     if(!Facade(V(0,1.8f,0)) && !Facade(plan.clue+V(0,-.39f,.4f)) &&

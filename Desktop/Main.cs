@@ -50,7 +50,7 @@ namespace Ridge
             k.salvage = Tap(Key.Delete);
             k.accept = Tap(Key.Enter);
             k.back = Tap(Key.Escape);
-            k.ptt = Hold(Key.V);
+            k.ptt = IsWindowFocused() && Hold(Key.V);
             k.drop = Tap(Key.Q);
             k.del = Tap(Key.Backspace);
             for (int i = 1; i <= 6; i++)

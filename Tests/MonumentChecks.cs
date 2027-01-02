@@ -44,6 +44,21 @@ namespace Ridge
                     plan.g.Count>3000 && plan.g.Count<65000 && plan.g.pos.All(p=>p.LengthSquared()<6400) &&
                     Reachable(plan,k),Field.Places[k]+" / distant copies and walkable routes to both terminals");
             }
+            var visit=new Simulation(new Run{seed=w.seed,spawn=8000,nextEvent=8000},w);
+            var walker=visit.Join("Scout");
+            for(int i=0;i<Field.Places.Length;i++)
+            {
+                walker.p=w.Entrance(i);
+                walker.yaw=MathF.PI;
+                visit.inputs[walker.id]=new Controls{yaw=walker.yaw};
+                for(int tick=0;tick<18;tick++)visit.Tick(.02f);
+                if(walker.discoveries.Contains(i))throw new Exception("Discovered behind the player at "+Field.Places[i]);
+                walker.yaw=0;
+                visit.inputs[walker.id]=new Controls();
+                for(int tick=0;tick<18;tick++)visit.Tick(.02f);
+                if(!walker.discoveries.Contains(i))throw new Exception("No visible facade at "+Field.Places[i]);
+            }
+            Expect(walker.discoveries.Count(id=>id>=0)==Field.Places.Length,"every monument is discovered by looking into its entrance");
             var sim=new Simulation(new Run{seed=w.seed},w);
             var host=sim.Join("Surveyor");
             var guest=sim.Join("Reader");

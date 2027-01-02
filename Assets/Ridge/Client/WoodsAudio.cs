@@ -15,10 +15,20 @@ namespace Ridge.UnityClient
         int next;
         AudioClip mic;
         int offset;
-        bool asked;
+        bool failed;
+        float[] raw;
+        float startTime;
+        readonly VoicePlayback voices = new VoicePlayback();
+        readonly AudioSource nearby;
         public WoodsAudio(Game game)
         {
             g = game;
+            nearby = New("Nearby hunters");
+            nearby.loop = true;
+            nearby.spatialBlend = 0;
+            nearby.priority = 8;
+            nearby.clip = AudioClip.Create("Proximity", 1024, 2, AudioSettings.outputSampleRate, false);
+            nearby.gameObject.AddComponent<VoiceOutput>().Init(voices);
             game.speech = PlayVoice;
             foreach (Sfx id in Enum.GetValues(typeof(Sfx)))
                 sounds[id] = Resources.Load<AudioClip>("Sounds/" + id);
@@ -59,15 +69,8 @@ namespace Ridge.UnityClient
         }
         void PlayVoice(Speech s)
         {
-            if (s.clip == null || s.clip.Length < 2)
-                return;
-            var samples = new float[s.clip.Length / 2];
-            for (int i = 0; i < samples.Length; i++)
-                samples[i] = BitConverter.ToInt16(s.clip, 2 * i) / 32768f;
-            var clip = AudioClip.Create("radio", samples.Length, 1, 12000, false);
-            clip.SetData(samples, 0);
-            One(clip, U(s.pos), s.echo ? .78f : 1, 1);
-            UnityEngine.Object.Destroy(clip, 4f);
+            voices.Push(s, g.view.eye, g.view.dir);
+            if (!nearby.isPlaying) nearby.Play();
         }
         void One(AudioClip clip, Vector3 p, float pitch, float volume, bool attenuated = false)
         {
@@ -92,53 +95,85 @@ namespace Ridge.UnityClient
             a.volume = volume;
             a.Play();
         }
+        void StopMic()
+        {
+            g.micActive = false;
+            if (!mic) return;
+            Microphone.End(null);
+            UnityEngine.Object.Destroy(mic);
+            mic = null;
+        }
+        public void Suspend()
+        {
+            StopMic();
+            voices.Clear();
+            nearby.Stop();
+        }
         void Capture()
         {
-            if (!g.voiceDown || !g.Live || !g.session.Remote && !g.session.Serving)
+            if (!Application.isFocused || !g.VoiceParty || !g.Captured || !g.voiceDown)
             {
-                if (mic)
-                {
-                    Microphone.End(null);
-                    UnityEngine.Object.Destroy(mic);
-                    mic = null;
-                }
+                StopMic();
+                failed = false;
                 return;
             }
-            if (!Application.HasUserAuthorization(UserAuthorization.Microphone))
+            if (failed) return;
+#if UNITY_ANDROID && !UNITY_EDITOR
+            const string permission = UnityEngine.Android.Permission.Microphone;
+            if (!UnityEngine.Android.Permission.HasUserAuthorizedPermission(permission))
             {
-                if (!asked)
-                {
-                    Application.RequestUserAuthorization(UserAuthorization.Microphone);
-                    asked = true;
-                }
+                failed = true;
+                g.micError = "ALLOW MIC IN SETTINGS";
+                UnityEngine.Android.Permission.RequestUserPermission(permission);
                 return;
             }
+#endif
             if (!mic)
             {
-                if (Microphone.devices.Length == 0)
+                if (Microphone.devices.Length > 0)
+                {
+                    Microphone.GetDeviceCaps(null, out int min, out int max);
+                    int rate = max > 0 ? Mathf.Clamp(48000, min, max) : 48000;
+                    mic = Microphone.Start(null, true, 1, rate);
+                }
+                if (!mic)
+                {
+                    failed = true;
+                    g.micError = "CHECK MIC ACCESS";
                     return;
-                mic = Microphone.Start(null, true, 2, 12000);
+                }
+                g.micError = null;
+                startTime = Time.realtimeSinceStartup;
                 offset = 0;
+                int n = mic.frequency / 25 * mic.channels;
+                if (raw == null || raw.Length != n) raw = new float[n];
                 return;
             }
             int current = Microphone.GetPosition(null);
-            if (current < 0)
-                return;
-            int size = (current - offset + mic.samples) % mic.samples;
-            if (size >= 1200)
+            if (current < 0 || !g.micActive && current == 0)
             {
-                size = Math.Min(size, 2400);
-                float[] raw = new float[size * mic.channels];
-                mic.GetData(raw, offset);
-                offset = (offset + size) % mic.samples;
-                byte[] buffer = new byte[size * 2];
-                for (int i = 0; i < size; i++)
+                if (Time.realtimeSinceStartup - startTime > 1.5f)
                 {
-                    short n = (short)(Mathf.Clamp(raw[i * mic.channels], -1, 1) * 32767);
-                    buffer[i * 2] = (byte)n;
-                    buffer[i * 2 + 1] = (byte)(n >> 8);
+                    StopMic();
+                    failed = true;
+                    g.micError = "CHECK MIC ACCESS";
                 }
-                g.session.Talk(buffer, g.settings.allowEcho);
+                return;
+            }
+            g.micActive = true;
+            int step = raw.Length / mic.channels;
+            int pending = (current - offset + mic.samples) % mic.samples;
+            if (pending > step * 4)
+            {
+                pending = step * 4;
+                offset = (current - pending + mic.samples) % mic.samples;
+            }
+            while (pending >= step)
+            {
+                if (!mic.GetData(raw, offset)) break;
+                g.session.Talk(VoicePcm.Packet(raw, mic.channels), g.settings.allowEcho);
+                offset = (offset + step) % mic.samples;
+                pending -= step;
             }
         }
         public void Frame()
@@ -172,12 +207,17 @@ namespace Ridge.UnityClient
                     if (gain > 0 && sounds.TryGetValue(cue.sound, out var clip))
                         One(clip,U(cue.p),cue.Pitch,gain,true);
                 }
+            if (!g.VoiceParty || g.settings.mute || !Application.isFocused)
+            {
+                if (nearby.isPlaying) nearby.Stop();
+                voices.Clear();
+            }
             Capture();
         }
         public void Dispose()
         {
-            if (mic)
-                Microphone.End(null);
+            Suspend();
+            UnityEngine.Object.Destroy(nearby.clip);
             UnityEngine.Object.Destroy(root);
         }
     }

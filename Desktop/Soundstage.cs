@@ -12,7 +12,11 @@ namespace Ridge
         readonly Game game;
         readonly Dictionary<string, Sound> sounds = new Dictionary<string, Sound>();
         readonly Dictionary<string,List<Sound>> layers = new Dictionary<string,List<Sound>>();
-        readonly List<Sound> talking = new List<Sound>();
+        readonly VoicePlayback voices = new();
+        AudioStream stream;
+        bool streaming;
+        static volatile VoicePlayback current;
+        static float[] stereo;
         bool active; Mic input;
         public Soundstage(Game g, bool silent)
         {
@@ -28,33 +32,28 @@ namespace Ridge
                 sounds[Path.GetFileNameWithoutExtension(path)] = LoadSound(path);
             game.speech = Voice;
         }
-        void Voice(Speech clip)
+        unsafe void Voice(Speech clip)
         {
-            if (!active || clip.clip == null || clip.clip.Length < 12)
-                return;
-            using var ms = new MemoryStream();
-            using var writer = new BinaryWriter(ms);
-            int n = clip.clip.Length;
-            writer.Write(0x46464952);
-            writer.Write(n + 36);
-            writer.Write(0x45564157);
-            writer.Write(0x20746d66);
-            writer.Write(16);
-            writer.Write((short)1);
-            writer.Write((short)1);
-            writer.Write(12000);
-            writer.Write(24000);
-            writer.Write((short)2);
-            writer.Write((short)16);
-            writer.Write(0x61746164);
-            writer.Write(n);
-            writer.Write(clip.clip);
-            Wave w = LoadWaveFromMemory(".wav", ms.ToArray());
-            Sound s = LoadSoundFromWave(w);
-            UnloadWave(w);
-            talking.Add(s);
-            float d = Vector3.Distance(clip.pos,game.view.eye);
-            Emit(s,clip.pos,clip.echo ? .81f : 1,M.Sat(1-d/49f)/(1+d*.052f));
+            if (!streaming)
+            {
+                stream = LoadAudioStream(VoicePcm.Rate, 32, 2);
+                if (!IsAudioStreamReady(stream)) return;
+                current = voices;
+                SetAudioStreamCallback(stream, &ReadVoice);
+                PlayAudioStream(stream);
+                streaming = true;
+            }
+            voices.Push(clip, game.view.eye, game.view.dir);
+        }
+        [UnmanagedCallersOnly(CallConvs = new[] { typeof(System.Runtime.CompilerServices.CallConvCdecl) })]
+        static unsafe void ReadVoice(void* samples, uint frames)
+        {
+            int n = (int)frames * 2;
+            if (stereo == null || stereo.Length != n) stereo = new float[n];
+            var mix = current;
+            if (mix != null) mix.Read(stereo, 2, VoicePcm.Rate);
+            else Array.Clear(stereo);
+            Marshal.Copy(stereo, 0, (IntPtr)samples, n);
         }
         void Emit(Sound s, Vector3 pos, float speed, float vol)
         {
@@ -215,20 +214,19 @@ namespace Ridge
             Loop("water", game.Live ? .29f*M.Sat(1-Math.Abs(game.session.Land.Shore(v.eye.X,v.eye.Z))/10) : 0);
             if (game.Live)
                 while (game.session.TakeSound(out var cue)) PlayCue(cue);
-            for (int i = talking.Count - 1; i >= 0; i--)
-                if (!IsSoundPlaying(talking[i]))
-                {
-                    UnloadSound(talking[i]);
-                    talking.RemoveAt(i);
-                }
-            if (OperatingSystem.IsWindows() && game.voiceDown && (game.session.Remote || game.session.Serving))
+            if (streaming && (!game.VoiceParty || game.settings.mute)) voices.Clear();
+            if (game.voiceDown && game.VoiceParty && game.Captured && IsWindowFocused())
             {
+                if (!OperatingSystem.IsWindows()) { game.micError = "MIC / WINDOWS ONLY"; return; }
                 input ??= new Mic();
                 input.Read(bytes => game.session.Talk(bytes, game.settings.allowEcho));
+                game.micActive = input.Ready;
+                game.micError = input.Ready ? null : "CHECK MIC ACCESS";
             }
-            else if (input != null)
+            else
             {
-                input.Dispose();
+                game.micActive = false;
+                input?.Dispose();
                 input = null;
             }
         }
@@ -240,7 +238,12 @@ namespace Ridge
                 foreach (var pool in layers.Values)
                     foreach (var channel in pool) UnloadSoundAlias(channel);
                 foreach (var sound in sounds.Values) UnloadSound(sound);
-                foreach (var sound in talking) UnloadSound(sound);
+                if (streaming)
+                {
+                    StopAudioStream(stream);
+                    UnloadAudioStream(stream);
+                    current = null;
+                }
                 CloseAudioDevice();
             }
         }
@@ -266,47 +269,62 @@ namespace Ridge
         [DllImport("winmm.dll")] static extern uint waveInReset(IntPtr h);
         [DllImport("winmm.dll")] static extern uint waveInClose(IntPtr h);
         IntPtr h; readonly IntPtr[] headers = new IntPtr[4]; readonly uint size = (uint)Marshal.SizeOf<Header>(); int j;
+        float[] raw;
+        short[] pcm;
+        int channels;
+        public bool Ready => h != IntPtr.Zero;
         public Mic()
         {
-            var f = new Format { tag = 1, channels = 1, rate = 12000, bytes = 24000, align = 2, bits = 16 };
-            if (waveInOpen(out h, uint.MaxValue, ref f, IntPtr.Zero, IntPtr.Zero, 0) != 0)
+            foreach (int count in new[] { 1, 2 })
+            foreach (int rate in new[] { 48000, 44100, 16000, VoicePcm.Rate })
             {
-                h = IntPtr.Zero;
+                var f = new Format { tag = 1, channels = (ushort)count, rate = (uint)rate,
+                    bytes = (uint)(rate * count * 2), align = (ushort)(count * 2), bits = 16 };
+                if (waveInOpen(out var handle, uint.MaxValue, ref f, IntPtr.Zero, IntPtr.Zero, 0) != 0) continue;
+                h = handle;
+                channels = count;
+                int n = rate * count / 25;
+                raw = new float[n];
+                pcm = new short[n];
+                for (int i = 0; i < headers.Length; i++)
+                {
+                    var p = headers[i] = Marshal.AllocHGlobal((int)size);
+                    Marshal.StructureToPtr(new Header { data = Marshal.AllocHGlobal(n * 2), length = (uint)(n * 2) }, p, false);
+                    if (waveInPrepareHeader(h, p, size) != 0 || waveInAddBuffer(h, p, size) != 0)
+                    {
+                        Dispose();
+                        return;
+                    }
+                }
+                if (waveInStart(h) != 0) Dispose();
                 return;
             }
-            for (int i = 0; i < headers.Length; i++)
-            {
-                var p = headers[i] = Marshal.AllocHGlobal((int)size);
-                Marshal.StructureToPtr(new Header { data = Marshal.AllocHGlobal(2400), length = 2400 }, p, false);
-                waveInPrepareHeader(h, p, size);
-                waveInAddBuffer(h, p, size);
-            }
-            waveInStart(h);
         }
         public void Read(Action<byte[]> onFrame)
         {
-            if (h == IntPtr.Zero)
-                return;
-            var p = headers[j];
-            var hdr = Marshal.PtrToStructure<Header>(p);
-            if ((hdr.flags & 1) == 0)
-                return;
-            if (hdr.recorded > 0)
+            if (!Ready) return;
+            for (int i = 0; i < headers.Length; i++)
             {
-                byte[] data = new byte[hdr.recorded];
-                Marshal.Copy(hdr.data, data, 0, data.Length);
-                onFrame(data);
+                var p = headers[j];
+                var hdr = Marshal.PtrToStructure<Header>(p);
+                if ((hdr.flags & 1) == 0) break;
+                if (hdr.recorded == hdr.length)
+                {
+                    Marshal.Copy(hdr.data, pcm, 0, pcm.Length);
+                    for (int k = 0; k < pcm.Length; k++) raw[k] = pcm[k] / 32768f;
+                    onFrame(VoicePcm.Packet(raw, channels));
+                }
+                if (waveInAddBuffer(h, p, size) != 0) { Dispose(); break; }
+                j = (j + 1) % headers.Length;
             }
-            waveInAddBuffer(h, p, size);
-            j = (j + 1) % headers.Length;
         }
         public void Dispose()
         {
-            if (h == IntPtr.Zero)
-                return;
+            if (!Ready) return;
             waveInReset(h);
             foreach (var p in headers)
             {
+                if (p == IntPtr.Zero) continue;
                 waveInUnprepareHeader(h, p, size);
                 Marshal.FreeHGlobal(Marshal.PtrToStructure<Header>(p).data);
                 Marshal.FreeHGlobal(p);

@@ -95,7 +95,7 @@ namespace Ridge.Editor
             PlayerSettings.SetGraphicsAPIs(BuildTarget.Android, new[] { GraphicsDeviceType.Vulkan });
             PlayerSettings.Android.forceInternetPermission = true;
             PlayerSettings.bundleVersion = "4.1.1";
-            PlayerSettings.Android.bundleVersionCode = 15;
+            PlayerSettings.Android.bundleVersionCode = 16;
             EditorUtility.SetDirty(general);
             AssetDatabase.SaveAssets();
             Debug.Log("OpenXR configured. Check XR Plug-in Management > Project Validation before deploying.");

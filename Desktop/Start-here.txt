@@ -1,4 +1,4 @@
-HUSH RIDGE   /   DLC PLAYTEST   /   WINDOWS X64
+UNTITLED HUNTING GAME   /   DLC PLAYTEST   /   WINDOWS X64
 Windows x64   •   Public and private co-op for up to four players
 
 START
@@ -164,8 +164,11 @@ Look for a red and white radio mast. Climb it and take the glider or
 craft one at the workbench. Equip before walking off a high ledge. Use A/D
 to bank, W to dive and S to slow down. The glider stays with you on landing.
 
-Enable push-to-talk in Options. Voice range is 28 metres. Mimic replay is
-separate and opt-in. The host retains up to three recent voice packets in
+Enable Mic / push to talk in Options. Hold V on Windows or the off-hand
+trigger on Quest. Grant microphone access if prompted. Release to stop.
+Nearby voices fade with distance and cut out at 28 metres. Use Mute
+nearby players in Options to silence incoming speech. Mimic replay is
+separate and opt-in. The host retains the last 15 voice packets in
 session memory if you enable replay. Turning replay off clears the buffer.
 
 Stand near a downed friend and use E before they bleed out. A survivor can

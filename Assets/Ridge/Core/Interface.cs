@@ -438,8 +438,11 @@ namespace Ridge
             Rect(982, 610, 265, 79, Dark, 181);
             Text(h.reload > 0 ? "RELOADING" : eq, 1002, 622, 22, Paper);
             Text((h.light ? "LIGHT ON " : "LIGHT OFF ") + (int)h.cell + "%", 1002, 654, 17, Amber);
-            if (voiceDown)
-                Text("MIC ON", 1000, 581, 20, Amber);
+            if (VoiceParty)
+            {
+                Rect(982, 575, 265, 31, Dark, 181);
+                Text(MicLabel, 995, 581, 16, voiceDown && micActive ? Sea : Amber);
+            }
             if (plan < 0)
             {
                 if (!zoom && !vr)
@@ -623,8 +626,14 @@ namespace Ridge
             else if (Button("Look speed  " + p.sensitivity.ToString("0.00"), 212, 219, 404, 40))
                 p.sensitivity = p.sensitivity >= 2 ? .5f : p.sensitivity + .25f;
             p.low = Toggle("Short view distance", p.low, 212, 270);
-            p.voice = Toggle("Push to talk", p.voice, 212, 321);
-            p.mute = Toggle("Mute other voices", p.mute, 212, 372);
+            bool voice = Toggle("Mic / push to talk", p.voice, 212, 321);
+            if (voice != p.voice)
+            {
+                if (!voice) session.ForgetVoice();
+                p.voice = voice;
+                micError = null;
+            }
+            p.mute = Toggle("Mute nearby players", p.mute, 212, 372);
             bool allow = Toggle("Let mimics replay me", p.allowEcho, 212, 423);
             if (!allow && p.allowEcho)
                 session.ForgetVoice();
@@ -641,7 +650,8 @@ namespace Ridge
                 if (Button("Reset hand pitch",652,423,404,40)) p.handPitch=0;
             }
             else p.blur = Toggle("Tool motion blur", p.blur, 652, 423);
-            Text("Voice is optional. Hold V or the off-hand trigger to talk.", 212, 496, 20);
+            Text(vr ? "Hold the off-hand trigger to talk to nearby players." :
+                "Hold V to talk to nearby players. Release to mute your mic.", 212, 496, 20);
             Text("Mimic replay keeps recent speech in host memory until you leave\nor opt out. Use voice only with a trusted party.", 212, 541, 20, Ghost);
         }
         void Guide()

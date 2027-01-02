@@ -73,6 +73,38 @@ namespace Ridge
                 Wait(() => elm.Live && ash.S.players.Count == 3, "late night arrival");
                 int oldSeat = ash.session.id, elmSeat = elm.session.id;
                 Expect(elm.S.Night && oldSeat != elm.session.id && oldSeat != host.session.id, "ownership and shared night");
+                // Synthetic microphone samples use the same sender, bridge,
+                // receiver and game callback as the headset and desktop.
+                var samples = Enumerable.Range(0, VoicePcm.Samples)
+                    .Select(i => (float)(.5 * Math.Sin(i * .15))).ToArray();
+                var packet = VoicePcm.Packet(samples, 1);
+                var compact = Speech.Compress(packet);
+                var roundtrip = new Speech { muLaw = true, clip = compact }.Playback().clip;
+                Expect(compact.Length * 2 == packet.Length && roundtrip.Length == packet.Length &&
+                    samples.Select((x,i) => Math.Abs(x - BitConverter.ToInt16(roundtrip, 2*i) / 32768f)).Max() < .02f,
+                    "voice bandwidth and sample fidelity");
+                var test = new Speech { sender = oldSeat, pos = host.Self.Eye };
+                Expect(test.Audible(host.Self) && !test.Audible(host.S.Find(oldSeat)), "voice excludes sender");
+                test.pos += System.Numerics.Vector3.UnitY * (VoicePcm.Range + 1);
+                Expect(!test.Audible(host.Self), "voice distance includes cave depth");
+                int atHost = 0, atAsh = 0, atElm = 0;
+                host.speech = x => { if (x.sender == oldSeat && x.clip.SequenceEqual(roundtrip)) atHost++; };
+                ash.speech = x => { if (x.sender == host.session.id && x.clip.SequenceEqual(roundtrip)) atAsh++; };
+                elm.speech = x => { if (x.clip.SequenceEqual(roundtrip)) atElm++; };
+                ash.session.Talk(packet, false);
+                Wait(() => atHost == 1 && atElm == 1, "nearby client heard by host and second client");
+                var walker = host.S.Find(elmSeat);
+                var startPoint = walker.p;
+                walker.p = host.session.Land.Point(93, 94);
+                Wait(() => M.D(elm.Self.p, startPoint) > 60, "third listener leaves voice radius");
+                host.session.Talk(packet, false);
+                Wait(() => atAsh == 1, "nearby client hears host");
+                walker.p = startPoint;
+                Wait(() => M.D(elm.Self.p, startPoint) < 3, "third listener returns");
+                Expect(atElm == 1, "distant listener received no voice");
+                host.session.Talk(packet, false);
+                Wait(() => atAsh == 2 && atElm == 2, "proximity reconnects automatically");
+                host.speech = ash.speech = elm.speech = null;
                 // Check the actual control link, independent of replaceable snapshots.
                 int mark = host.S.serial;
                 host.S.Sound(Sfx.step,host.Self.p);

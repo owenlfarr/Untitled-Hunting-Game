@@ -93,7 +93,7 @@ Solo and hosted scores stay local. For a dedicated public host run `UntitledHunt
 
 For a source build, install .NET 8 and Node.js 24, then run `npm ci --prefix Lobby --ignore-scripts` to install the locked SDK and worker dependencies. Leave `HUSH_TRANSPORT` unset for automatic Photon and LAN discovery. For testing, `HUSH_TRANSPORT=relay` forces Photon, `HUSH_TRANSPORT=lan` isolates the local network and `HUSH_TRANSPORT=dht` runs the direct HyperDHT diagnostic only.
 
-Options contains separate switches for push-to-talk, incoming voice mute and mimic replay. Mic and replay are opt-in. The host relays nearby speech. With replay enabled, the host keeps up to three recent packets from that speaker in session memory. Turning replay off clears the host buffer for that player. Disconnect also clears it. Other participants can hear and potentially capture transmitted speech.
+Options contains separate switches for push-to-talk, incoming voice mute and mimic replay. Mic and replay are opt-in. On PC hold V, or on Quest hold the off-hand trigger. In internet games the host relays speech over Photon Realtime. Voices are directional, fade with distance and cut off at 28 metres. With replay enabled, the host keeps up to 15 recent 40 ms packets from that speaker in session memory. Turning replay off clears the host buffer for that player. Disconnect also clears it. Other participants can hear and potentially capture transmitted speech.
 
 ## OpenXR and builds
 

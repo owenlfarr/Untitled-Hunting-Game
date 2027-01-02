@@ -122,6 +122,14 @@ namespace Ridge
             new Thread(() => { try { job(); } catch (Exception e) { if (!closed) error(e.Message); } finally { Dispose(); } }) { IsBackground = true }.Start();
         }
         public void Write(byte[] msg) => Enqueue(msg);
+        // A slow Photon peer must not lose game inputs or disconnect because
+        // the write queue filled with speech that's already out of date.
+        public void Voice(byte[] msg)
+        {
+            if (closed || queue.Count >= 6) return;
+            try { queue.TryAdd(msg); }
+            catch (InvalidOperationException) { }
+        }
         public void Input(Controls input) => Enqueue(new Request { input = input.Copy() });
         void Enqueue(object msg)
         {
@@ -155,6 +163,42 @@ namespace Ridge
     public class Speech
     {
         public int sender; public byte[] clip; public bool imitate, echo; public Vector3 pos;
+        public bool muLaw;
+        // Each 40 ms frame is independent. G.711 mu-law halves the mono PCM
+        // traffic before Photon transport and tolerates dropped late frames.
+        internal static byte[] Compress(byte[] pcm)
+        {
+            var result = new byte[pcm.Length / 2];
+            for (int i = 0; i < result.Length; i++)
+            {
+                int sample = (short)(pcm[2*i] | pcm[2*i+1] << 8);
+                int magnitude = Math.Min(32635, Math.Abs(sample)) + 132;
+                int exponent = 0;
+                while (magnitude >= (256 << exponent)) exponent++;
+                int value = (sample < 0 ? 128 : 0) | (exponent << 4) | ((magnitude >> (exponent+3)) & 15);
+                result[i] = (byte)(255 - value);
+            }
+            return result;
+        }
+        internal Speech Playback()
+        {
+            if (!muLaw) return this;
+            var pcm = new byte[clip.Length * 2];
+            for (int i = 0; i < clip.Length; i++)
+            {
+                int value = 255 - clip[i];
+                int magnitude = ((132 + ((value & 15) << 3)) << ((value >> 4) & 7)) - 132;
+                int sample = (value & 128) == 0 ? magnitude : -magnitude;
+                pcm[2*i] = (byte)sample;
+                pcm[2*i+1] = (byte)(sample >> 8);
+            }
+            return new Speech { sender = sender, pos = pos, echo = echo, clip = pcm };
+        }
+        internal bool ValidClip => clip != null && (muLaw ? clip.Length == VoicePcm.Samples :
+            clip.Length >= 64 && clip.Length <= (echo ? 48000 : 24000) && clip.Length % 2 == 0);
+        internal bool Audible(Hunter listener) => listener != null && listener.online &&
+            (echo || listener.id != sender) &&
+            Vector3.DistanceSquared(listener.Eye, pos) < VoicePcm.Range * VoicePcm.Range;
     }
     public class Request
     {
@@ -177,12 +221,13 @@ namespace Ridge
         {
             if (cues != null && (cues.Count > 64 || !cues.All(ValidCue))) return false;
             if (id < 0 || id > 4 || fail?.Length > 96) return false;
-            if (voice != null && (voice.clip == null || voice.clip.Length > 48000 ||
-                voice.clip.Length % 2 != 0 || !Position(voice.pos))) return false;
+            if (voice != null && (!voice.ValidClip || !Position(voice.pos) ||
+                (voice.echo ? voice.sender != 0 : voice.sender < 1 || voice.sender > 4))) return false;
             if (board != null && (board.Count > 40 || board.Any(r => r?.players == null ||
                 r.players.Length > 4 || r.players.Any(n => n == null || n.Length > 15) ||
                 r.date < 0 || r.date > DateTime.MaxValue.Ticks))) return false;
             if (run == null) return true;
+            if(run.workOrders==null || run.workOrders.Count>Wilderness.StopCount)return false;
             if (run.survey!=null && !Wilderness.ValidSurvey(run.survey)) return false;
             if (run.players == null || run.players.Count < 1 || run.players.Count > 4 ||
                 run.day < 1 || !Position(run.stormMark) || !(run.strikeAt>=0 && run.strikeAt<float.MaxValue) || run.weather < 0 || run.weather > (int)Sky.Quake ||
@@ -252,6 +297,7 @@ namespace Ridge
         public Archive save;
         readonly ConcurrentQueue<(Link peer, Request msg)> pending = new ConcurrentQueue<(Link, Request)>();
         readonly ConcurrentQueue<Frame> incoming = new ConcurrentQueue<Frame>();
+        readonly ConcurrentQueue<Speech> receivedSpeech = new ConcurrentQueue<Speech>();
         readonly ConcurrentQueue<TcpClient> connections = new ConcurrentQueue<TcpClient>();
         readonly Dictionary<Link, int> members = new Dictionary<Link, int>();
         readonly Dictionary<int, Queue<byte[]>> echoes = new Dictionary<int, Queue<byte[]>>();
@@ -443,6 +489,16 @@ namespace Ridge
                         }
                         var msg = Codec.Decode<Frame>(text);
                         if (msg == null || !msg.Valid()) throw new InvalidDataException("Invalid session frame");
+                        if (msg.voice != null)
+                        {
+                            // Don't let three simultaneous talkers overflow the
+                            // reliable world queue during a slow render frame.
+                            receivedSpeech.Enqueue(msg.voice);
+                            while (receivedSpeech.Count > 12 && receivedSpeech.TryDequeue(out _)) { }
+                            if (msg.run == null && msg.cues == null && msg.board == null &&
+                                msg.id == 0 && msg.fail == null) return;
+                            msg.voice = null;
+                        }
                         incoming.Enqueue(msg);
                     });
                     string token = Identity;
@@ -461,13 +517,12 @@ namespace Ridge
         void Relay(Speech sp, int pid)
         {
             var h = State.Find(pid);
-            if (h == null || !h.Alive || sp.clip == null || sp.clip.Length < 64 || sp.clip.Length > 24000)
+            if (h == null || !h.online || !h.Alive || State.ended || sp.echo || !sp.ValidClip)
                 return;
-            sp.pos = h.p;
+            // Only the authenticated seat and its simulated head can originate
+            // speech. Never trust a client's claimed sender or world position.
+            sp.pos = h.Eye;
             sp.sender = pid;
-            sp.echo = false;
-            if (sp.clip.Length % 2 != 0)
-                return;
             if (sp.imitate)
             {
                 if (!echoes.TryGetValue(pid, out var q))
@@ -475,9 +530,9 @@ namespace Ridge
                     q = new Queue<byte[]>();
                     echoes[pid] = q;
                 }
-                if (q.Count >= 3)
+                if (q.Count >= 15)
                     q.Dequeue();
-                q.Enqueue(sp.clip);
+                q.Enqueue(sp.Playback().clip);
             }
             else
                 echoes.Remove(pid);
@@ -485,19 +540,21 @@ namespace Ridge
         }
         void Broadcast(Speech sp)
         {
-            if (Me != null && (sp.echo || sp.sender != id) && M.D(Me.p, sp.pos) < 28)
-                audio?.Invoke(sp);
-            var data = Pack(new Frame { voice = sp });
+            if (sp.Audible(Me)) audio?.Invoke(sp.Playback());
+            byte[] data = null;
             foreach (var pair in members)
-                if (pair.Value > 0 && (sp.echo || pair.Value != sp.sender) && M.D(State.Find(pair.Value).p, sp.pos) < 28)
-                    pair.Key.Write(data);
+                if (pair.Value > 0 && sp.Audible(State.Find(pair.Value)))
+                    pair.Key.Voice(data ??= Pack(new Frame { voice = sp }));
         }
         public void Talk(byte[] data, bool optin)
         {
-            var sp = new Speech { clip = data, imitate = optin };
+            if (Me == null || !Me.Alive || State.ended || data == null || data.Length < 64 ||
+                data.Length > 24000 || data.Length % 2 != 0) return;
+            bool compact = data.Length == VoicePcm.Samples * 2;
+            var sp = new Speech { clip = compact ? Speech.Compress(data) : data, muLaw = compact, imitate = optin };
             if (Remote)
-                client?.Write(Pack(new Request { voice = sp }));
-            else if (State != null)
+                client?.Voice(Pack(new Request { voice = sp }));
+            else if (Serving)
                 Relay(sp, id);
         }
         public void ForgetVoice()
@@ -971,14 +1028,14 @@ namespace Ridge
                     }
                     if (f.board != null)
                         scores = f.board;
-                    if (f.voice != null)
-                        audio?.Invoke(f.voice);
                 }
                 if (latest != null)
                 {
                     if (latest.Find(id) == null) { error = "Invalid party roster"; return; }
                     ReceiveWorld(latest);
                 }
+                while (receivedSpeech.TryDequeue(out var speech))
+                    if (speech.Audible(Me)) audio?.Invoke(speech.Playback());
                 if (Me != null && c != null)
                 {
                     sendIn -= dt;

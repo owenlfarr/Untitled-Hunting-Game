@@ -161,8 +161,13 @@ namespace Ridge.UnityClient
         }
         void OnApplicationPause(bool paused)
         {
+            if (paused) audioRig?.Suspend();
             if (paused && game != null)
                 game.session.Checkpoint();
+        }
+        void OnApplicationFocus(bool focused)
+        {
+            if (!focused) audioRig?.Suspend();
         }
         void OnDestroy()
         {
@@ -383,7 +388,8 @@ namespace Ridge.UnityClient
             k.x = ls.x;
             k.y = ls.y;
             k.shift = Get(l, CommonUsages.primary2DAxisClick);
-            k.ptt = Get(off, CommonUsages.triggerButton);
+            k.ptt = Tracked(off) && (Get(off, CommonUsages.triggerButton) ||
+                off.TryGetFeatureValue(CommonUsages.trigger, out float pttForce) && pttForce > .68f);
             k.jump = Edge(Get(r, CommonUsages.primary2DAxisClick), ref thumb);
             k.light = Edge(Get(r, CommonUsages.primaryButton), ref a);
             var wrist = other - otherRotation * Vector3.forward * .136f;
@@ -708,6 +714,7 @@ namespace Ridge.UnityClient
                     if (holding || k.interact)
                         k.click = false;
                     k.right = (Catalog.Ranged(tool) || tool == I.Glass) && Vector3.Dot(forward, handPose * Vector3.forward) > .956f && face.z > .05f && face.z < .57f && Mathf.Abs(face.x) < .25f;
+                    if (two && Vector3.Distance(other, headPos) < .217f) k.ptt = false;
                     if (Vector3.Distance(other, headPos) < .217f && auxDown && !nocked && tool!=I.Rod)
                     {
                         k.openPack = false;

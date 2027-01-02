@@ -25,6 +25,23 @@ namespace Ridge.Editor
                     entry.ParentNode.RemoveChild(entry);
                     dirty = true;
                 }
+                // Wait until the player opts in and holds the talk control.
+                if (doc.SelectSingleNode("/manifest/application") is XmlElement app &&
+                    Path.GetFullPath(file) == Path.GetFullPath(Path.Combine(path, "src", "main", "AndroidManifest.xml")))
+                {
+                    const string key = "unityplayer.SkipPermissionsDialog";
+                    XmlElement skip = null;
+                    foreach (XmlElement meta in app.SelectNodes("meta-data"))
+                        if (meta.GetAttribute("name", android) == key) skip = meta;
+                    if (skip == null)
+                    {
+                        skip = doc.CreateElement("meta-data");
+                        skip.SetAttribute("name", android, key);
+                        app.AppendChild(skip);
+                    }
+                    skip.SetAttribute("value", android, "true");
+                    dirty = true;
+                }
                 // OpenXR 1.14 includes the original Quest and uses two legacy device aliases.
                 foreach (XmlElement meta in doc.SelectNodes("/manifest/application/meta-data"))
                 {

@@ -112,7 +112,7 @@ namespace Ridge
                 if(h.held==I.Bow) item+="   "+h.bag[I.Arrow];
                 if(Catalog.Ranged(h.held)) item+="   "+Belt.Loaded(h)+"/"+Belt.Count(h);
                 FitLine(h.reload>0 ? "RELOADING" : item,145,83,Amber);
-                FitLine((h.light ? "LAMP ON " : "LAMP OFF ")+(int)h.cell+"%"+(voiceDown ? "   MIC ON" : ""),247,69,Sea);
+                FitLine((h.light ? "LAMP ON " : "LAMP OFF ")+(int)h.cell+"%"+(VoiceParty ? "   "+MicLabel : ""),247,69,Sea);
                 if (session.Serving || session.Remote)
                 {
                     FitLine("PARTY   "+RoomLabel,320,60,Amber);
@@ -129,6 +129,7 @@ namespace Ridge
             string hint = h.water<=0 ? "DEHYDRATION" : h.food<=0 ? "STARVATION" : h.warm<12 ? "HYPOTHERMIA" :
                 h.notice>0 ? h.message : S.Hint(h,session.Land);
             Rect(35,568,1210,3,0x547267);
+            if (VoiceParty && k.ptt) hint=MicLabel;
             FitLine(string.IsNullOrEmpty(hint) ? "A   NEXT SCREEN" : hint,594,70,Amber);
         }
     }
