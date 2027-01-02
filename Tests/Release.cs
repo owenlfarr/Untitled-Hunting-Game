@@ -209,7 +209,7 @@ namespace Ridge
             h.hp = 100;
             s.ended = false;
             var kinds = new HashSet<K>();
-            for (int j = 0; j < 5; j++)
+            for (int j = 0; j < 24; j++)
             {
                 s.nextEvent = 0;
                 Advance(1);
@@ -218,7 +218,9 @@ namespace Ridge
                         kinds.Add(a.kind);
                 s.animals.Clear();
             }
-            Expect(kinds.SetEquals(new[] { K.Watcher, K.Hollow }), "first night restricted to the two local threats");
+            Expect(kinds.Contains(K.Watcher) && kinds.Any(k=>k!=K.Watcher && k!=K.Hollow) &&
+                kinds.All(k=>Almanac.Book.Any(e=>e.kind==k && e.night==1)),
+                "first night draws from multiple regions without late threats");
             c.yaw = h.yaw = 0;
             var pane = new Piece { kind = B.Window, p = h.p + Vector3.UnitZ, hp = 100 };
             s.structures.Add(pane);
