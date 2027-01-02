@@ -962,6 +962,10 @@ namespace Ridge
             var sound = land.Chamber(cave,R()<.5f?-1:1,Clip(z+R()*14-7,1,27));
             s.Sound(z<6 ? Sfx.creak : R()<.34f ? Sfx.breath : R()<.54f ? Sfx.rasp : Sfx.step,sound);
             if (z<6 || s.Gone(cave.id)) return;
+            // A visible ceiling lure gets priority over a random den on the same tick.
+            if(s.day<3 && z>=31)
+                foreach(var lure in land.MineAt(cave).lures)
+                    if(!s.spent.ContainsKey(lure.id) && D(h.p,lure.p)<=1.55f)return;
             s.silence=5;
             if (!s.animals.Any(a=>a.kind==K.Burrower && D(a.p,cave.pos)<38) && (z>17 || R()<.36f))
             {
