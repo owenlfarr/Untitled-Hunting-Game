@@ -183,6 +183,7 @@ namespace Ridge
                 r.players.Length > 4 || r.players.Any(n => n == null || n.Length > 15) ||
                 r.date < 0 || r.date > DateTime.MaxValue.Ticks))) return false;
             if (run == null) return true;
+            if (run.survey!=null && !Wilderness.ValidSurvey(run.survey)) return false;
             if (run.players == null || run.players.Count < 1 || run.players.Count > 4 ||
                 run.day < 1 || run.weather < 0 || run.weather > (int)Sky.Quake ||
                 !(run.clock >= 0 && run.clock <= 841) || run.spent == null || run.cables==null || run.cables.Count>16384 || run.cables.Any(c=>!(c.rise>=0 && c.rise<=120)) || run.ambushes==null || run.ambushes.Count>64 ||
@@ -443,7 +444,7 @@ namespace Ridge
                     if (hostKey != null)
                         using (var mac = new System.Security.Cryptography.HMACSHA256(Encoding.UTF8.GetBytes(Identity)))
                             token = BitConverter.ToString(mac.ComputeHash(Encoding.ASCII.GetBytes(hostKey)), 0, 16).Replace("-", "");
-                    client.Write(Pack(new Request { protocol = 11, who = Clean(name), key = token, code = pin }));
+                    client.Write(Pack(new Request { protocol = 12, who = Clean(name), key = token, code = pin }));
                 }
                 catch (Exception) { error = "Cannot reach that host"; }
             })
@@ -542,9 +543,9 @@ namespace Ridge
                     continue;
                 if (slot == 0)
                 {
-                    if (req.protocol != 11)
+                    if (req.protocol != 12)
                     {
-                        link.Write(Pack(new Frame { fail = "Update all players to Untitled Hunting Game protocol 11" }));
+                        link.Write(Pack(new Frame { fail = "Update all players to Untitled Hunting Game DLC protocol 12" }));
                         members[link] = -1;
                         continue;
                     }
@@ -697,7 +698,7 @@ namespace Ridge
             var before = Me;
             State = update;
             if (previous == null || Land == null || Land.seed != State.seed)
-                Land = new Wilderness(State.seed,State.originalCamps);
+                Land = new Wilderness(State.seed,State.originalCamps,State.survey);
             prediction = new Simulation(State, Land);
             goals.Clear();
             tracking.Clear();
@@ -950,6 +951,8 @@ namespace Ridge
                         foreach (var cue in f.cues) AcceptSound(cue);
                     if (f.run != null)
                     {
+                        // Several frames may have queued during connection.
+                        if(f.run.survey==null)f.run.survey=latest?.survey ?? State?.survey;
                         if (!orderedAudio)
                             foreach (var cue in f.run.sounds) AcceptSound(cue);
                         // Discard late snapshots without discarding a reliable join,

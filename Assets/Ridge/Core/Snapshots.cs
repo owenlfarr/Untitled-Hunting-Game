@@ -55,6 +55,9 @@ namespace Ridge
         {
             if (recipients.Length == 0) return;
             frame.run = frame.run.SnapshotCopy();
+            // Initial join carries the immutable site survey. Avoid sending it
+            // again twenty times a second with ordinary movement snapshots.
+            frame.run.survey=null;
             lock (gate)
             {
                 latest = new Job { frame=frame, recipients=recipients };

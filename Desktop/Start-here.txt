@@ -11,8 +11,14 @@ F11 toggles borderless fullscreen. Esc goes back. Options includes a shorter vie
 DLC PLAYTEST   /   THE HUNT
 
 The goal is to mount all 16 monster trophies at the hunting lodge.
-Use M > FIELD LOG to pin the ranger station, then follow the compass
-and press E near the station to take a camera and six frames of film.
+Explore first. Each hunter records the places they see. Open M > FIELD LOG
+and select an entry to read its notes, or press PIN to mark its entrance.
+TRAIL SITES lists smaller stops and towers. At a monument, look for the
+amber light and use E to read the record. Follow its clue and operate the
+station with the green light. In VR, use grip at each panel. Supplies
+return at dawn. Your notes and unlocked stations stay with your hunter.
+
+Search a ranger station to find a camera and six frames of film.
 Equip it in Tab. Hold the right mouse button to aim and click to shoot.
 Every shot costs film. The mine and railway have materials for refills.
 
@@ -22,7 +28,7 @@ Collect the trophy and soul fragment from each kill. Get hardwood from the
 lodge. Stand beside a workbench, open Tab, select the trophy and mount it.
 The party shares the trophy wall. Black market trades consume a trophy.
 
-Return to the field log at night to pin events. Board at the railway
+At night you can pin events at places you know. Board at the railway
 and wait for the train to move before pressing E to loot and dismount.
 After the church bell, enter the crypt and walk north to the reliquary.
 Dawn returns you to the surface. Look east of landmarks for moonflowers,
@@ -154,7 +160,7 @@ Keep the Lobby folder next to UntitledHuntingGame.exe.
 BLOOD MOON AND FLIGHT
 
 Every tenth night lasts eight minutes. Reinforce walls before dark using U.
-Find G on the map southwest of camp. Climb the mast and take the glider or
+Look for a red and white radio mast. Climb it and take the glider or
 craft one at the workbench. Equip before walking off a high ledge. Use A/D
 to bank, W to dive and S to slow down. The glider stays with you on landing.
 
@@ -173,7 +179,7 @@ The DLC has its own saves under %LOCALAPPDATA%\NorthFork\HushRidge-DLC.
 Choose Saved worlds to return to a previous expedition. The normal game's
 saves stay in their original folder.
 
-Everyone in a party needs the same DLC build (protocol 11). The regular
+Everyone in a party needs the same DLC build (protocol 12). The regular
 game uses separate lobbies. Please test a night with friends and compare
 performance, voice chat and reconnects on your own hardware.
 
@@ -181,6 +187,6 @@ WORKSHOP UPDATE
 Build ladder sections against walls. Walk into the ladder to climb,
 move sideways at a floor to step off, or move backward to descend.
 Existing hunting stands remain in old saves but cannot be built anymore.
-Field Log can pin the 96-metre cell tower. Three decks each hold a cache.
+Once discovered, the 96-metre cell tower can be pinned under TRAIL SITES.
 Press E at a furnace to open its ore, timber and iron slots. Add several
 batches and leave it running. It consumes 2 ore and 2 timber per iron bar.

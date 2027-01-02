@@ -11,7 +11,18 @@ namespace Ridge
         // The first circuit hosts the original scripted encounters. Subsequent
         // circuits have independent supplies and journal pins, even across dawn.
         const int Circuits=12;
-        public readonly Vector3[] Stops=new Vector3[Field.Places.Length*Circuits];
+        internal static int StopCount=>Field.Places.Length*Circuits;
+        // Pack two integral metre coordinates for the save and the join frame.
+        // Keeps every client on the host layout across changes to platform math.
+        internal int[] PackSurvey()=>Array.ConvertAll(Stops,p=>((int)p.X+Border)*10000+(int)p.Z+Border);
+        internal static bool ValidSurvey(int[] survey)
+        {
+            if(survey==null || survey.Length!=StopCount)return false;
+            foreach(int pair in survey)
+                if(pair<0 || Abs(pair/10000-Border)>Border-95 || Abs(pair%10000-Border)>Border-95)return false;
+            return true;
+        }
+        public readonly Vector3[] Stops=new Vector3[StopCount];
         public static int KindAt(int index)=>index%Field.Places.Length;
         internal static float Extent(int kind)=>kind==3 || kind>=11?26:18;
         internal static MonumentPlan Plan(int i)=>MonumentPlan.For(KindAt(i));
@@ -73,7 +84,17 @@ namespace Ridge
 
         // Search habitat patches nearest each seeded target. Round positions
         // before validation so the same save has identical pads on PC and Quest.
-        void SurveyLand(int[] camps)
+        void SurveyLand(int[] camps,int[] survey)
+        {
+            if(ValidSurvey(survey))
+            {
+                for(int i=0;i<Stops.Length;i++)
+                    Stops[i]=Point(survey[i]/10000-Border,survey[i]%10000-Border);
+            }
+            else SelectSites(camps);
+            IndexSurvey();
+        }
+        void SelectSites(int[] camps)
         {
             var habitats=new List<Vector3>[5];
             for(int n=0;n<5;n++) habitats[n]=new List<Vector3>();
@@ -127,6 +148,9 @@ namespace Ridge
                 }
                 if(best==float.MaxValue)throw new InvalidOperationException("No safe monument pad for "+Field.Places[kind]);
             }
+        }
+        void IndexSurvey()
+        {
             // Only index after placement, so generating one pad cannot change
             // the eligibility or height of another.
             for(int i=0;i<Stops.Length;i++)

@@ -96,7 +96,10 @@ namespace Ridge
             for(int i=0;i<=steps;i++)
             {
                 var p=Zipline.Cable(a.p,b.p,i/(float)steps);
-                rise=Max(rise,land.Y(p.X,p.Z)+.85f+Zipline.Harness-p.Y);
+                float surface=land.Y(p.X,p.Z);
+                int location=land.CompoundAt(p.X,p.Z,1);
+                if(location>=0)surface+=Wilderness.Plan(location).highest;
+                rise=Max(rise,surface+.85f+Zipline.Harness-p.Y);
             }
             var axis=b.p-a.p;
             axis.Y=0;

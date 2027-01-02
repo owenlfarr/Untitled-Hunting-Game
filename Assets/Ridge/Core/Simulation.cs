@@ -21,10 +21,19 @@ namespace Ridge
                 foreach (var hunter in s.players)
                     if (hunter.held == I.Hammer || hunter.held == I.Maul || hunter.held == I.Saber)
                         hunter.held = hunter.bag[I.Axe] > 0 ? I.Axe : I.None;
-            if(s.originalCamps==null && reuse==null)
-                s.originalCamps=s.structures.Where(b=>b.site==0)
-                    .Select(b=>Wilderness.Key((int)Floor(b.p.X/12),(int)Floor(b.p.Z/12))).Distinct().ToArray();
-            land = reuse ?? new Wilderness(s.seed,s.originalCamps);
+            if(reuse==null)
+            {
+                // A pre-survey save can contain a newer base than its waterway
+                // migration. Protect all current builds without moving rivers.
+                int[] occupied=null;
+                if(s.originalCamps==null || !Wilderness.ValidSurvey(s.survey))
+                    occupied=s.structures.Where(b=>b.site==0)
+                        .Select(b=>Wilderness.Key((int)Floor(b.p.X/12),(int)Floor(b.p.Z/12))).Distinct().ToArray();
+                if(s.originalCamps==null)s.originalCamps=occupied;
+                land=new Wilderness(s.seed,s.originalCamps,s.survey,occupied);
+                s.survey=land.PackSurvey();
+            }
+            else land=reuse;
             if (reuse != null)
                 return;
             foreach (var h in s.players)

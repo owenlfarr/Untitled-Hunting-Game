@@ -12,6 +12,7 @@ namespace Ridge
     {
         internal readonly Geo g = new Geo();
         internal Vector3 clue, station;
+        internal readonly float highest;
         readonly List<Bounds> walls = new List<Bounds>();
         struct Bounds
         {
@@ -33,6 +34,7 @@ namespace Ridge
             if(kind==3 || kind>=11)Industrial(kind);
             else if(kind<6)Frontier(kind);
             else Historic(kind);
+            foreach(var v in g.pos)highest=Max(highest,v.Y);
         }
         void Box(float x,float y,float z,float w,float h,float d,int color) =>
             g.Box(V(x,y,z),w,h,d,color);
@@ -98,8 +100,10 @@ namespace Ridge
             }
             return y;
         }
-        internal bool OpenLine(Vector3 from,Vector3 to)
+        internal bool OpenLine(Vector3 from,Vector3 to)=>FirstWall(from,to)>=1;
+        internal float FirstWall(Vector3 from,Vector3 to)
         {
+            float nearest=1;
             var delta=to-from;
             bool Axis(float d,float v,float limit,ref float enter,ref float exit)
             {
@@ -114,9 +118,9 @@ namespace Ridge
                 float enter=0,exit=1;
                 if(Axis(d.X,delta.X,wall.half.X,ref enter,ref exit) &&
                    Axis(d.Z,delta.Z,wall.half.Z,ref enter,ref exit) &&
-                   Axis(d.Y,delta.Y,wall.half.Y,ref enter,ref exit))return false;
+                   Axis(d.Y,delta.Y,wall.half.Y,ref enter,ref exit))nearest=Min(enter,nearest);
             }
-            return true;
+            return nearest;
         }
     }
 }

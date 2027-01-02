@@ -78,8 +78,6 @@ namespace Ridge
                 {
                     var delta=q-h.Eye;
                     if(delta.LengthSquared()>range*range || Vector3.Dot(Safe(delta),forward)<.47f)return false;
-                    // Occlusion includes terrain, foliage trunks, built walls and
-                    // solid site interiors. Aim short of the visible facade.
                     return Visible(h.Eye,q);
                 }
                 for(int i=0;i<land.Stops.Length;i++)
@@ -90,13 +88,20 @@ namespace Ridge
                     float side=Wilderness.Extent(kind);
                     float edge=Max(Abs(delta.X),Abs(delta.Z));
                     if(edge>side+52 || Abs(delta.Y)>34)continue;
-                    if(edge>side || Abs(delta.Y)>4)
+                    // Aim at the first actual wall, not an imaginary square of
+                    // open ground. The regular visibility test also checks trees,
+                    // the surrounding hills and any player-built barricades.
+                    bool Facade(Vector3 target)
                     {
-                        var approach=land.Stops[i]+V(delta.X,0,delta.Z)*((side+1)/Max(edge,1));
-                        // Test a real part of the site's silhouette, stopping
-                        // at the first wall belonging to the compound.
-                        if(!Seen(approach+Up*2.4f,58) && !Seen(approach+Up*5.8f,58))continue;
+                        var origin=h.Eye-land.Stops[i];
+                        var t=Wilderness.Plan(i).FirstWall(origin,target);
+                        if(t>=1)return false;
+                        var ray=(target-origin)*t;
+                        return ray.LengthSquared()<1 || Seen(h.Eye+ray-Safe(ray)*.32f,87);
                     }
+                    var plan=Wilderness.Plan(i);
+                    if(!Facade(V(0,1.8f,0)) && !Facade(plan.clue+V(0,-.39f,.4f)) &&
+                       !Facade(plan.station+V(0,-.21f,.4f)) && !Facade(V(0,2.5f,side*.64f)))continue;
                     h.discoveries.Add(i);
                     if(h.notice<=0)h.Say("Discovered   /   "+Field.Places[kind]+"\n"+Expedition.All[kind].first+"   /   Field log",5);
                     s.Sound(Sfx.chime,h.Eye,h.id);
@@ -130,6 +135,7 @@ namespace Ridge
                 return;
             }
             if(!h.suppliedSites.Add(i))return;
+            int dropsBefore=s.drops.Count;
             bool first=(h.recordsRead&(1<<kind))==0;
             h.recordsRead|=1<<kind;
             Grant(h,Field.Finds[kind],kind==11?1:3);
@@ -155,12 +161,15 @@ namespace Ridge
                 case 12: Grant(h,I.Scrap,8);Grant(h,I.Hardwood,3);break;
                 case 13: Grant(h,I.Scrap,6);Grant(h,I.Silver,2);break;
             }
+            s.Sound(kind==6?Sfx.splash:kind==4 || kind==12?Sfx.creak:kind==3 || kind>=10?Sfx.chime:Sfx.latch,land.ConsolePoint(i,false));
+            h.Say(entry.action+"   /   Complete\n"+Catalog.Name(Field.Finds[kind])+" and field supplies",5);
             const int linked=(1<<11)|(1<<12)|(1<<13);
             if(first && (linked&(1<<kind))!=0 && (h.recordsRead&linked)==linked)
             {
                 Grant(h,I.Diamond,3);
                 h.Say("MERIDIAN   /   ALL THREE RECORDS RECOVERED\nRecovered three industrial diamonds",7);
             }
+            if(s.drops.Count>dropsBefore)h.Say(h.message+"\nPack full   /   Check the ground",7);
         }
     }
 }

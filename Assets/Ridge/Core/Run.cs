@@ -189,7 +189,7 @@ namespace Ridge
         public float clock, elapsed, wind, nextWeather = 215, nextEvent = 36, silence, lightning, spawn = 22;
         public bool ended, creative;
         // Null only on legacy saves, captured once when those worlds load.
-        public int[] originalCamps;
+        public int[] originalCamps, survey;
         public List<Hunter> players = new List<Hunter>();
         public List<Beast> animals = new List<Beast>();
         public List<Piece> structures = new List<Piece>();
@@ -420,8 +420,12 @@ namespace Ridge
                 h=h.PresentationCopy();
                 h.yaw=h.aimYaw;h.pitch=h.aimPitch;
             }
-            if(b==B.Ladder)return LadderPreview(h,w,r,out error);
-            if (Catalog.Loose(b)) return FreePlace(h, w, b, r, out error);
+            if(b==B.Ladder || Catalog.Loose(b))
+            {
+                var item=b==B.Ladder?LadderPreview(h,w,r,out error):FreePlace(h,w,b,r,out error);
+                if(w.Yard(item.p.X,item.p.Z))error="Keep the landmark clear";
+                return item;
+            }
             bool upper = Catalog.Deck(b) && b != B.Footing && h.pitch > .22f;
             var shape = new Piece { kind = b, rot = r };
             bool fine = b == B.QuarterFloor || b == B.HalfFloor || Catalog.SmallEdge(b);

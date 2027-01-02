@@ -395,7 +395,7 @@ namespace Ridge
             p.Y = Max(-.67f, p.Y);
             return p;
         }
-        public Wilderness(int seed,int[] camps=null)
+        public Wilderness(int seed,int[] camps=null,int[] survey=null,int[] occupiedCamps=null)
         {
             this.seed = seed;
             Site(Node.Cabin, 13, 25);
@@ -463,7 +463,7 @@ namespace Ridge
                 }
             }
             Waterways(camps);
-            SurveyLand(camps);
+            SurveyLand(occupiedCamps??camps,survey);
         }
         public float Slope(float x, float z) => Max(Abs(Y(x + 2, z) - Y(x - 2, z)), Abs(Y(x, z + 2) - Y(x, z - 2))) * .25f;
         void Site(Node k, float x, float z,bool alpine=false)
