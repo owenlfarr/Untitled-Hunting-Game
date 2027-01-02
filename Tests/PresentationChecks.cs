@@ -5,8 +5,65 @@ namespace Ridge
 {
     public static partial class Checks
     {
+        static void FrontierChecks()
+        {
+            var sim = new Simulation(new Run {seed=7524});
+            var h = sim.Join("Hunter");
+            var world = sim.s;
+            var use = new Controls { action=Act.Use };
+            foreach(var item in new[]{I.Crossbow,I.Single,I.Lever,I.TrailRifle,I.Shotgun,I.Rifle})
+            {
+                h.held=item;
+                h.bag[item]=1;
+                h.bag[Belt.Ammo(item)]=8;
+                h.cool=h.reload=0;
+                h.vr=true;
+                Belt.Change(h,-Belt.Loaded(h));
+                int load=Belt.Transfer(h);
+                sim.Do(h,new Controls{vr=true,action=Act.Reload,arg=(int)item});
+                Expect(load>0 && Belt.Loaded(h)==load && Belt.Count(h)==8-load,"tracked reload / "+Catalog.Name(item));
+                h.cool=0;
+                sim.Do(h,new Controls{vr=true,action=Act.Attack,hand=V(.23f,1.36f,.48f)});
+                Expect(Belt.Loaded(h)==load-1 && (item!=I.Crossbow || world.arrows.Count==1),"tracked shot / "+Catalog.Name(item));
+                h.vr=false;
+                h.cool=0;
+                sim.Do(h,new Controls{action=Act.Reload});
+                Expect(h.reload>1 && Belt.Count(h)==8-load,"timed PC reload / "+Catalog.Name(item));
+            }
+            h.cool=h.reload=0;
+            h.held=I.Axe;
+            var door=new Piece{p=h.p+V(0,0,1.17f),kind=B.Door,hp=100};
+            world.structures.Add(door);
+            h.pitch=0;h.yaw=System.MathF.PI;
+            sim.Do(h,use);
+            Expect(!door.open,"a door behind the camera stays shut");
+            h.yaw=0;
+            sim.Do(h,use);
+            Expect(door.open,"crosshair opens a visible door");
+            world.structures.Remove(door);
+            foreach(int i in new[]{Field.Fletcher,Field.Forge})
+            {
+                bool forge=i==Field.Forge;
+                h.vr=forge;
+                h.p=sim.land.Stops[i]-Vector3.UnitZ;
+                h.hand=V(0,1.08f,.65f);
+                h.pitch=-.4f;h.aimYaw=0;h.aimPitch=-.2f;
+                I result=forge?I.Lockwork:I.Bolt;
+                int start=h.bag[result];
+                var cost=forge?Field.ForgeCost:Field.FletcherCost;
+                for(int j=0;j<cost.Length;j+=2)h.bag[(I)cost[j]]=cost[j+1];
+                var request=new Controls {action=Act.Use,vr=forge,hand=h.hand};
+                sim.Do(h,request);
+                sim.Do(h,request);
+                Expect(world.FinishTime(i)>world.elapsed && h.bag[result]==start && h.bag[(I)cost[0]]==0,Field.Places[i]+" starts a paid shared batch");
+                world.elapsed=world.FinishTime(i)+.1f;
+                sim.Do(h,request);
+                Expect(world.FinishTime(i)==0 && h.bag[result]==start+(forge?1:3),Field.Places[i]+" delivers the finished batch");
+            }
+        }
         static void PresentationChecks()
         {
+            FrontierChecks();
             var sim = new Simulation(new Run { seed=3823 });
             var h = sim.Join("Loader");
             h.held = I.Rifle;

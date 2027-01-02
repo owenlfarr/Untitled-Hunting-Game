@@ -26,6 +26,7 @@ namespace Ridge
                 return b;
             }
             var furnace = Place(B.Furnace,1.45f);
+            h.pitch=sim.inputs[h.id].pitch=-.56f;
             h.bag[I.Ore] = 6;h.bag[I.Wood]=6;
             sim.Do(h,new Controls{action=Act.FurnaceOre});
             sim.Do(h,new Controls{action=Act.FurnaceFuel});

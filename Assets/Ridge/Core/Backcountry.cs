@@ -119,7 +119,7 @@ namespace Ridge
                     Abs(side)<width+.32f && depth>=-2.28f && depth<2.34f &&
                     (depth>1.64f || Abs(side)>width-.38f);
                 if(i>=Field.Fletcher) return House(x,z,3) || x<1.25f && z>.35f && z<1.7f ||
-                    x>2.1f && z>-.8f || x>1.04f && z< -1.75f;
+                    x>2.1f && x<3.2f && z>-.8f && z<2.1f || x>1.04f && x<3.2f && z> -2.28f && z< -1.75f;
                 if(i==0 || i==1 || i==7 || i==8) return House(x,z,3);
                 if(i==6) return House(d.X+2,z-2,1.5f) || House(d.X-2,z-1,1.5f);
                 if(i==3) return x*x+(z-2)*(z-2)<6.25f;
