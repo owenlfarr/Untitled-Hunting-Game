@@ -6,10 +6,170 @@ namespace Ridge
 {
     public static partial class Art
     {
+        // The Warden wears the broken palisades it has torn down. The two arms
+        // carry different weights, with a broad iron striking face on the right.
+        static Rig Warden(Rig r)
+        {
+            const int oak=0x60402c, split=0xa97848, steel=0x42474b, edge=0x85817a, pit=0x19191d;
+            var g=r.core;var h=r.head;
+            r.neck=V(0,1.78f,.145f);r.shoulder=V(.415f,1.55f,.005f);r.hip=V(.177f,.9f,0);
+            r.gaze=V(.079f,.105f,.246f);
+            g.Tube(Up*.79f,Up*1.24f,.231f,.287f,oak,8);
+            g.Tube(Up*1.14f,Up*1.67f,.27f,.45f,pit,8);
+            g.Tube(Up*1.65f,r.neck+Up*.026f,.42f,.19f,steel,8);
+            // Split timber breastplate with staggered lips and nail heads.
+            for(int j=-3;j<=3;j++)
+            {
+                float x=j*.1f;
+                var low=V(x*.71f,.94f+.04f*Abs(j),.26f-.012f*j*j);
+                var high=V(x,1.63f-.028f*Abs(j),.45f-.017f*j*j);
+                g.Tube(low,high,.057f,.082f,j%2==0?oak:0x795236,4);
+                g.Tube(high,high+V(x*.16f,.045f+.12f*Rand(j,2,17),-.038f),.077f,.005f,split,4);
+                g.Tube(high-Up*.108f,high-Up*.108f+Vector3.UnitZ*.079f,.019f,.025f,edge,5);
+            }
+            for(int j=0;j<2;j++)g.Tube(Up*(.93f+j*.16f),Up*(1+j*.16f),.31f+j*.03f,.31f+j*.03f,steel,9);
+            g.Box(V(0,1.05f,.35f),.165f,.16f,.066f,Rust);
+            g.Box(V(0,1.05f,.386f),.094f,.086f,.02f,pit);
+            h.Tube(V(0,-.135f,.045f),V(0,.286f,.012f),.168f,.214f,pit,8);
+            h.Tube(Up*.179f,Up*.327f,.249f,.146f,steel,8);
+            h.Box(V(0,.18f,.197f),.443f,.069f,.158f,edge);
+            h.Box(V(0,.096f,.217f),.359f,.089f,.049f,0x100f11);
+            h.Box(V(0,-.03f,.18f),.33f,.147f,.1f,steel);
+            for(int j=-2;j<=2;j++)
+                h.Tube(V(j*.065f,.062f,.242f),V(j*.049f,-.122f,.224f),.023f,.012f,j%2==0?edge:Rust,4);
+            h.Box(V(0,.117f,.258f),.048f,.135f,.038f,steel);
+            for(int s=-1;s<=1;s+=2)
+            {
+                h.Box(V(s*.199f,.03f,.112f),.061f,.268f,.21f,steel);
+                h.Box(V(s*.079f,.105f,.244f),.106f,.032f,.015f,0xca4b18);
+                var arm=s<0?r.left:r.right;
+                var leg=s<0?r.hindL:r.hindR;
+                // Shattered beams protruding from the back silhouette.
+                for(int n=0;n<3;n++)
+                {
+                    var a=V(s*(.15f+.095f*n),1.35f,-.231f);
+                    var b=a+V(s*(.068f+n*.037f),.79f-.103f*n+(s<0?.095f:0),-.128f);
+                    g.Tube(a,b,.08f,.068f,oak,4);
+                    g.Tube(b,b+V(.036f*s,.135f,-.025f),.069f,.002f,split,4);
+                }
+                arm.Ball(Vector3.Zero,.253f,.231f,.304f,oak,7,4,.16f);
+                for(int n=0;n<3;n++)
+                {
+                    var at=V(s*(.025f+.057f*n),.162f-.077f*n,-.014f);
+                    arm.Box(at,.427f-n*.04f,.106f,.56f-.047f*n,n==1?Rust:steel);
+                    arm.Tube(at+V(.054f*s,.016f,.014f),at+V(.302f*s,.267f-.038f*n,-.094f*n),.068f,.006f,edge,5);
+                }
+                var elbow=V(s*.087f,-.493f,-.054f);
+                var fist=V(s*.108f,-.952f,.215f);
+                arm.Tube(Vector3.Zero,elbow,.158f,.111f,oak);
+                arm.Tube(elbow,fist,.169f,.135f,steel,7);
+                for(int n=0;n<3;n++)
+                {
+                    var at=Vector3.Lerp(elbow,fist,.19f+n*.28f);
+                    arm.Tube(at,at+V(0,-.047f,.024f),.18f,.18f,n==1?Rust:edge,7);
+                }
+                if(s>0)
+                {
+                    arm.Box(fist,.417f,.35f,.46f,steel);
+                    arm.Box(fist+V(0,-.149f,.01f),.445f,.115f,.481f,edge);
+                    for(int j=-1;j<=1;j++)
+                        arm.Tube(fist+V(.126f*j,-.14f,.105f),fist+V(.126f*j,-.325f,.132f),.054f,.008f,pit,4);
+                }
+                else
+                {
+                    arm.Ball(fist,.15f,.17f,.18f,oak);
+                    for(int j=-1;j<=1;j++)arm.Tube(fist+V(.082f*j,-.06f,.062f),fist+V(.073f*j,-.26f,.16f),.049f,.018f,edge,5);
+                }
+                var knee=V(s*.04f,-.411f,.091f);
+                leg.Tube(Vector3.Zero,knee,.165f,.127f,oak);
+                leg.Tube(knee,V(s*.048f,-.803f,-.041f),.145f,.106f,steel,7);
+                leg.Box(knee+V(0,0,.086f),.221f,.228f,.157f,edge);
+                leg.Box(V(s*.04f,-.801f,.044f),.28f,.183f,.445f,pit);
+                leg.Box(V(s*.04f,-.785f,.206f),.295f,.143f,.143f,steel);
+            }
+            return r;
+        }
+
+        static Rig Wechuge(Rig r)
+        {
+            const int hide=0x503326, mane=0x281d1a, muzzle=0x906047, gum=0x562021, tip=0xf0dfb9;
+            var g=r.core;var h=r.head;
+            r.neck=V(0,1.69f,.322f);r.shoulder=WechugeThrow.Shoulder;r.hip=V(.135f,.929f,-.11f);
+            r.gaze=V(.109f,.126f,.214f);
+            g.Tube(r.hip*V(0,1,1)-Up*.15f,V(0,1.47f,.027f),.18f,.319f,hide,8);
+            g.Ball(V(0,1.57f,-.122f),.46f,.49f,.42f,mane,9,6,.19f);
+            g.Tube(V(0,1.65f,-.2f),r.neck,.33f,.214f,hide,8);
+            // Three staggered ridges of hackles from the nape down the spine.
+            for(int j=-1;j<=1;j++)
+                for(int n=0;n<6;n++)
+                {
+                    float u=n/5f;
+                    var at=V(j*(.15f-.051f*u),1.834f-.56f*u,-.05f-.247f*Sin(PI*.8f*u));
+                    g.Tube(at,at+V(.078f*j,.38f-.55f*u-.082f*Abs(j),-.353f),.139f,0,n%2==0?0x36251f:0x5b3926,5);
+                }
+            h.Ball(V(0,.047f,.024f),.244f,.24f,.212f,hide,8,5,.17f);
+            h.Loft(muzzle,0x55332a,(.083f,.046f,.167f,.099f),(.251f,.034f,.145f,.1f),(.396f,.012f,.113f,.065f));
+            h.Ball(V(0,.054f,.373f),.113f,.063f,.068f,0x191417,7,4);
+            h.Ball(V(0,-.071f,.241f),.138f,.114f,.128f,0x1c1013);
+            h.Tube(V(0,-.089f,.132f),V(0,-.167f,.338f),.129f,.083f,hide,7);
+            h.Ball(V(0,-.114f,.305f),.078f,.02f,.078f,gum);
+            for(int j=-2;j<=2;j++)h.Tube(V(j*.036f,-.032f,.344f),V(j*.035f,-.084f-.019f*Abs(j),.344f),.018f,.002f,tip,5);
+            for(int s=-1;s<=1;s+=2)
+            {
+                h.Tube(V(s*.166f,.171f,0),V(s*.34f,.268f,-.18f),.091f,.003f,mane,5);
+                h.Ball(V(.099f*s,.129f,.167f),.089f,.051f,.058f,0x181213);
+                h.Tube(V(.03f*s,.144f,.205f),V(.217f*s,.229f,.099f),.04f,.07f,mane);
+                // Aged ivory curves forward past the nose and hooks back.
+                var root=V(s*.096f,-.129f,.272f);
+                var curve=V(s*.173f,-.087f,.399f);
+                var hook=V(s*.203f,.039f,.447f);
+                h.Tube(root,curve,.059f,.051f,0xab8051,7);
+                h.Tube(curve,hook,.051f,.033f,Bone,7);
+                h.Tube(hook,V(s*.188f,.19f,.392f),.033f,.002f,tip,7);
+                for(int j=0;j<6;j++)
+                {
+                    var start=V(s*(.124f+.053f*j),1.883f-j*.047f,.086f);
+                    var end=start+V(s*(.089f+.043f*Sin(j*2)),j%2==0?-.48f:-.59f,.182f);
+                    g.Tube(start,end,.13f,0,j%3==0?0x68442d:mane,5);
+                    h.Tube(V(s*.157f,.176f-.039f*j,.06f),V(s*(.36f-.024f*j),.055f-.069f*j,-.044f),.072f,0,j%2==0?hide:mane,5);
+                }
+                var arm=s<0?r.left:r.right;
+                var leg=s<0?r.hindL:r.hindR;
+                var elbow=V(.091f*s,-.57f,-.139f);
+                var paw=WechugeThrow.Paw*V(s,1,1);
+                arm.Ball(Vector3.Zero,.18f,.221f,.229f,mane,7,4,.22f);
+                arm.Tube(Vector3.Zero,elbow,.145f,.082f,hide,7);
+                arm.Tube(elbow,paw,.124f,.062f,hide);
+                for(int j=0;j<4;j++)
+                {
+                    var at=Vector3.Lerp(Vector3.Zero,elbow,j*.22f);
+                    arm.Tube(at,at+V(.145f*s,-.31f,-.109f),.103f,0,j%2==0?mane:hide,5);
+                }
+                arm.Ball(paw,.114f,.13f,.109f,0x39251f);
+                for(int j=-1;j<=2;j++)
+                {
+                    var knuckle=paw+V((j-.5f)*.051f,-.073f,.036f);
+                    var bend=knuckle+V((j-.5f)*.018f,-.112f,.072f);
+                    arm.Tube(knuckle,bend,.039f,.025f,hide,5);
+                    arm.Tube(bend,bend+V(0,-.098f,.116f),.027f,0,tip,5);
+                }
+                var knee=V(.042f*s,-.376f,.085f);
+                var hock=V(.071f*s,-.677f,-.103f);
+                leg.Tube(Vector3.Zero,knee,.125f,.088f,hide);
+                leg.Tube(knee,hock,.085f,.055f,mane);
+                leg.Tube(hock,V(.085f*s,-.864f,.103f),.061f,.078f,hide);
+                for(int j=-1;j<=1;j++)leg.Tube(V(.072f*s+.05f*j,-.839f,.086f),V(.072f*s+.061f*j,-.91f,.257f),.042f,.012f,Bone,5);
+            }
+            return r;
+        }
+
         static Rig Horror(K k, Rig r)
         {
+            if(k==K.Warden)return Warden(r);
+            if(k==K.Wechuge)return Wechuge(r);
+            if(k==K.Mothman || k==K.Tempest)return FlyingHorror(r,k==K.Mothman);
             bool longman = k == K.Longman, mimic = k == K.Mimic, watch = k == K.Watcher, burrow = k == K.Burrower;
-            int c = k == K.Mothman ? 0x1a171e : k == K.Wendigo ? 0x524941 : k == K.Wechuge ? 0x382921 : k == K.Silbon ? 0x553930 : longman ? 0x272324 : watch ? 0x393e32 : mimic ? 0x784432 : burrow ? 0x533832 : 0xb5a78d;
+            int c = k == K.Wendigo ? 0x524941 : k == K.Silbon ? 0x553930 : longman ? 0x272324 : watch ? 0x393e32 : mimic ? 0x784432 : burrow ? 0x533832 : 0xb5a78d;
             int pale = watch ? 0x76745c : 0xcabc99;
             r.neck = V(0, 1.83f, .09f);
             r.shoulder = V(.249f, 1.63f, .03f);
@@ -18,17 +178,10 @@ namespace Ridge
             var h = r.head;
             if (k>=K.Raker && k!=K.Hidebehind)
             {
-                c=k==K.Warden?0x554637:k==K.Raker?0x682e21:k==K.Widow?0x281c30:k==K.Tempest?0x263257:0x46382e;
-                pale=k==K.Tempest?0x99c9dd:k==K.Widow?0xd1c2ad:0xba966c;
+                c=k==K.Raker?0x682e21:k==K.Widow?0x281c30:0x46382e;
+                pale=k==K.Widow?0xd1c2ad:0xba966c;
                 for(int side=-1;side<=1;side+=2)
                 {
-                    if(k==K.Warden)
-                    {
-                        g.Box(V(side*.295f,1.59f,0),.36f,.33f,.55f,0x665947);
-                        g.Tube(V(side*.32f,1.76f,0),V(side*.61f,2.01f,-.13f),.155f,.025f,Iron);
-                        for(int j=0;j<4;j++)g.Box(V(0,1.18f+j*.114f,.19f),.59f,.098f,.11f,0x40362b);
-                        h.Box(V(0,.067f,.135f),.32f,.175f,.1f,0x514436);
-                    }
                     if(k==K.Widow)
                     {
                         for(int j=0;j<4;j++)
@@ -55,13 +208,6 @@ namespace Ridge
                         g.Tube(V(0,1.55f,.24f),V(0,1.33f,.26f),.073f,.18f,Brass);
                         g.Ball(V(0,1.31f,.27f),.046f,.072f,.046f,Ink);
                     }
-                    if(k==K.Tempest)
-                        for(int j=0;j<7;j++)
-                        {
-                            var tip=V(side*(.16f+j*.068f),.49f+.24f*Cos(j*1.1f),-.24f);
-                            h.Tube(V(.06f*side,.135f,0),tip,.067f,.004f,pale,5);
-                            g.Tube(V(.1f*side,.92f,-.1f),V(side*(.19f+j*.06f),.12f+.19f*Sin(j),-.39f),.067f,.008f,c);
-                        }
                 }
             }
             if (k==K.HollowKing)
@@ -92,15 +238,6 @@ namespace Ridge
                 for (int j=0;j<4;j++)
                     g.Tube(V(.2f,1.4f,-.19f), V(.11f*j,1.91f-.08f*j,-.37f),.035f,.044f,Bone);
             }
-            if (k == K.Mothman)
-            {
-                pale = Ink;
-                for (int j=-1;j<=1;j+=2)
-                {
-                    h.Tube(V(.06f*j,.15f,0),V(.29f*j,.52f,-.08f),.025f,.004f,Ink);
-                    h.Ball(V(.078f*j,.105f,.155f),.079f,.091f,.055f,0xa4120c);
-                }
-            }
             if (k == K.Wendigo)
             {
                 StagSkull(h);
@@ -111,21 +248,6 @@ namespace Ridge
                     h.Tube(V(.09f*j,.17f,0),fork,.06f,.036f,0x624638);
                     h.Tube(fork,fork+V(.21f*j,.29f,-.11f),.04f,0,Bone);
                     h.Tube(fork,fork+V(-.03f*j,.25f,.06f),.033f,0,Bone);
-                }
-            }
-            if (k == K.Wechuge)
-            {
-                pale=0x674837;
-                r.neck=V(0,1.69f,.31f);
-                r.shoulder=V(.38f,1.58f,.06f);
-                g.Ball(V(0,1.51f,-.12f),.5f,.52f,.39f,c,9,6,.3f);
-                h.Ball(V(0,-.035f,.17f),.192f,.122f,.135f,0x241916);
-                for(int j=-1;j<=1;j+=2)
-                {
-                    h.Tube(V(.13f*j,-.1f,.2f),V(.17f*j,.09f,.32f),.046f,0,Bone);
-                    for(int i=0;i<6;i++)
-                        g.Tube(V(j*(.12f+i*.056f),1.89f-i*.039f,.04f),
-                            V(j*(.18f+i*.061f),1.42f-i*.048f,.25f),.11f,0,i%2==0?0x211913:0x493324,5);
                 }
             }
             if (k==K.Hidebehind)

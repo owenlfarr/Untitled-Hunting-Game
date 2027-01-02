@@ -5,6 +5,19 @@ using static Ridge.M;
 
 namespace Ridge
 {
+    // The rendered rock and the projectile use the same release pose.
+    internal static class WechugeThrow
+    {
+        internal static readonly Vector3 Shoulder=V(.378f,1.536f,.028f), Paw=V(.113f,-1.068f,.224f);
+        internal static float Swing(float left)
+        {
+            float lift=Ease(Sat((1.06f-left)/.59f));
+            float snap=Ease(Sat(1-left/.19f));
+            return -.18f-2.52f*lift+1.21f*snap;
+        }
+        internal static Vector3 Release(Beast a) => Vector3.Transform(Paw,
+            TR(Shoulder,0,Swing(0))*TR(a.p,a.yaw,0,0,Catalog.Size(a.kind)));
+    }
     public class Shard
     {
         internal Shard Copy() => (Shard)MemberwiseClone();
@@ -22,7 +35,7 @@ namespace Ridge
         bool Throw(Beast a, Hunter target, float d, float dt)
         {
             bool ice = a.kind == K.Wechuge;
-            var from = a.p + Up * (a.Height * .86f) + Dir(a.yaw + 1) * .49f;
+            var from = ice ? WechugeThrow.Release(a) : a.p + Up * (a.Height * .86f) + Dir(a.yaw + 1) * .49f;
             if (a.windup <= 0)
             {
                 if (a.recovery > 0 || d < 4 || d > (ice ? 22 : 16) || !Visible(from, target.Eye)) return false;
@@ -81,18 +94,20 @@ namespace Ridge
             // Bank around the party, dive through a clear approach, then climb out.
             float phase = a.age % 9;
             bool diving = phase >= 4 && phase < 7;
-            float desired = diving ? .22f : 4.55f + Sin(a.age * 1.8f) * .67f;
+            float dive=Ease(Sat((phase-3.92f)/.78f))*Ease(Sat((7.88f-phase)/.88f));
+            float desired=Mix(4.55f+Sin(a.age*1.8f)*.56f,.22f,dive);
             if (diving && !a.startled && d < 36) LocalCue(Sfx.wings, VoiceAt(a),voiceKind:a.kind);
             a.startled = diving;
-            if (phase >= 7) goal += PI;
-            else if (!diving && d < 17) goal += a.id % 2 == 0 ? 1.35f : -1.35f;
+            float side=a.id%2==0?1:-1;
+            if (phase >= 7) goal += side*Mix(1.35f,2.74f,Sin((phase-7)*PI*.5f));
+            else if (!diving && d<17) goal+=side*1.35f*Ease(Sat((4-phase)/.65f));
             foreach (var b in s.structures)
             {
                 float roof = b.Top(a.p) - a.p.Y;
                 if (roof > 0 && roof <= a.air + .1f) desired = Max(desired, roof + .1f);
             }
-            a.air += Clip(desired - a.air, -dt * 6.5f, dt * 5.4f);
-            speed = diving ? 11.8f : 6.4f;
+            a.air+=Clip(desired-a.air,-dt*8.9f,dt*7.9f);
+            speed=Mix(6.4f,11.8f,dive);
             attack = diving && a.air < 1.35f;
         }
     }

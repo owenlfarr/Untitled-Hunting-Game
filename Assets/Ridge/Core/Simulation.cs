@@ -142,12 +142,9 @@ namespace Ridge
                 }
             }
             Hazard(dt);
-            if ((s.Weather == Sky.Storm || s.Weather==Sky.Hurricane) && s.lightning < -9 && R() < dt * .12f)
-            {
-                s.lightning = .19f;
-                foreach (var listener in s.players)
-                    if (listener.online) s.Sound(Sfx.thunder, listener.p + Dir(s.wind) * 12,listener.id);
-            }
+            StormClock();
+            if ((s.Weather==Sky.Storm || s.Weather==Sky.Hurricane) && s.strikeAt<=0 &&
+                s.lightning < -9 && R()<dt*.12f)MarkStorm();
             foreach (var b in s.structures)
             {
                 if (b.Door && !b.open && b.hinge > .57f &&

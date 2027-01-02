@@ -711,7 +711,10 @@ namespace Ridge
                  a.kind == K.Burrower || a.kind == K.Mimic || a.kind == K.Warden))
                 LocalCue(BattleCry(a.kind), VoiceAt(a),voiceKind:a.kind);
             bool sidestep=(a.kind==K.Hidebehind || a.cornerUntil>a.age || a.peekUntil>a.age) && !a.charging;
-            a.yaw += Delta(a.yaw, sidestep ? face : goal) * Min(1, dt * 6.8f);
+            bool flying=a.kind==K.Mothman || a.kind==K.Tempest;
+            float turn=Delta(a.yaw,sidestep ? face : goal);
+            if(flying)a.bank=Mix(a.bank,Clip(-turn*1.9f,-.66f,.66f),Min(1,dt*5.3f));
+            a.yaw+=turn*Min(1,dt*(flying?4.7f:6.8f));
             if (d < 1.72f && Abs(diff.Y-a.Lift) < 2.25f && a.charging && a.cool <= 0 && !s.structures.Any(b => b.Blocks((a.p + target.p) * .5f, d * .5f) && b.kind == B.Window) && Visible(a.p + Up * (.95f+a.Lift), target.p + Up * .97f))
             {
                 a.cool = a.Monster && s.day<3 ? 3.3f : 2.2f;
@@ -792,12 +795,21 @@ namespace Ridge
                 return;
             if (Blocked(seek))
             {
+                if(flying)
+                {
+                    // Avoid snapping through a right angle on a blocked approach.
+                    a.yaw+=dt*(a.id%2==0?4:-4);
+                    a.air+=dt*2.6f;
+                    return;
+                }
                 if (sidestep) goal+=1.56f;
                 else a.yaw += 1.56f;
                 seek = Advance();
                 if (Blocked(seek))
                     return;
             }
+            // Retain world altitude across slopes. Lift is measured above the ground.
+            if(flying)a.air=Max(.14f,a.air+a.p.Y-seek.Y);
             a.p = seek;
             float old = a.gait;
             a.gait += dt * Abs(velocity) * 2.69f;

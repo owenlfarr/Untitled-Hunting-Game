@@ -117,6 +117,9 @@ namespace Ridge
     {
         public Geo core = new Geo(), head = new Geo(), left = new Geo(), right = new Geo(), hindL = new Geo(), hindR = new Geo(), extra = new Geo();
         public Vector3 neck, hip, shoulder;
+        public Vector3 gaze=V(.065f,.112f,.185f);
+        public Geo portWing, starboardWing, portTip, starboardTip;
+        public Vector3 wingBase, wingJoint;
         public float size = 1;
     }
     public static partial class Art

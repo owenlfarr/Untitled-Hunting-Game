@@ -738,8 +738,94 @@ namespace Ridge
             foreach (var a in state.animals)
                 if (D(a.p, eye) < 95 && (!title || a.kind==K.Hollow || a.kind==K.Elk || a.reveal>.01f))
                     Creature(a);
+            if(outside && !title) StormEffects();
             if (state.Night && !title)
                 Apparitions();
+        }
+        // Bolt variants are built once, with a fixed channel for the whole discharge.
+        // Each peer chooses the same mesh and rotation from the impact cue.
+        readonly Geo[] channels=new Geo[4];
+        internal static Geo BoltMesh(int seed)
+        {
+            var g=new Geo();
+            var p=Vector3.Zero;
+            for(int j=0;j<32;j++)
+            {
+                float step=.58f+.135f*j;
+                var q=p+Up*step+Dir(Rand(j,2,seed)*Turn)*step*(.17f+.69f*Rand(j,7,seed));
+                float radius=.062f+j*.005f;
+                g.Tube(p,q,radius,radius+.006f,0xf3fcff,5);
+                // Ionized edge runs down one side, leaving the white core exposed.
+                g.Tube(p+Vector3.UnitX*radius,q+Vector3.UnitX*(radius+.006f),radius*.6f,radius*.62f,0x7ebdff,4,false);
+                if(j%4==2)
+                {
+                    var a=q;
+                    float heading=Turn*Rand(j,9,seed);
+                    int count=4+j/5;
+                    for(int k=0;k<count;k++)
+                    {
+                        var next=a+(Dir(heading+Rand(j,k+20,seed)*1.7f-.85f)-
+                            Up*(.28f+.54f*Rand(j,k+40,seed)))*step*.93f;
+                        float width=radius*.6f/count;
+                        g.Tube(a,next,width*(count-k),width*(count-k-1),k<2?0xd5efff:0x82b8ff,4,false);
+                        if(k%3==1)g.Tube(a,a+(Dir(heading+1.45f)-Up*.39f)*step*1.6f,width*(count-k)*.6f,0,0x7299ec,4);
+                        a=next;
+                    }
+                }
+                p=q;
+            }
+            return g;
+        }
+        static Geo GroundArcs()
+        {
+            var g=new Geo();
+            for(int i=0;i<13;i++)
+            {
+                var dir=Dir(Turn*i/13);
+                var joint=dir*(.25f+Rand(i,1,22)*.48f)+Up*(.21f+Rand(i,2,22)*.5f);
+                g.Tube(Up*.045f,joint,.041f,.028f,0xe7fcff,4);
+                g.Tube(joint,Dir(Turn*i/13+.23f)*Run.BoltRadius*(.55f+.45f*Rand(i,3,22)),.03f,0,0x79baff,4);
+            }
+            return g;
+        }
+        void StrikeWarning(Vector3 center,float progress)
+        {
+            if(D(center,eye)>65)return;
+            float t=Sat(progress);
+            int count=mobile?12:18;
+            int glow=t>.79f ? 0xf5faff : 0x75d5ff;
+            for(int j=0;j<count;j++)
+            {
+                float angle=j*Turn/count;
+                var p=center+Dir(angle)*Run.BoltRadius;
+                p.Y=Max(center.Y,land.Surface(p))+.095f;
+                var q=p+(Dir(angle+Turn/count)-Dir(angle))*Run.BoltRadius*.77f;
+                q.Y=Max(center.Y,land.Surface(q))+.095f;
+                Rod(p,q,.024f+t*.022f,glow,5);
+                if(j%3==0)
+                    Rod(p,p+Up*(.18f+(.55f+.24f*Sin(animationTime*10+j))*t)-Dir(angle)*.18f,.024f,glow,5);
+            }
+            Blob(center+Up*.12f,glow,.09f+.13f*t,.10f+.34f*t,.09f+.13f*t,5);
+        }
+        internal void StormEffects()
+        {
+            if(state.strikeAt>0)StrikeWarning(state.stormMark,1-(state.strikeAt-animationTime)/Run.WeatherWarning);
+            foreach(var cue in state.sounds)
+            {
+                if(!cue.bolt || cue.sound!=Sfx.thunder || D(cue.p,eye)>145)continue;
+                float age=Max(0,animationTime-cue.at);
+                if(age>.52f)continue;
+                int variant=cue.id&3;
+                float angle=Rand(cue.id,27,state.seed)*Turn;
+                if(age<.32f)
+                {
+                    var mesh=channels[variant]??=BoltMesh(variant+32);
+                    Draw(mesh,TR(cue.p,angle),age<.21f?5:0);
+                }
+                float decay=1-Ease(age/.52f);
+                Draw(Get("bolt-spray",GroundArcs),TR(cue.p+Up*.04f,angle,0,0,decay),5);
+                Blob(cue.p+Up*.14f,0xd2ecff,.43f*decay,.62f*decay,.43f*decay,5);
+            }
         }
         void Apparitions()
         {
@@ -785,6 +871,49 @@ namespace Ridge
             for (int j = 0; j < 7; j++)
                 Blob(p + Dir(j * 1.28f + time) * .31f + Up * (.46f + (time + j * .65f) % 1.31f), 0xffba51, .012f, .034f, .014f, 5);
         }
+        // Wing hinges are in local space. Rotating the tip relative to the wrist
+        // keeps the leading edge connected while the feathers trail the downstroke.
+        internal void FlyPose(Beast a,Rig r,Matrix4x4 root,int fx,float collapse)
+        {
+            bool moth=a.kind==K.Mothman;
+            float delta=state==null?0:Clip(animationTime-state.elapsed,0,.12f);
+            float cycle=(a.age+delta)%9;
+            float dive=moth?Ease(Sat((cycle-3.68f)/.8f))*Ease(Sat((7.53f-cycle)/.67f)):0;
+            float climb=moth?Sin(PI*Sat((cycle-6.9f)/1.62f)):0;
+            float charge=!moth && a.windup>0?Ease(Sat(1-(a.windup-delta)/Run.TempestWarning)):0;
+            float cast=moth?0:Ease(Sat((a.recovery-delta-4.87f)/.53f));
+            float phase=animationTime*(moth?13.6f:5.45f)+a.id*2.39f;
+            float glide=moth?dive:Sat(.54f+.65f*Sin(animationTime*1.62f+a.id));
+            float beat=(1-glide*.83f)*(1-charge)*(1-collapse);
+            float flap=Sin(phase)+.16f*Sin(2*phase-.37f);
+            float lag=Sin(phase-.87f);
+            float pitch=(moth?.23f:.34f)+dive*.69f-climb*.52f-charge*.57f+cast*.44f+.062f*flap*beat;
+            float roll=a.bank*(1-collapse);
+            var pivot=Up*1.34f;
+            var body=TR(-pivot)*TR(pivot+Up*(.073f*Cos(phase-.26f)*beat),0,pitch,roll)*root;
+            Draw(r.core,body,fx);
+            var head=TR(r.neck,.105f*Sin(phase*.23f),-.83f*pitch+.15f+charge*.42f,-roll*.69f)*body;
+            Draw(r.head,head,fx);
+            Draw(r.extra,TR(V(0,.943f,-.135f),roll*.6f,-.32f+lag*.099f*beat+climb*.37f)*body,fx);
+            for(int j=-1;j<=1;j+=2)
+            {
+                var mirror=V(j,1,1);
+                float sweep=moth?.48f+.59f*flap*beat+.54f*dive:.15f+.106f*lag*beat+.34f*cast;
+                float raise=moth?.16f+.19f*lag*beat+.22f*climb:.083f+.69f*flap*beat+.83f*charge-.73f*cast;
+                var upper=TR(r.wingBase*mirror,j*(sweep+collapse*.83f),0,j*raise-roll*.17f)*body;
+                float flex=moth?.26f+.6f*lag*beat+.4f*dive:-.13f+.45f*lag*beat+.43f*charge-.38f*cast;
+                var tip=TR(r.wingJoint*mirror,moth?j*flex:0,0,moth?0:j*flex)*upper;
+                Draw(j<0?r.portWing:r.starboardWing,upper,fx);
+                Draw(j<0?r.portTip:r.starboardTip,tip,fx);
+                float reach=1.68f*dive+.76f*cast;
+                Draw(j<0?r.left:r.right,TR(r.shoulder*mirror,0,.24f+.092f*lag*beat-reach,j*(.22f+.52f*charge))*body,fx);
+                Draw(j<0?r.hindL:r.hindR,TR(r.hip*mirror,0,.66f+.13f*lag*beat-.89f*dive+.12f*j,j*.14f)*body,fx);
+                var point=Vector3.Transform(r.gaze*mirror,head);
+                float size=moth?.063f:.027f+.024f*charge;
+                Blob(point,moth?0xff2516:0x8eeafa,size,size*1.17f,size*.54f,5);
+            }
+        }
+
         internal void Creature(Beast a,float collapse = 0)
         {
             if (!animals.TryGetValue(a.kind, out var r))
@@ -796,39 +925,47 @@ namespace Ridge
             float rear = Ease(a.raise), lean = rear * 1.215f, gait = Sin(a.gait) * .43f, breath = .013f * Sin(time * 2 + a.id);
             Shadow(a.p, r.size * .47f, r.size * .72f);
             float lift = a.Lift;
-            if (a.windup>0 && (a.kind==K.Widow || a.kind==K.Tempest))
+            if(a.kind==K.Tempest && a.windup>0)
+                StrikeWarning(a.aim,1-(a.windup-Clip(animationTime-state.elapsed,0,.1f))/Run.TempestWarning);
+            else if(a.kind==K.Widow && a.windup>0)
             {
-                bool lightning=a.kind==K.Tempest;
-                float radius=lightning ? 2.6f : 1.7f;
                 for(int i=0;i<22;i++)
                 {
-                    var p=a.aim+Dir(i*Turn/22)*radius;
+                    var p=a.aim+Dir(i*Turn/22)*1.7f;
                     p.Y=Max(land.Surface(p),a.aim.Y)+.085f;
-                    Rod(p,p+Up*(.09f+.12f*Sin(i+time*12)),.034f,lightning?0x7fd0ff:0xefdda9);
+                    Rod(p,p+Up*(.09f+.12f*Sin(i+time*12)),.034f,0xefdda9);
                 }
-                if (lightning)
-                    for(int i=0;i<5;i++)
-                    {
-                        var p=a.aim+Up*(i+1);
-                        Rod(p,p+V(.14f*Sin(time*19+i),.96f,-.12f),.039f,0x8fd8fe);
-                    }
-                else Rod(a.p+Up*1.35f,a.aim+Up*.14f,.018f,0xd8d3b8);
+                Rod(a.p+Up*1.35f,a.aim+Up*.14f,.018f,0xd8d3b8);
             }
-            else if (a.windup>0)
+            else if (a.windup>0 && a.kind==K.Whistler)
             {
-                bool ice=a.kind==K.Wechuge;
                 var raised=a.p+Up*(a.Height*.86f)+Dir(a.yaw+1)*.49f;
-                Blob(raised,ice ? 0x88725d : 0xff9b56,.18f,.23f,.18f,5);
+                Blob(raised,0xff9b56,.18f,.23f,.18f,5);
                 for (int n=0;n<7;n++)
                     Blob(raised+Dir(time*6+n*Turn/7)*(.15f+.35f*a.windup),Art.Bone,.026f,.037f,.026f,5);
             }
             var root = TR(a.p + Up*(lift + collapse*.29f*r.size), a.yaw, 0, collapse*1.51f, r.size);
-            if (a.kind == K.Mothman || a.kind == K.Tempest)
-                for (int j=-1;j<=1;j+=2)
-                {
-                    var wing = Get("mothWing",Art.Wing);
-                    Draw(wing,TR(V(j*.14f,1.6f,-.07f), (j<0 ? PI : 0) + j*(.47f+.62f*Sin(time*7)),0,j*.14f)*root);
-                }
+            if(r.portWing!=null)
+            {
+                FlyPose(a,r,root,fx,collapse);
+                return;
+            }
+            float heave=0;
+            if(a.kind==K.Warden)
+            {
+                float ready=a.windup>0?1-Sat(a.windup/1.14f):0;
+                float pound=Ease(Sat((ready-.78f)/.22f));
+                float settle=Ease(Sat((a.recovery-.83f)/.47f));
+                heave=Ease(Sat(ready/.67f))*(1-pound);
+                lean=.26f*heave-.36f*(pound+settle);
+                gait*=.64f;
+            }
+            if(a.kind==K.Wechuge)
+            {
+                gait*=.8f;
+                if(a.windup>0){gait=breath=0;}
+                else lean=-.13f-.17f*Sat((a.recovery-5.83f)/.37f);
+            }
             if (a.kind==K.HollowKing) lean=-.84f*a.speed;
             var body = TR(V(0, -.96f, .465f)) * Matrix4x4.CreateRotationX(-lean) * TR(V(0, .96f + breath, -.465f)) * root;
             Draw(r.core, body, fx);
@@ -860,8 +997,9 @@ namespace Ridge
             {
                 for (int sign = -1; sign <= 1; sign += 2)
                 {
-                    var point = Vector3.Transform(V(.065f * sign, .112f, .185f), head);
-                    if (a.kind == K.Mothman) Blob(point+Dir(a.yaw)*.045f,0xff2717,.045f,.063f,.041f,5);
+                    var point=Vector3.Transform(r.gaze*V(sign,1,1),head);
+                    if(a.kind==K.Warden)Blob(point,0xff842b,.042f,.012f,.018f,5);
+                    else if(a.kind==K.Wechuge)Blob(point,0xffca64,.029f,.016f,.021f,5);
                     else Blob(point, a.kind == K.Watcher ? 0xb7e8cb : 0xef955f, .012f, .008f, .012f, 5);
                 }
             }
@@ -884,8 +1022,18 @@ namespace Ridge
                 shoulder.X *= j;
                 var hip = r.hip;
                 hip.X *= j;
-                var fore = TR(shoulder, 0, (a.windup > 0 && j>0 ? -2.52f : gait * j) + lean * .74f + breath * 3, j * rear * .31f) * body;
+                float swing=(a.windup>0 && j>0?-2.52f:gait*j)+lean*.74f+breath*3;
+                if(a.kind==K.Warden)
+                    swing=Mix(gait*j-.28f+lean*1.45f,j>0?-2.78f:-2.29f,heave);
+                if(a.kind==K.Wechuge && j>0)
+                {
+                    if(a.windup>0)swing=WechugeThrow.Swing(a.windup);
+                    else swing=Mix(swing,-1.49f,Ease(Sat((a.recovery-5.82f)/.38f)));
+                }
+                var fore=TR(shoulder,0,swing,j*rear*.31f)*body;
                 Draw(j < 0 ? r.left : r.right, fore, fx);
+                if(a.kind==K.Wechuge && a.windup>0 && j>0)
+                    Blob(Vector3.Transform(WechugeThrow.Paw,fore),0x88725d,.218f,.238f,.22f);
                 if (rear > .33f)
                 {
                     var claw = Vector3.Transform(V(0, -.91f, .07f), fore);

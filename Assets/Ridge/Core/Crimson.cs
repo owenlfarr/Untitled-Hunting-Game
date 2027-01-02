@@ -16,11 +16,7 @@ namespace Ridge
                         s.clock<100 ? "Red sunrise   /   Blood Moon tonight" : "Blood Moon in " + (int)(360-s.clock) + " seconds   /   Brace the walls",6);
             if (!s.Night || s.clock>=s.NightEnd) return;
             s.silence=1;
-            if (s.lightning < -24 && R()<dt*.047f)
-            {
-                s.lightning=.21f;
-                s.Sound(Sfx.thunder,s.players[0].p+Dir(s.wind)*25);
-            }
+            if(s.strikeAt<=0 && s.lightning < -24 && R()<dt*.047f)MarkStorm();
             // One attempt per second, never rolled again after death or reconnect.
             if (s.kingNight==s.day || s.clock<405+Hash(s.day,9,s.seed)%65 ||
                 !Crossed((int)s.clock) || s.animals.Any(a=>a.kind==K.HollowKing)) return;

@@ -52,7 +52,12 @@ namespace Ridge
             foreach (var k in Enum.GetValues<K>())
             {
                 var r = Art.Animal(k);
-                if (k == K.Mothman) r.core.Join(Art.FoldedWings(),Matrix4x4.Identity);
+                if (r.portWing!=null)
+                {
+                    r.core.Join(Art.FoldedWings(r),Matrix4x4.Identity);
+                    r.core.Join(r.extra,TR(V(0,.94f,-.135f)));
+                    r.extra=new Geo();
+                }
                 Vector3 left = V(-1, 1, 1);
                 Save(k.ToString(), ("Chest", r.core, Vector3.Zero), ("Head", r.head, r.neck), ("Fore_L", r.left, r.shoulder * left), ("Fore_R", r.right, r.shoulder), ("Hind_L", r.hindL, r.hip * left), ("Hind_R", r.hindR, r.hip), ("Reveal", r.extra, r.neck));
             }

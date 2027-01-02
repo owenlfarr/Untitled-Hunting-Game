@@ -452,7 +452,7 @@ namespace Ridge
             }
         }
         readonly System.Collections.Generic.Dictionary<int,Geo> rods = new System.Collections.Generic.Dictionary<int,Geo>();
-        void Rod(Vector3 a, Vector3 b, float radius, int color)
+        void Rod(Vector3 a, Vector3 b, float radius, int color, int mode=0)
         {
             var d = b - a;
             float len = d.Length();
@@ -466,7 +466,7 @@ namespace Ridge
                 rods.Add(color,rod);
             }
             Draw(rod,
-                Matrix4x4.CreateScale(radius, radius, len) * TR(a, Angle(d), -Asin(Clip(d.Y / len, -1, 1))));
+                Matrix4x4.CreateScale(radius, radius, len) * TR(a, Angle(d), -Asin(Clip(d.Y / len, -1, 1))),mode);
         }
         void Wing(Hunter h)
         {

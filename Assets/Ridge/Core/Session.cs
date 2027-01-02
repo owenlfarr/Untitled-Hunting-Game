@@ -184,7 +184,7 @@ namespace Ridge
                 r.date < 0 || r.date > DateTime.MaxValue.Ticks))) return false;
             if (run == null) return true;
             if (run.players == null || run.players.Count < 1 || run.players.Count > 4 ||
-                run.day < 1 || run.weather < 0 || run.weather > (int)Sky.Quake ||
+                run.day < 1 || !Position(run.stormMark) || !(run.strikeAt>=0 && run.strikeAt<float.MaxValue) || run.weather < 0 || run.weather > (int)Sky.Quake ||
                 !(run.clock >= 0 && run.clock <= 841) || run.spent == null || run.cables==null || run.cables.Count>16384 || run.cables.Any(c=>!(c.rise>=0 && c.rise<=120)) || run.ambushes==null || run.ambushes.Count>64 ||
                 run.ambushes.Any(a=>!Position(a.landing) || !run.spent.ContainsKey(a.id)) || run.originalCamps?.Length > 16384) return false;
             for (int i = 0; i < run.players.Count; i++)
@@ -198,7 +198,7 @@ namespace Ridge
             }
             if (run.traveller != null && (!run.traveller.Valid || !Position(run.traveller.p))) return false;
             return run.animals != null && run.animals.Count <= 1024 &&
-                run.animals.All(a => a != null && a.kind >= K.Buck && a.kind <= K.Hidebehind && Position(a.p)) &&
+                run.animals.All(a => a != null && a.kind >= K.Buck && a.kind <= K.Hidebehind && Math.Abs(a.bank)<=1 && Math.Abs(a.air)<1000 && Position(a.p)) &&
                 run.structures != null && run.structures.Count <= 16384 &&
                 run.structures.All(b => b != null && (uint)b.kind < Catalog.Plans.Length && (uint)b.level <= 4 && Position(b.p) &&
                     (b.kind != B.Chest || Inventory(b.box)) && (uint)b.oreQueued<=99 && (uint)b.woodQueued<=99 && (uint)b.ironReady<=99) &&
@@ -691,7 +691,7 @@ namespace Ridge
             if (!h.freeFlight && !h.climbing && !h.Riding && h.fall == 0 && Math.Abs(rise) > .16f && Math.Abs(rise) <= .62f)
                 cameraOffset = M.Clip(cameraOffset-rise,-.62f,.62f);
         }
-        readonly Dictionary<int, (Vector3 p, float yaw, float gait, float rise)> goals = new Dictionary<int, (Vector3, float, float, float)>();
+        readonly Dictionary<int, (Vector3 p, float yaw, float gait, float rise, float air, float bank)> goals = new Dictionary<int, (Vector3, float, float, float, float, float)>();
         readonly Dictionary<int,(Vector3 eye, Vector3 hand, Vector3 off, float aimYaw, float aimPitch, float pitch)> tracking =
             new Dictionary<int,(Vector3,Vector3,Vector3,float,float,float)>();
         readonly Dictionary<int, Beast> previousAnimals = new Dictionary<int, Beast>();
@@ -819,7 +819,7 @@ namespace Ridge
                 var last = previous.Find(h.id);
                 if (last == null || Vector3.DistanceSquared(h.p, last.p) > 9)
                     continue;
-                goals[-h.id] = (h.p, h.yaw, h.walk, 0);
+                goals[-h.id] = (h.p, h.yaw, h.walk, 0, 0, 0);
                 h.p = last.p;
                 h.yaw = last.yaw;
                 h.walk = last.walk;
@@ -834,7 +834,7 @@ namespace Ridge
                 Vector3.DistanceSquared(State.traveller.p,previous.traveller.p)<4)
             {
                 var t = State.traveller;
-                goals[int.MinValue] = (t.p,t.yaw,t.stride,0);
+                goals[int.MinValue] = (t.p,t.yaw,t.stride,0,0,0);
                 t.p=previous.traveller.p; t.yaw=previous.traveller.yaw; t.stride=previous.traveller.stride;
             }
             foreach (var animal in previous.animals)
@@ -843,7 +843,9 @@ namespace Ridge
             {
                 if (!previousAnimals.TryGetValue(a.id, out var last) || Vector3.DistanceSquared(a.p, last.p) > 16)
                     continue;
-                goals[a.id] = (a.p, a.yaw, a.gait, a.raise);
+                goals[a.id] = (a.p, a.yaw, a.gait, a.raise, a.air, a.bank);
+                a.air = last.air;
+                a.bank = last.bank;
                 a.p = last.p;
                 a.yaw = last.yaw;
                 a.gait = last.gait;
@@ -864,6 +866,8 @@ namespace Ridge
                     a.yaw += M.Delta(a.yaw, goal.yaw) * blend;
                     a.gait = M.Mix(a.gait, goal.gait, blend);
                     a.raise = M.Mix(a.raise, goal.rise, blend);
+                    a.air = M.Mix(a.air, goal.air, blend);
+                    a.bank = M.Mix(a.bank, goal.bank, blend);
                 }
             foreach (var h in State.players)
                 if (goals.TryGetValue(-h.id, out var target))
