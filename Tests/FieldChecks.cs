@@ -271,8 +271,8 @@ namespace Ridge
             foreach (var entry in Almanac.Book)
             {
                 bool found = false;
-                for(int n=0;n<3;n++) found |= Almanac.Choose(entry.region,entry.night,n,.65f) == entry.kind;
-                Expect(found, "regional encounter " + entry.kind);
+                for(int n=0;n<64;n++) found |= Almanac.Choose(entry.night,1,n/64f) == entry.kind;
+                Expect(found, "worldwide encounter " + entry.kind);
             }
             s.animals.Clear();
             foreach (var k in new[] { K.BlackBear, K.BrownBear, K.Moose, K.MountainLion })

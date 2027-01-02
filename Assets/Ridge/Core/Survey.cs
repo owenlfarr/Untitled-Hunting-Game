@@ -115,12 +115,8 @@ namespace Ridge
                 Text("YOUR REGION",855,182,19,Amber);
                 Text(Almanac.Names[local],855,211,21,Almanac.Ink[local]);
                 Text("NIGHT VISITORS",855,279,18,Amber);
-                for(int n=0;n<Almanac.Count(local);n++)
-                {
-                    var entry=Almanac.Book[Almanac.First(local)+n];
-                    Text(Known(entry.kind) ? entry.Name : "Unidentified",855,311+n*43,20);
-                    Text(Known(entry.kind) ? "Night "+entry.night+"+" : "No sighting",855,331+n*43,16,Ghost);
-                }
+                Text("All regions share\nthe same monsters.",855,312,17,Paper);
+                Text("Night "+S.day+"  /  "+Almanac.Book.Count(e=>e.night<=S.day)+" species",855,380,17,Sea);
                 Text("Select a region\nto open the\nmonster book.",855,485,19,Paper);
                 Text(px==X(Self.p) && py==Y(Self.p) ? "Orange dot  /  Your position" : "Orange dot  /  Your direction beyond the map",211,635,17,Amber);
                 Rect(243,597,100,3,Paper);
@@ -177,8 +173,7 @@ namespace Ridge
             Text("FIELD KEY", 859, 181, 21, Amber);
             Text("+  Landmark\n\nC  Campsite\n\nT  Lookout\n\n?  Cave\n\nF  Your fire\n\no  Teammate\n\n!  Downed", 859, 207, 16);
             Text("E " + (int)origin.X + " / N " + (int)origin.Z, 859, 538, 18, Sea);
-            int area = Almanac.Region(origin,S.seed);
-            for(int n=0;n<Almanac.Count(area);n++) Text(Known(Almanac.Book[Almanac.First(area)+n].kind) ? Almanac.Book[Almanac.First(area)+n].Name : "Unidentified",859,562+21*n,16,Almanac.Ink[area]);
+            Text("Monsters roam all regions.",859,568,15,Ghost);
             Rect(244, 595, 77, 3, Paper);
             Text("50 m", 327, 584, 19);
         }

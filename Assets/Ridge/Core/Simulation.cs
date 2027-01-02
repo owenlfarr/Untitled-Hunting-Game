@@ -961,12 +961,12 @@ namespace Ridge
             h.drip = 7 + 8*R();
             var sound = land.Chamber(cave,R()<.5f?-1:1,Clip(z+R()*14-7,1,27));
             s.Sound(z<6 ? Sfx.creak : R()<.34f ? Sfx.breath : R()<.54f ? Sfx.rasp : Sfx.step,sound);
-            if (Almanac.Region(cave.pos,s.seed)!=2 || z<6 || s.Gone(cave.id)) return;
+            if (z<6 || s.Gone(cave.id)) return;
             s.silence=5;
             if (!s.animals.Any(a=>a.kind==K.Burrower && D(a.p,cave.pos)<38) && (z>17 || R()<.36f))
             {
                 var nest=land.Chamber(cave,0,z<16 ? 17 : 26);
-                if (D(nest,h.p)>4 && Almanac.Region(h.p,s.seed)==2) Den(nest,PI);
+                if (D(nest,h.p)>4) Den(nest,PI);
             }
         }
         void Explore(Hunter h, Spot z)

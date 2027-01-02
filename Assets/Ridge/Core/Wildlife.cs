@@ -19,7 +19,7 @@ namespace Ridge
         void Den(Vector3 nest, float yaw = 0)
         {
             int region = Almanac.Region(nest,s.seed);
-            if (EarlyThreatActive || region != 2 || s.animals.Count(a => a.Monster && D(a.p,nest)<100) >= 3) return;
+            if (EarlyThreatActive || s.animals.Count(a => a.Monster && D(a.p,nest)<100) >= 3) return;
             AddAnimal(K.Burrower, nest, yaw).territory = region + 1;
         }
         void Wild(Vector3 center)
@@ -117,7 +117,7 @@ namespace Ridge
                             int before = s.animals.Count;
                             for (int i=0;i<5 && s.animals.Count==before;i++) Wild(m.p);
                         }
-                        if (Almanac.Region(m.p,s.seed)==2 && s.day > 4 && s.Night && s.clock > 510 && !s.animals.Any(x => x.Monster))
+                        if (s.day > 4 && s.Night && s.clock > 510 && !s.animals.Any(x => x.Monster))
                             foreach (var a in land.Near(m.p, 16))
                                 if (a.kind == Node.Cave && !s.animals.Any(b => b.kind == K.Burrower && D(a.pos, b.p) < 42) && R() < .38f)
                                     Den(land.Chamber(a,0,11));
@@ -184,13 +184,12 @@ namespace Ridge
                 party.All(m=>D(m.p,a.p)>105));
             if(EarlyThreatActive || s.animals.Count(a=>a.Monster && a.hp>0)>=cap)return;
             float r = R();
-            if (s.day < Almanac.Book[Almanac.First(region)].night) return;
-            K k = Almanac.Choose(region,s.day,s.encounters,r);
+            K k = Almanac.Choose(s.day,s.encounters,r);
             for (int attempt = 0; attempt < 32; attempt++)
             {
                 var p = land.Ground(h.p + Dir(h.yaw + (R() - .5f) * (attempt < 12 ? 1.4f : Turn)) *
                     ((first ? 19 : 15) + R() * 8));
-                if (Almanac.Region(p,s.seed) != region || p.Y < .08f || !Clear(p) || party.Any(m => D(m.p, p) < (first ? 18 : 14))) continue;
+                if (p.Y < .08f || !Clear(p) || party.Any(m => D(m.p, p) < (first ? 18 : 14))) continue;
                 if(attempt<15 && !Visible(h.Eye,p+Up*1.4f))continue;
                 var a = AddAnimal(k, p, Angle(h.p - p) + (k == K.Hollow ? 1.28f : 0));
                 a.territory = region + 1;
@@ -356,7 +355,6 @@ namespace Ridge
                     if(a.kind==K.Hidebehind && !h.menu && D(a.p,h.p)<80 &&
                         Vector3.Dot(Dir(h.yaw,h.pitch),Safe(a.p+Up*1.95f-h.Eye))>.979f)
                         focused=true;
-                    if (a.territory > 0 && Almanac.Region(h.p,s.seed) != a.territory-1) continue;
                     float r = D(a.p, h.p);
                     if (r < d)
                     {
@@ -747,7 +745,6 @@ namespace Ridge
             bool Blocked(Vector3 p)
             {
                 var feet=p+Up*a.Lift;
-                if (a.territory > 0 && Almanac.Region(p,s.seed) != a.territory - 1) return true;
                 if (p.Y>a.p.Y+.62f || !a.Monster && p.Y<.1f || !Clear(feet)) return true;
                 foreach(var b in s.structures)
                 {

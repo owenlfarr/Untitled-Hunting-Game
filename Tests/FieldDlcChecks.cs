@@ -100,7 +100,8 @@ namespace Ridge
             Expect(restored.mounted==bit && restored.players[0].bag[I.Soul]==1 && restored.players[0].photographed==bit &&
                 restored.structures.Any(t=>t.kind==B.Trophy && t.postId==(int)K.Watcher),
                 "trophy material cost, physical display and persistent research");
-            s.structures.Clear(); // keep independent crafting check
+            g.devTimber=false; // Exercise the normal crafting cost without the playtest refill.
+            s.structures.Clear();
             s.structures.Add(new Piece{kind=B.Bench,hp=100,p=h.p});
             h.bag=new Bag();h.bag[I.Wood]=1;g.page=Page.Craft;g.select=0;
             g.Step(new Keys{click=true,mx=781,my=168},.04f);

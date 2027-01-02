@@ -138,6 +138,13 @@ namespace Ridge
                 "distant habitat patches vary along one bearing and across world seeds");
             using var g=new Game(Path.Combine(root,"visitor"));
             g.Start(false,false,7524);
+            g.Step(new Keys{devNight=true},.03f);
+            Expect(g.S.Night && g.Self.bag[I.Wood]==99,"L advances to night and playtest timber refills");
+            g.Self.bag[I.Wood]=1;
+            g.Step(new Keys(),.03f);
+            Expect(g.Self.bag[I.Wood]==99,"playtest wood replenishes after use");
+            g.devTimber=false;
+            g.Self.bag[I.Wood]=2;
             var visitor=g.S.traveller=g.session.sim.NewTraveller(g.session.Land.Point(0,1.75f));
             visitor.impostor=false;
             visitor.ask=I.Wood; visitor.count=2;

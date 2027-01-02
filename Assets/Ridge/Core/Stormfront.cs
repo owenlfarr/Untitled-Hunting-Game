@@ -75,7 +75,7 @@ namespace Ridge
                         {
                             a.recovery=7.4f; s.Sound(Sfx.scream,a.p,voiceKind:a.kind);
                             foreach(var h in s.players)
-                                if(h.online && h.Alive && (a.territory==0 || Almanac.Region(h.p,s.seed)==a.territory-1) && D(a.p,h.p)<17 && Visible(a.p+Up*1.5f,h.Eye))
+                                if(h.online && h.Alive && D(a.p,h.p)<17 && Visible(a.p+Up*1.5f,h.Eye))
                                 {
                                     h.energy=Max(0,h.energy-50); h.noise=8;
                                     h.Hurt(13,"Bellwether",false); h.Say("Ringing ears / Break line of sight");

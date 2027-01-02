@@ -39,7 +39,7 @@ namespace Ridge
     public partial class Game : IDisposable
     {
         public Session session;
-        readonly bool devTimber = Environment.GetEnvironmentVariable("HUSHRIDGE_DEV_TIMBER") == "1";
+        internal bool devTimber = Environment.GetEnvironmentVariable("HUSHRIDGE_DEV_TIMBER") != "0";
         public Page page = Page.Title;
         public Page backPage = Page.Title;
         public Prefs settings = new Prefs();
