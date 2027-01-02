@@ -39,7 +39,7 @@ namespace Ridge
         }
         internal static bool Full(Hunter h) => Loaded(h)>=Capacity(h.held);
         internal static int Transfer(Hunter h) =>
-            Math.Min(Count(h), Math.Clamp(Capacity(h.held)-Loaded(h),0,Catalog.Scatter(h.held)?1:Capacity(h.held)));
+            Math.Min(Count(h), Math.Max(0,Math.Min(Capacity(h.held)-Loaded(h),Catalog.Scatter(h.held)?1:Capacity(h.held))));
         internal static void Load(Hunter h,bool byHand)
         {
             int count=byHand ? Transfer(h) : Math.Min(Count(h),Capacity(h.held)-Loaded(h));
@@ -103,9 +103,9 @@ namespace Ridge
             });
             Draw(bag,pouch);
             int reserves=Belt.Count(h)-(carryingAmmo?Belt.Transfer(h):0);
-            int count=Math.Min(shells || bolt ? 4 : 2, shells || bolt ? reserves : (reserves+Capacity(h.held)-1)/Capacity(h.held));
+            int count=Math.Min(shells || bolt ? 4 : 2, shells || bolt ? reserves : (reserves+Belt.Capacity(h.held)-1)/Belt.Capacity(h.held));
             for(int i=0;i<count;i++)Draw(ammo,TR(V((i-(count-1)*.5f)*(shells?.041f:.071f),.035f,0))*pouch);
-            if(!shells && !bolt && Loaded(h)>0)Draw(ammo,TR(V(0,-.057f,.13f))*gun);
+            if(!shells && !bolt && Belt.Loaded(h)>0)Draw(ammo,TR(V(0,-.057f,.13f))*gun);
             if(!carryingAmmo)return;
             var port=Vector3.Transform(Belt.Socket(h.held),gun);
             var mag=TR(hand.Translation+Up*.051f,h.yaw);
