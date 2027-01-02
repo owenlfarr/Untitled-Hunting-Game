@@ -69,7 +69,7 @@ namespace Ridge
     {
         // Return the first intersection along the crosshair or tracked controller.
         // A nearby tracked hand can also grasp a surface without pointing through it.
-        internal static float AimBox(Hunter h,Vector3 center,Vector3 half,float reach=3.35f,float grab=.37f)
+        internal static float AimBox(Hunter h,Vector3 center,Vector3 half,float reach=3.35f,float grab=.37f,bool surface=false)
         {
             Vector3 start=h.vr?h.p+h.hand:h.Eye;
             if(Vector3.DistanceSquared(start,center)>49)return 999;
@@ -79,7 +79,7 @@ namespace Ridge
                 float near=Vector3.Max(Vector3.Abs(delta)-half,Vector3.Zero).Length();
                 if(near<=grab)return near-.5f;
             }
-            else if(Vector3.Dot(center-h.p,Dir(h.yaw))<-.01f)return 999;
+            else if(!surface && Vector3.Dot(center-h.p,Dir(h.yaw))<-.01f)return 999;
             Vector3 ray=h.vr?Dir(h.aimYaw,h.aimPitch):Dir(h.yaw,h.pitch);
             float min=.015f,max=reach;
             bool ClipAxis(float d,float r,float radius)
@@ -95,6 +95,12 @@ namespace Ridge
         static float PartHit(Hunter h,Piece b)
         {
             if(Vector3.DistanceSquared(h.p,b.p)>49)return 999;
+            if(b.Slab)
+            {
+                float thickness=b.kind==B.Footing?.56f:.21f;
+                return AimBox(h,V(b.p.X,b.Datum+.19f-thickness*.5f,b.p.Z),
+                    V(b.XExtent,thickness*.5f,b.ZExtent),grab:-1,surface:true);
+            }
             var half=b.Half;
             if(!b.Door)
             {
@@ -130,17 +136,51 @@ namespace Ridge
             }
             return best;
         }
+        // Match the openings in the built-in cabin mesh, including its side windows.
+        static float CabinHit(Hunter h,Vector3 cabin)
+        {
+            var origin=(h.vr?h.p+h.hand:h.Eye)-cabin;
+            var ray=h.vr?Dir(h.aimYaw,h.aimPitch):Dir(h.yaw,h.pitch);
+            float best=999;
+            for(int side=-1;side<=1;side+=2)
+            {
+                if(Abs(ray.Z)>.0001f)
+                {
+                    float t=(side*2.25f-origin.Z)/ray.Z;
+                    var at=origin+ray*t;
+                    if(t>0 && Reaches(at) && Abs(at.X)<2.61f &&
+                        (side==1 || Abs(at.X)>1.30f || at.Y>2.28f))best=Min(best,t);
+                }
+                if(Abs(ray.X)>.0001f)
+                {
+                    float t=(side*2.6f-origin.X)/ray.X;
+                    var at=origin+ray*t;
+                    if(t>0 && Reaches(at) && Abs(at.Z)<2.26f &&
+                        (Abs(at.Z)>.75f || at.Y<1.08f || at.Y>2.28f))best=Min(best,t);
+                }
+            }
+            return best;
+            bool Reaches(Vector3 p)=>p.Y>=-.24f && p.Y<=2.55f;
+        }
         public Piece Target(Hunter h)
         {
-            Vector3 origin = h.vr ? h.p + h.hand : h.Eye;
-            Vector3 aim = h.vr ? Dir(h.aimYaw, h.aimPitch) : Dir(h.yaw, h.pitch);
-            for (float t = .04f; t <= 4; t += .045f)
+            var origin=h.vr?h.p+h.hand:h.Eye;
+            var aim=h.vr?Dir(h.aimYaw,h.aimPitch):Dir(h.yaw,h.pitch);
+            Piece target=null;
+            float best=3.36f;
+            foreach(var b in structures)
             {
-                var point = origin + aim * t;
-                foreach (var b in structures)
-                    if (b.Contains(point)) return b.site == 0 ? b : null;
+                if(b.hp<=0 || Vector3.DistanceSquared(b.p,h.p)>49)continue;
+                if(b.kind==B.Ramp || b.kind==B.Stand)
+                {
+                    for(float t=.04f;t<best;t+=.045f)
+                        if(b.Contains(origin+aim*t)){best=t;target=b;break;}
+                    continue;
+                }
+                float q=PartHit(h,b);
+                if(q<best){best=q;target=b;}
             }
-            return null;
+            return target?.site==0 ? target : null;
         }
 
         public float Support(Vector3 at, float terrain)

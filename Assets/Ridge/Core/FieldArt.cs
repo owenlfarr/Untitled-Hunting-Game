@@ -48,7 +48,10 @@ namespace Ridge
                     Beam(a,b);
                     for(int k=0;k<6;k++) g.Ball(V(j*2,0,k*.73f-2),.64f,.45f,.67f,0xd0e4ec);
                 }
-                Box(0,.38f,1.9f,2,.8f,.62f,bark);
+                // A rolled sleeping mat, distinct from the usable supply chest.
+                g.Tube(V(-.83f,.19f,1.74f),V(.83f,.19f,1.74f),.21f,.21f,0x556f68,10);
+                for(int j=-1;j<=1;j+=2)
+                    g.Tube(V(j*.49f,.19f,1.74f),V(j*.57f,.19f,1.74f),.226f,.226f,bark,10);
             }
             if(n==3)
             {

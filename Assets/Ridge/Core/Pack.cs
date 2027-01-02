@@ -297,6 +297,8 @@ namespace Ridge
                 case I.Arrow:
                     return "Ammunition for your longbow.";
                 case I.Sulfur: return "Mine yellow cave veins for ammo.";
+                case I.Round: return "For all three rifles. Craft at a\nbench with sulfur and iron.";
+                case I.Shell: return "Fits both shotguns. Make at a\nbench with sulfur and scrap.";
                 case I.Ore: return "Smelt two ore with two timber.";
                 case I.Axe:
                     return "Chop trees or swing at a build\nto dismantle it.";
@@ -324,7 +326,7 @@ namespace Ridge
                 case I.Shotgun:
                     return "Two shells. Best up close.";
                 case I.Berry:
-                    return "Eat for 4 food. Save four for\na cordial at the workbench.";
+                    return "Eat for 2 food. Save four for\na cordial at the workbench.";
                 case I.Tonic:
                     return "Restores stamina, warmth and\nthirst.";
                 case I.Canteen:
@@ -334,7 +336,7 @@ namespace Ridge
                 case I.Dirty:
                     return "Boil at a lit campfire.";
                 case I.Steak:
-                    return "Eat for 51 food.";
+                    return "Eat for 36 food.";
                 case I.Water:
                     return "Drink for 52 water.";
                 case I.Jerky:
@@ -501,7 +503,7 @@ namespace Ridge
             string[] labels = { "BACKPACK", "RECIPES", "BUILD", "CACHE" };
             int n = box == null ? 3 : 4;
             for (int j = 0; j < n; j++)
-                if (Button(labels[j], 212 + j * 147, 154, 140, 41, page == pages[j], 19))
+                if (Button(labels[j], 212 + j * 124, 154, 119, 41, page == pages[j], 17))
                 {
                     page = pages[j];
                     select = 0;

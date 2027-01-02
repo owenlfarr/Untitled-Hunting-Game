@@ -244,11 +244,19 @@ namespace Ridge
         {
             var field=FieldPrompt(h,w,out _,out _);
             if(field!=null) return field;
-            if(h.held==I.Camera) return (h.vr?"Aim and squeeze / Film ":"RMB aim   /   Click shutter   /   Film ")+h.bag[I.Film];
             if(h.Riding) return h.vr ? "Zipline  /  Grip to reverse" : "Zipline  /  E to reverse";
             if (w.Below(h.p) && w.VeinTarget(this,h,out var mineral,true))
                 return mineral.Rarity + " " + Catalog.Name(mineral.item) + (Catalog.HardOre(mineral.item) && h.held!=I.IronPick ? " / Needs iron pickaxe" : Catalog.Pick(h.held) ? "  /  Swing to mine" : "  /  Needs pickaxe");
             if (FacingTrader(h)) return traveller.Offer;
+            var focus=Look(h,w);
+            // Show the same usable object that Use would choose, even with a tool in hand.
+            if(focus.mate!=null)return h.vr?"Hold to revive "+focus.mate.name:focus.label;
+            if(focus.piece!=null && (focus.piece.Door || Catalog.Loose(focus.piece.kind)))
+            {
+                if(h.vr && focus.piece.Door)return "Pull to "+(focus.piece.open?"close":"open");
+                return h.vr?"Pull / "+focus.label:focus.label;
+            }
+            if(h.held==I.Camera) return (h.vr?"Aim and squeeze / Film ":"RMB aim   /   Click shutter   /   Film ")+h.bag[I.Film];
             var wall = h.vr ? null : Target(h);
             if (wall != null && wall.kind == B.Wall && wall.site == 0)
                 return wall.Indestructible ? "Iron wall  /  Unbreakable" :
@@ -267,21 +275,14 @@ namespace Ridge
             if (h.held == I.Rod)
                 return h.bite == 0 ? (h.vr ? "Hold trigger and flick rod forward" : "Cast into water") :
                     elapsed < h.bite ? "Wait for a bite" : h.vr ? "BITE! Grip and turn the reel" : "BITE! Reel in";
-            var focus = Look(h, w);
             if (h.vr)
             {
-                if (focus.mate != null)
-                    return "Hold to revive " + focus.mate.name;
                 if (focus.s.id != 0 && focus.s.Tree)
                     return "Swing axe at " + focus.s.kind;
                 if (focus.s.id != 0 && (focus.s.kind==Node.Rock && Catalog.Pick(h.held) ||
                     (focus.s.kind==Node.Berry || focus.s.kind==Node.Fiber) && h.held==I.Sickle)) return "Swing to harvest";
                 if (focus.s.id != 0 && !focus.s.Site)
                     return "Pull to collect " + focus.s.kind;
-                if (focus.piece?.Door == true)
-                    return "Pull to " + (focus.piece.open ? "close" : "open");
-                if (focus.piece?.kind == B.Chest)
-                    return "Pull to open cache";
             }
             return focus.label;
         }
@@ -317,8 +318,13 @@ namespace Ridge
             foreach (var b in structures)
             {
                 var part = b.kind;
-                if (Catalog.Deck(part) || part==B.Roof || part==B.Ramp || part==B.Ladder || b.hp<=0)continue;
+                if (part==B.Ramp || part==B.Ladder || b.hp<=0)continue;
                 float q=PartHit(h,b);
+                if(b.Slab)
+                {
+                    if(q<best){best=q;f=new Focus();}
+                    continue;
+                }
                 if (q < best)
                 {
                     best = q;
@@ -343,6 +349,11 @@ namespace Ridge
             {
                 if (!s.Site && Gone(s.id))
                     continue;
+                if(s.Hut)
+                {
+                    float wall=CabinHit(h,s.pos);
+                    if(wall<best){best=wall;f=new Focus();}
+                }
                 if (s.kind == Node.Stash || s.HighTower)
                     continue;
                 if ((s.kind == Node.Tower || s.Summit) && D(org, s.pos - V(0, 0, 1.79f)) < 2.04f && (org.Y < s.pos.Y+1.4f || Abs(org.Y-s.pos.Y-s.Platform)<1) && best>3.35f && Vector3.Dot(Dir(h.yaw),s.pos-org)>0)
@@ -362,7 +373,7 @@ namespace Ridge
                 float q=AimBox(h,mark,size);
                 if (s.Site && s.Cache)
                 {
-                    if (D(mark, org) > 1.85f || h.pitch > -.22f && s.kind != Node.Tower)
+                    if (D(mark, org) > 1.85f || !h.vr && h.pitch > -.22f && s.kind != Node.Tower)
                         continue;
                     q += .25f;
                 }

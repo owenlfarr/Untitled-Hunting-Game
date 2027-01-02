@@ -230,7 +230,7 @@ namespace Ridge
             {
                 index=i;
                 if(Night && (h.picked&(1<<i))==0 && close(w.Moon(i)+Up*.42f,2.4f,.29f,.37f)){code=3;return "Pick moonflowers";}
-                if(i>=Field.Fletcher && close(w.StationPoint(i),2.8f,.66f,.46f))
+                if(i>=Field.Fletcher && h.p.Z<w.Stops[i].Z+1.74f && Abs(h.p.X-w.Stops[i].X)<2.94f && close(w.StationPoint(i),2.8f,.66f,.46f))
                 {
                     code=1;
                     float ready=FinishTime(i);

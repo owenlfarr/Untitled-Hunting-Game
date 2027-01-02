@@ -41,6 +41,44 @@ namespace Ridge
             sim.Do(h,use);
             Expect(door.open,"crosshair opens a visible door");
             world.structures.Remove(door);
+            var bench=new Piece{p=h.p+Vector3.UnitX*1.5f,kind=B.Bench,hp=100};
+            world.structures.Add(bench);
+            var recipe=System.Array.FindIndex(Catalog.Recipes,r=>r.item==I.Single);
+            var price=Catalog.Recipes[recipe].cost;
+            for(int n=0;n<price.Length;n+=2)h.bag[(I)price[n]]=price[n+1];
+            h.bag[I.Single]=0;
+            var craft=new Controls{action=Act.Craft,arg=recipe};
+            world.day=3;
+            sim.Do(h,craft);
+            Expect(h.bag[I.Single]==0 && h.bag[I.Lockwork]==1,"host refuses an early gun without consuming lockwork");
+            world.day=4;
+            sim.Do(h,craft);
+            Expect(h.bag[I.Single]==1 && h.bag[I.Lockwork]==0,"first firearm unlocks on day four");
+            world.structures.Remove(bench);
+            foreach(var kind in new[]{B.FishPot,B.Loop})
+            {
+                var trap=new Piece{p=h.p+Vector3.UnitZ*1.35f,kind=kind,hp=100};
+                world.structures.Add(trap);
+                h.pitch=sim.inputs[h.id].pitch=-.76f;
+                h.bag[I.Berry]=1;
+                var catchItem=kind==B.FishPot?I.Fish:I.Meat;
+                int count=h.bag[catchItem];
+                sim.Do(h,use);
+                Expect(h.bag[I.Berry]==0 && trap.fuel>=145 && !trap.open,"baited "+kind+" waits for a catch");
+                trap.fuel=.01f;
+                sim.Tick(.025f);
+                Expect(trap.open,"finished "+kind+" shows a catch");
+                sim.Do(h,use);
+                sim.Do(h,use);
+                Expect(!trap.open && trap.fuel==0 && h.bag[catchItem]==count+1,"one catch per bait / "+kind);
+                world.structures.Remove(trap);
+            }
+            var cabin=sim.land.Point(13,25);
+            h.p=cabin+V(-1.28f,0,3.21f);
+            h.pitch=-.55f;h.yaw=System.MathF.PI;
+            sim.Do(h,use);
+            Expect(world.Look(h,sim.land).piece==null,"a cabin wall blocks its supply chest");
+            h.yaw=0;
             foreach(int i in new[]{Field.Fletcher,Field.Forge})
             {
                 bool forge=i==Field.Forge;

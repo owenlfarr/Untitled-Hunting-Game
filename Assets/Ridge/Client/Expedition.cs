@@ -360,16 +360,19 @@ namespace Ridge.UnityClient
             handPose = stable;
             k.fingers = Curl(main);
             k.supportCurl = Curl(off);
-            bool on = Get(main, CommonUsages.triggerButton);
+            // Hysteresis lets a continuous trigger or grip work without a button binding.
+            bool on = main.TryGetFeatureValue(CommonUsages.trigger,out float pressure)
+                ? pressure>(trigger?.24f:.66f) : Get(main, CommonUsages.triggerButton);
             bool prior = trigger;
             k.click = Edge(on, ref trigger);
             k.held = on;
             k.attackUp = prior && !on;
             k.hand = N(Vector3.ClampMagnitude(mainPosition,2.99f));
             k.other = N(Vector3.ClampMagnitude(other,2.99f));
-            bool grab = Get(main, CommonUsages.gripButton), two = Get(off, CommonUsages.gripButton);
-            main.TryGetFeatureValue(CommonUsages.grip, out k.squeeze);
-            off.TryGetFeatureValue(CommonUsages.grip, out k.auxSqueeze);
+            bool grab = main.TryGetFeatureValue(CommonUsages.grip, out k.squeeze)
+                ? k.squeeze>(grip?.30f:.62f) : Get(main, CommonUsages.gripButton);
+            bool two = off.TryGetFeatureValue(CommonUsages.grip, out k.auxSqueeze)
+                ? k.auxSqueeze>(aux?.30f:.62f) : Get(off, CommonUsages.gripButton);
             if(grab) k.squeeze=Mathf.Max(.5f,k.squeeze);
             if(two) k.auxSqueeze=Mathf.Max(.5f,k.auxSqueeze);
             k.grip = grab;
